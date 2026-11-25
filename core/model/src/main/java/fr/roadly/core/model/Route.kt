@@ -145,4 +145,6 @@ data class RouteRequest(
     val pedestrian: Boolean = false,
     /** Recalcul en cours de guidage : jamais servi par le cache, prioritaire dans la file du limiteur — même sans cap (à l'arrêt). */
     val reroute: Boolean = false,
+    /** Nombre de tracés de rechange demandés au serveur en plus du tracé principal (`alternates` Valhalla) ; 0 = aucun. */
+    val alternatives: Int = 0,
 )

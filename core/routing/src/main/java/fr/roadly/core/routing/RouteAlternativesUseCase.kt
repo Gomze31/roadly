@@ -49,7 +49,7 @@ class RouteAlternativesUseCase @Inject constructor(private val routing: RoutingP
         departAtEpochMs: Long,
         preferences: RoutePreferences = RoutePreferences(),
         waypoints: List<GeoPoint> = emptyList(),
-    ): Outcome<List<RouteOption>> = compute(order(preferences), origin, destination, vehicle, departAtEpochMs, preferences, waypoints)
+    ): Outcome<List<RouteOption>> = compute(order(preferences), origin, destination, vehicle, departAtEpochMs, preferences, waypoints, alternatives = EXTRA_ROUTES)
 
     /**
      * Démarrage direct (voix, Android Auto, « y aller ») : seul l'itinéraire le plus rapide sert, il est donc le seul demandé.
@@ -75,10 +75,13 @@ class RouteAlternativesUseCase @Inject constructor(private val routing: RoutingP
         departAtEpochMs: Long,
         preferences: RoutePreferences,
         waypoints: List<GeoPoint>,
+        alternatives: Int = 0,
     ): Outcome<List<RouteOption>> {
         val results = coroutineScope {
             costings.map { c ->
-                async { c to safely { routing.route(RouteRequest(origin, destination, waypoints = waypoints, costing = c, vehicle = vehicle, departAtEpochMs = departAtEpochMs, preferences = preferences)) } }
+                // Les tracés de rechange ne sont demandés qu'avec « le plus rapide » : même nombre de requêtes qu'avant.
+                val extra = if (c == RouteCosting.FASTEST) alternatives else 0
+                async { c to safely { routing.route(RouteRequest(origin, destination, waypoints = waypoints, costing = c, vehicle = vehicle, departAtEpochMs = departAtEpochMs, preferences = preferences, alternatives = extra)) } }
             }.let { pending ->
                 // Serveur injoignable ou muet : inutile d'attendre les variantes suivantes, chacune irait jusqu'à son propre délai
                 // (3 × 15 s sur l'instance publique). Elles sont annulées (celle qui venait de prendre le créneau du limiteur l'est aussitôt partie) ; le résultat est rendu sans attendre.
@@ -91,8 +94,11 @@ class RouteAlternativesUseCase @Inject constructor(private val routing: RoutingP
                 done
             }
         }
-        val routes = results.mapNotNull { (c, r) -> (r as? Outcome.Success)?.value?.firstOrNull()?.copy(costing = c) }
-            .distinctBy { it.geometry }
+        val named = results.mapNotNull { (c, r) -> (r as? Outcome.Success)?.value?.firstOrNull()?.copy(costing = c) }
+        // Tracés de rechange du serveur (« Autre itinéraire ») : après les variantes nommées, qui gardent la priorité à tracé égal.
+        val extras = if (alternatives <= 0) emptyList() else results.firstOrNull { it.first == RouteCosting.FASTEST }
+            ?.let { (it.second as? Outcome.Success)?.value }.orEmpty().drop(1).take(alternatives).map { it.copy(costing = RouteCosting.FASTEST) }
+        val routes = (named + extras).distinctBy { it.geometry }
         if (routes.isEmpty()) {
             val firstError = results.firstNotNullOfOrNull { (_, r) -> (r as? Outcome.Failure)?.error } ?: AppError.NoResult
             return Outcome.Failure(firstError)
@@ -100,19 +106,20 @@ class RouteAlternativesUseCase @Inject constructor(private val routing: RoutingP
         val fastest = routes.firstOrNull { it.costing == RouteCosting.FASTEST }
         // Le plus économe : consommation estimée selon la vitesse des tronçons ; signalé s'il économise ≥ 5 % sur le plus rapide.
         val fuel = vehicle?.fuel
-        val use = routes.associate { it.costing to FuelSpeedModel.equivalentMeters(it, fuel) }
-        val eco = routes.filter { it.costing != RouteCosting.FASTEST }.minByOrNull { use.getValue(it.costing) }
+        // Par tracé (et non par variante) : plusieurs tracés portent « le plus rapide » quand le serveur en propose de rechange.
+        val use = routes.associate { it.id to FuelSpeedModel.equivalentMeters(it, fuel) }
+        val eco = routes.filter { it.id != fastest?.id }.minByOrNull { use.getValue(it.id) }
         val ecoPct = if (fastest == null || eco == null) null else {
-            val f = use.getValue(fastest.costing); val e = use.getValue(eco.costing)
+            val f = use.getValue(fastest.id); val e = use.getValue(eco.id)
             if (f <= 0.0 || e > f * (1 - ECO_MIN_SAVING)) null else ((f - e) / f * 100).toInt()
         }
         val ecoLitres = if (ecoPct == null || vehicle == null || vehicle.consumptionPer100 <= 0.0) null
-            else (use.getValue(fastest!!.costing) - use.getValue(eco!!.costing)) / 100_000.0 * vehicle.consumptionPer100
+            else (use.getValue(fastest!!.id) - use.getValue(eco!!.id)) / 100_000.0 * vehicle.consumptionPer100
         return Outcome.Success(routes.map { r ->
-            val isEco = ecoPct != null && r.costing == eco?.costing
+            val isEco = ecoPct != null && r.id == eco?.id
             RouteOption(
                 route = r,
-                label = r.costing.label(),
+                label = if (r.costing == RouteCosting.FASTEST && r.id != fastest?.id) "Autre itinéraire" else r.costing.label(),
                 arrivalEpochMs = departAtEpochMs + (r.durationSeconds * 1000).toLong(),
                 cost = vehicle?.let { FuelCostCalculator.estimate(r, it) },
                 sameAsFastest = fastest != null && r.costing != RouteCosting.FASTEST && r.geometry == fastest.geometry,
@@ -132,7 +139,11 @@ class RouteAlternativesUseCase @Inject constructor(private val routing: RoutingP
             Outcome.Failure(AppError.Unknown(e.message))
         }
 
-    private companion object { const val ECO_MIN_SAVING = 0.05 }
+    private companion object {
+        const val ECO_MIN_SAVING = 0.05
+        /** Tracés de rechange demandés au serveur pour l'écran de choix (maximum accepté par l'instance publique : 2). */
+        const val EXTRA_ROUTES = 2
+    }
 
     private fun RouteCosting.label() = when (this) {
         RouteCosting.FASTEST -> "Le plus rapide"

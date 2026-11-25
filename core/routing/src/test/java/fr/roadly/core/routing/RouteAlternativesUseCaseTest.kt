@@ -134,6 +134,36 @@ class RouteAlternativesUseCaseTest {
         assertTrue((throwing.fastest(o, d, null, 0L) as Outcome.Failure).error is AppError.Unknown)
     }
 
+    @Test fun `server alternates of the fastest route are offered as other routes, after the named variants`() = runTest {
+        val seen = mutableListOf<RouteRequest>()
+        val g3 = listOf(o, GeoPoint(48.6, 2.4), d)
+        val routing = object : RoutingProvider {
+            override val id = "fake"
+            override suspend fun route(request: RouteRequest): Outcome<List<Route>> {
+                synchronized(seen) { seen += request }
+                return Outcome.Success(when (request.costing) {
+                    // Le serveur rend le tracé principal, un tracé de rechange inédit et un autre identique au plus court.
+                    RouteCosting.FASTEST -> listOf(
+                        route(RouteCosting.FASTEST, 100.0, 60.0, g1),
+                        route(RouteCosting.FASTEST, 110.0, 70.0, g3).copy(id = "alt1"),
+                        route(RouteCosting.FASTEST, 90.0, 80.0, g2).copy(id = "alt2"),
+                    )
+                    else -> listOf(route(request.costing, 90.0, 80.0, g2))
+                })
+            }
+        }
+        val uc = RouteAlternativesUseCase(routing)
+        val r = (uc(o, d, null, 0L) as Outcome.Success).value
+        assertEquals(listOf("Le plus rapide", "Le plus court", "Autre itinéraire"), r.map { it.label })
+        assertEquals(listOf(g1, g2, g3), r.map { it.route.geometry })
+        assertEquals(2, seen.single { it.costing == RouteCosting.FASTEST }.alternatives)
+        assertTrue(seen.filter { it.costing != RouteCosting.FASTEST }.all { it.alternatives == 0 })
+        seen.clear()
+        // Démarrage direct : aucun tracé de rechange demandé ni rendu.
+        assertEquals("Le plus rapide", (uc.fastest(o, d, null, 0L) as Outcome.Success).value.label)
+        assertEquals(0, seen.single().alternatives)
+    }
+
     /** Instance publique : une requête à la fois (limiteur), chacune bornée à 15 s. [answer] : résultat de la n-ième requête partie. */
     private class OneAtATimeRouting(val answer: (Int) -> Outcome<List<Route>>) : RoutingProvider {
         override val id = "fake"

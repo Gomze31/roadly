@@ -139,6 +139,8 @@ class ValhallaRoutingProvider @Inject constructor(
             // Vérifié le 2026-11-21 sur l'instance publique FOSSGIS : 0 manœuvre avec voies sans l'option, 4 sur 20 avec
             // (Toulouse → A61). Seules les voies cartographiées dans OpenStreetMap (`turn:lanes`) sont renvoyées.
             put("turn_lanes", true)
+            // Tracés de rechange : seulement pour l'écran de choix, jamais au recalcul ; Valhalla les ignore avec des étapes.
+            if (request.alternatives > 0 && request.waypoints.isEmpty() && heading == null && !request.reroute) put("alternates", request.alternatives)
         }
         val bodyText = body.toString()
         // Recalcul (cap fourni) : jamais de cache, l'origine est la position du moment ; prioritaire dans la file du limiteur.
@@ -215,7 +217,16 @@ class ValhallaRoutingProvider @Inject constructor(
     }
 
     private fun parse(body: String, costing: RouteCosting): Outcome<List<Route>> = try {
-        val trip = json.decodeFromString(ValhallaResponse.serializer(), body).trip
+        val response = json.decodeFromString(ValhallaResponse.serializer(), body)
+        // Tracé principal d'abord, puis les tracés de rechange ; un tracé de rechange inutilisable est simplement écarté.
+        val main = toRoute(response.trip, costing)
+        if (main == null) Outcome.Failure(AppError.NoResult)
+        else Outcome.Success(listOf(main) + response.alternates.mapNotNull { toRoute(it.trip, costing) })
+    } catch (e: Exception) {
+        Outcome.Failure(AppError.Parse(e.message ?: "valhalla"))
+    }
+
+    private fun toRoute(trip: ValhallaTrip, costing: RouteCosting): Route? {
         val geometry = ArrayList<GeoPoint>()
         val maneuvers = ArrayList<Maneuver>()
         val elevation = ArrayList<Double>()
@@ -254,22 +265,19 @@ class ValhallaRoutingProvider @Inject constructor(
             }
         }
         // Sans géométrie ou sans manœuvre, le tracé est inutilisable (le guidage lit la première manœuvre dès le départ).
-        if (geometry.isEmpty() || maneuvers.isEmpty()) Outcome.Failure(AppError.NoResult) else Outcome.Success(listOf(
-            Route(
-                id = UUID.randomUUID().toString(),
-                costing = costing,
-                distanceMeters = trip.summary.length * 1000.0,
-                durationSeconds = trip.summary.time,
-                geometry = geometry,
-                maneuvers = maneuvers,
-                hasToll = trip.summary.hasToll || trip.legs.any { l -> l.maneuvers.any { it.toll } },
-                providerId = id,
-                elevationM = elevation.takeIf { it.size >= 2 && elevationInterval != null },
-                elevationIntervalM = elevationInterval.takeIf { elevation.size >= 2 },
-            ),
-        ))
-    } catch (e: Exception) {
-        Outcome.Failure(AppError.Parse(e.message ?: "valhalla"))
+        if (geometry.isEmpty() || maneuvers.isEmpty()) return null
+        return Route(
+            id = UUID.randomUUID().toString(),
+            costing = costing,
+            distanceMeters = trip.summary.length * 1000.0,
+            durationSeconds = trip.summary.time,
+            geometry = geometry,
+            maneuvers = maneuvers,
+            hasToll = trip.summary.hasToll || trip.legs.any { l -> l.maneuvers.any { it.toll } },
+            providerId = id,
+            elevationM = elevation.takeIf { it.size >= 2 && elevationInterval != null },
+            elevationIntervalM = elevationInterval.takeIf { elevation.size >= 2 },
+        )
     }
 
     internal fun mapType(t: Int): ManeuverType = ValhallaManeuverTypes.of(t)

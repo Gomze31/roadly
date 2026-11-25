@@ -259,17 +259,18 @@ internal fun RouteChoicePanel(
                     if (cost != null) StatusPill(stringResource(R.string.route_cost_chip, Formatters.euros(cost.fuelEur)), Icons.Default.LocalGasStation, c.brandBright, onClick = onOpenSettings)
                     else StatusPill(stringResource(R.string.route_vehicle_cta), Icons.Default.DirectionsCar, c.textSecondary, onClick = onOpenSettings)
                 }
-                AnimatedVisibility(detailsOpen) {
-                    Column(Modifier.padding(top = 12.dp)) {
-                        s.identities[active.route.id]?.let { identity -> RouteIdentityCard(identity, s.dangerZones[active.route.id]); Spacer(Modifier.height(10.dp)) }
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(RoadlySpacing.s)) {
+                // Options d'évitement toujours visibles : « avec ou sans péage » se choisit sans ouvrir les détails.
+                Row(Modifier.padding(top = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(RoadlySpacing.s)) {
                             val p = s.preferences
                             GlassChip(stringResource(R.string.route_opt_no_tolls), onClick = { onPreferences(p.copy(avoidTolls = !p.avoidTolls)) }, icon = Icons.Default.Euro, compact = true, selected = p.avoidTolls)
                             GlassChip(stringResource(R.string.route_opt_no_highways), onClick = { onPreferences(p.copy(avoidHighways = !p.avoidHighways)) }, icon = Icons.Default.AltRoute, compact = true, selected = p.avoidHighways)
                             GlassChip(stringResource(R.string.route_opt_no_tunnels), onClick = { onPreferences(p.copy(avoidTunnels = !p.avoidTunnels)) }, icon = Icons.Default.Subway, compact = true, selected = p.avoidTunnels)
                             GlassChip(stringResource(R.string.route_opt_no_ferries), onClick = { onPreferences(p.copy(avoidFerries = !p.avoidFerries)) }, icon = Icons.Default.DirectionsBoat, compact = true, selected = p.avoidFerries)
                             GlassChip(stringResource(R.string.route_opt_no_unpaved), onClick = { onPreferences(p.copy(avoidUnpaved = !p.avoidUnpaved)) }, icon = Icons.Default.Terrain, compact = true, selected = p.avoidUnpaved)
-                        }
+                }
+                AnimatedVisibility(detailsOpen) {
+                    Column(Modifier.padding(top = 12.dp)) {
+                        s.identities[active.route.id]?.let { identity -> RouteIdentityCard(identity, s.dangerZones[active.route.id]) }
                     }
                 }
             }

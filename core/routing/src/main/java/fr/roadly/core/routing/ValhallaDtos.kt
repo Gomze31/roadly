@@ -4,7 +4,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
-@Serializable internal data class ValhallaResponse(val trip: ValhallaTrip)
+@Serializable internal data class ValhallaResponse(val trip: ValhallaTrip, val alternates: List<ValhallaAlternate> = emptyList())
+/** Tracé de rechange renvoyé quand la demande porte `alternates` : même forme que le tracé principal. */
+@Serializable internal data class ValhallaAlternate(val trip: ValhallaTrip)
 @Serializable internal data class ValhallaTrip(val legs: List<ValhallaLeg> = emptyList(), val summary: ValhallaSummary = ValhallaSummary(), val locations: List<ValhallaLocation> = emptyList())
 /** `original_index` n'est renvoyé que par `/optimized_route` : position du point dans la demande. */
 @Serializable internal data class ValhallaLocation(
