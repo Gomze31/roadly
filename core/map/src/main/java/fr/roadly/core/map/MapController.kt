@@ -57,6 +57,7 @@ import org.maplibre.android.style.layers.PropertyFactory.iconAnchor
 import org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement
 import org.maplibre.android.style.layers.PropertyFactory.iconImage
 import org.maplibre.android.style.layers.PropertyFactory.iconRotate
+import org.maplibre.android.style.layers.PropertyFactory.iconPitchAlignment
 import org.maplibre.android.style.layers.PropertyFactory.iconRotationAlignment
 import org.maplibre.android.style.layers.PropertyFactory.iconSize
 import org.maplibre.android.style.layers.PropertyFactory.lineBlur
@@ -92,17 +93,19 @@ class MapController(internal val context: Context) {
     private var lastTraversedTail: String = TraversedFeatureBuilder.EMPTY
     private val traversed = TraversedLine()
     // Valeurs par défaut = palette de l'app (Android Auto n'appelle pas setRouteColors).
-    private var routeColorActive = "#D08CFF"
-    private var routeColorInactive = "#6A5A78"
-    private var routeColorCasing = "#140A1A"
+    private var routeColorActive = "#4D9BFF"
+    private var routeColorInactive = "#55627F"
+    private var routeColorCasing = "#050814"
+    private var userIconRes = R.drawable.ic_user_arrow
+    private var placesVisible = true
     private var arrowColorBody = "#FFFFFF"
-    private var arrowColorCasing = "#F03CDC"
+    private var arrowColorCasing = "#3A84F7"
     private var lastArrow: String = ManeuverArrowBuilder.EMPTY
     private var lastDanger: String = DangerZoneFeatures.EMPTY
     private var overlayScale = 1f
     private var lastZfe: String = ZfeFeatures.EMPTY
     private var buildings3d = false
-    private var buildingsColor = "#2A2236"
+    private var buildingsColor = "#2A3A68"
     /** Photos aériennes IGN sous les routes et les étiquettes ([AerialImagery]) ; [aerialNight] = assombries. */
     private var aerial = false
     private var aerialNight = false
@@ -225,7 +228,7 @@ class MapController(internal val context: Context) {
 
     private fun installLayers(style: Style) {
         val s = overlayScale
-        style.addImage(MapIds.IMG_ARROW, drawableToBitmap(R.drawable.ic_user_arrow))
+        style.addImage(MapIds.IMG_ARROW, drawableToBitmap(userIconRes))
         style.addImage(MapIds.IMG_PIN, drawableToBitmap(R.drawable.ic_place_pin))
         style.addImage(MapIds.IMG_REPORT, drawableToBitmap(R.drawable.ic_report))
         style.addImage(MapIds.IMG_ARROW_HEAD, drawableToBitmap(R.drawable.ic_arrow_head))
@@ -307,6 +310,8 @@ class MapController(internal val context: Context) {
         ))
         style.addLayer(SymbolLayer(MapIds.LYR_USER, MapIds.SRC_USER).withProperties(
             iconImage(MapIds.IMG_ARROW), iconRotate(get("bearing")), iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP), iconAllowOverlap(true), iconSize(s),
+            // Dressé face à l'écran : couché sur la carte inclinée du guidage, le curseur était écrasé de moitié.
+            iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
         ))
     }
 
@@ -531,6 +536,17 @@ class MapController(internal val context: Context) {
         if (styleReady) map?.style?.getSourceAs<GeoJsonSource>(MapIds.SRC_ZFE)?.setGeoJson(geoJson)
     }
 
+    /**
+     * Curseur de position : voiture vue de dessus ([car], guidage automobile) ou flèche dans son disque (défaut : accueil,
+     * trottinette). L'image garde le même identifiant : le calque du curseur n'est ni retiré ni rajouté.
+     */
+    fun setUserVehicleIcon(car: Boolean) {
+        val res = if (car) R.drawable.ic_user_car else R.drawable.ic_user_arrow
+        if (res == userIconRes) return
+        userIconRes = res
+        if (styleReady) map?.style?.addImage(MapIds.IMG_ARROW, drawableToBitmap(res))
+    }
+
     /** Couleurs CSS de la flèche : trait et liseré propres, contrastés quel que soit le thème du fond de carte. */
     fun setArrowColor(body: String, casing: String) {
         arrowColorBody = body; arrowColorCasing = casing
@@ -556,6 +572,16 @@ class MapController(internal val context: Context) {
         if (styleReady) map?.style?.let { applyDetailTo(it) }
     }
 
+    /**
+     * Commerces et lieux des tuiles (noms et pictogrammes) : masqués pendant la conduite, où ils couvrent la route sans rien
+     * apporter. Les noms de rues et de communes restent ; le niveau de détail ([applyDetail]) s'applique par-dessus.
+     */
+    fun setPlacesVisible(visible: Boolean) {
+        if (visible == placesVisible) return
+        placesVisible = visible
+        if (styleReady) map?.style?.let { applyDetailTo(it) }
+    }
+
     private fun applyDetailTo(style: Style) {
         val reduced = detail == MapDetail.REDUCED
         for (layer in style.layers) {
@@ -564,7 +590,8 @@ class MapController(internal val context: Context) {
                 // Flèches de sens unique (symboles du calque des routes) : bruit visuel en vue réduite (écran de voiture).
                 MapIds.STYLE_LYR_POI, MapIds.STYLE_LYR_TRANSPORTATION -> {
                     val base = baseVisibility.getOrPut(layer.id) { layer.visibility.value ?: Property.VISIBLE }
-                    layer.setProperties(visibility(if (reduced) Property.NONE else base))
+                    val hidden = reduced || (!placesVisible && layer.sourceLayer == MapIds.STYLE_LYR_POI)
+                    layer.setProperties(visibility(if (hidden) Property.NONE else base))
                 }
                 MapIds.STYLE_LYR_TRANSPORTATION_NAME -> {
                     if (layer.id !in baseNameFilters) baseNameFilters[layer.id] = layer.filter

@@ -34,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AltRoute
+import androidx.compose.material.icons.filled.RemoveModerator
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.GpsOff
@@ -155,7 +156,7 @@ fun NavigationScreen(
     // Interface : même clair / sombre que l'app (sombre en permanence sauf choix « Clair ») ; la carte suit [isDark].
     val uiDark = LocalRoadlyColors.current.isDark
     val tint = LocalRoadlyColors.current.brand
-    val cockpit = CockpitTint.entries.firstOrNull { (if (uiDark) it.night else it.day).first == tint } ?: CockpitTint.MAGENTA
+    val cockpit = CockpitTint.entries.firstOrNull { (if (uiDark) it.night else it.day).first == tint } ?: CockpitTint.AZUR
     RoadlyTheme(darkTheme = uiDark, drivingMode = true, tint = cockpit) {
         NavigationContent(isDark, onExit, onChangeDestination, onAddStop, vm, assistantButton, assistantPanel)
     }
@@ -208,6 +209,10 @@ private fun NavigationContent(
         map.setBuildings3d(buildings3d.value && cameraMode.value == CameraMode3D.FOLLOW_3D && !powerSave.value, buildingsColor.toHex())
     }
     LaunchedEffect(c.brand) { map.setArrowColor("#FFFFFF", c.brand.toHex()) }
+    // En voiture, le curseur est une voiture vue de dessus ; la trottinette garde la flèche.
+    LaunchedEffect(map) { map.setUserVehicleIcon(car = !vm.scooterMode) }
+    // En guidage, la carte ne garde que la route : commerces et lieux masqués.
+    LaunchedEffect(map) { map.setPlacesVisible(false) }
     val approach = state.approach
     LaunchedEffect(route?.id, approach?.maneuverShapeIndex) {
         if (route != null && approach != null) map.setManeuverArrow(ManeuverArrowBuilder.build(route.geometry, approach.maneuverShapeIndex)) else map.clearManeuverArrow()
@@ -326,6 +331,9 @@ internal fun PortraitOverlay(
                 junction = junction?.let { slot -> { slot(Modifier.fillMaxWidth().height(junctionHeight)) } },
             )
             Row(verticalAlignment = Alignment.Top) {
+                // Alertes de zones de danger, à gauche sous le bandeau (référence visuelle) : coupées ou rétablies d'un geste.
+                VigilanceButton(vm)
+                Spacer(Modifier.width(RoadlySpacing.s))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RoadlySpacing.s)) {
                     if (state.rerouting) ReroutingPill()
                     ScooterExtras(state, vm)
@@ -353,9 +361,10 @@ internal fun PortraitOverlay(
             verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm),
             horizontalAlignment = Alignment.End,
         ) {
-            assistantButton()
-            // Voix, changer de destination et itinéraires sont dans le panneau du bas déplié (référence : seul « Signaler » ici).
-            for (button in buttons.filter { it == ActionButton.REPORT || it == ActionButton.CAMERA }) when (button) {
+            // Panneau replié : seul « Signaler » reste sur la carte (référence visuelle). Le panneau déplié fait apparaître ici
+            // l'assistant vocal et 2D/3D + Nord, à côté de ses propres actions (voix, destination, itinéraires).
+            if (panelExpanded) assistantButton()
+            for (button in buttons.filter { it == ActionButton.REPORT || (it == ActionButton.CAMERA && panelExpanded) }) when (button) {
                 ActionButton.REPORT -> ReportButton(onReport)
                 ActionButton.VOICE -> RoundIconButton(
                     if (state.muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
@@ -377,7 +386,7 @@ internal fun PortraitOverlay(
             // Pastilles d'état au-dessus du compteur, jamais à côté : la rangée 2D/3D + Nord de la colonne d'actions est à sa hauteur.
             Column(verticalArrangement = Arrangement.spacedBy(RoadlySpacing.xs), horizontalAlignment = Alignment.Start) {
                 if (state.gpsLost) GpsLostPill() else if (gpsUncertainVisible(state)) GpsUncertainPill()
-                StatusPills(state, onZoneClick = vm::askHideZone)
+                StatusPills(state, onZoneClick = vm::askHideZone, zoneAheadInHorizon = horizonVisible(state, landscape = false, panelExpanded = panelExpanded))
             }
             BottomBlock(state, vm, onChangeDestination, speed = { SpeedBadge(state.speedKmh, state.speedLimitKmh, toleranceKmh = state.toleranceKmh) })
         }
@@ -404,7 +413,10 @@ private fun ScooterActions(vm: NavigationViewModel) {
     RoundIconButton(Icons.Default.EvStation, "Recharge", onClick = { vm.searchPois(ScooterPoiKind.CHARGING) })
 }
 
-/** Paysage : colonne gauche (bandeau, voies, Horizon, barre d'information) sur ~45 % ; compteur et actions à droite. */
+/**
+ * Paysage : colonne gauche (bandeau, voies, Horizon, barre d'information) sur ~45 % ; compteur et actions à droite.
+ * Panneau du bas replié : replier, alertes de zones et signaler seulement ; déplié : voix, recherche, assistant, 2D/3D + Nord.
+ */
 @Composable
 internal fun LandscapeOverlay(
     state: NavigationUiState,
@@ -454,20 +466,26 @@ internal fun LandscapeOverlay(
             verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm),
             horizontalAlignment = Alignment.End,
         ) {
-            assistantButton()
+            // Comme en portrait : panneau du bas replié, la carte ne garde que l'essentiel (replier, alertes de zones, signaler).
+            // Le panneau déplié fait apparaître la voix, la recherche et l'assistant, à la place des alertes de zones : la colonne
+            // n'a pas la hauteur pour tout. « Itinéraires » est dans la barre du bas.
+            val panelExpanded by vm.bottomPanelExpanded.collectAsStateWithLifecycle()
             RoundIconButton(
                 if (bannerExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                 stringResource(if (bannerExpanded) R.string.nav_collapse_banner else R.string.nav_expand_banner),
                 onClick = onToggleBanner, size = BANNER_TOGGLE_SIZE,
             )
+            if (!panelExpanded) VigilanceButton(vm)
             ReportButton(onReport)
-            RoundIconButton(
-                if (state.muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                stringResource(if (state.muted) R.string.nav_unmute else R.string.nav_mute),
-                onClick = vm::toggleMute,
-            )
-            RoundIconButton(Icons.Default.Search, stringResource(R.string.nav_change_destination), onClick = onChangeDestination)
-            if (state.phase == NavigationPhase.GUIDING) RoundIconButton(Icons.Default.AltRoute, stringResource(R.string.nav_alternatives), onClick = vm::loadAlternatives)
+            if (panelExpanded) {
+                assistantButton()
+                RoundIconButton(
+                    if (state.muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                    stringResource(if (state.muted) R.string.nav_unmute else R.string.nav_mute),
+                    onClick = vm::toggleMute,
+                )
+                RoundIconButton(Icons.Default.Search, stringResource(R.string.nav_change_destination), onClick = onChangeDestination)
+            }
             if (state.scooter != null) ScooterActions(vm)
         }
         // Compteur à droite, décalé pour ne pas chevaucher la colonne d'actions (56 dp + marges). La rangée ne garde que 2D/3D + Nord
@@ -477,11 +495,15 @@ internal fun LandscapeOverlay(
             verticalArrangement = Arrangement.spacedBy(RoadlySpacing.xs),
             horizontalAlignment = Alignment.End,
         ) {
+            val panelExpanded by vm.bottomPanelExpanded.collectAsStateWithLifecycle()
             if (state.gpsLost) GpsLostPill() else if (gpsUncertainVisible(state)) GpsUncertainPill()
-            StatusPills(state, onZoneClick = vm::askHideZone)
+            StatusPills(state, onZoneClick = vm::askHideZone, zoneAheadInHorizon = horizonVisible(state, landscape = true, panelExpanded = panelExpanded))
             Row(verticalAlignment = Alignment.Bottom) {
-                CameraModeButtons(vm)
-                Spacer(Modifier.width(RoadlySpacing.s))
+                // 2D/3D + Nord : avec le panneau déplié seulement, comme en portrait.
+                if (panelExpanded) {
+                    CameraModeButtons(vm)
+                    Spacer(Modifier.width(RoadlySpacing.s))
+                }
                 SpeedBadge(state.speedKmh, state.speedLimitKmh, toleranceKmh = state.toleranceKmh)
             }
         }
@@ -506,6 +528,7 @@ private fun BottomBlock(state: NavigationUiState, vm: NavigationViewModel, onCha
             val expanded by vm.bottomPanelExpanded.collectAsStateWithLifecycle()
             val destination by vm.destinationName.collectAsStateWithLifecycle()
             val recenterIn by vm.recenterInSeconds.collectAsStateWithLifecycle()
+            var showCall by rememberSaveable { mutableStateOf(false) }
             // Retour système panneau déplié : le replier, pas arrêter le guidage (composé après le `BackHandler` de l'écran → prioritaire).
             BackHandler(enabled = expanded) { vm.collapseBottomPanel() }
             // Orientation lue ici (même critère largeur > hauteur que `NavigationContent`) : signatures et corps des overlays inchangés.
@@ -516,7 +539,11 @@ private fun BottomBlock(state: NavigationUiState, vm: NavigationViewModel, onCha
                 Row(Modifier.fillMaxWidth().padding(bottom = RoadlySpacing.s), verticalAlignment = Alignment.Bottom) {
                     speed?.let { it(); Spacer(Modifier.width(RoadlySpacing.s)) }
                     AnimatedVisibility(horizonVisible(state, landscape, expanded), modifier = Modifier.weight(1f)) {
-                        HorizonStrip(items = horizonItems(state), title = stringResource(R.string.nav_horizon_title))
+                        HorizonStrip(
+                            items = horizonItems(state), title = stringResource(R.string.nav_horizon_title),
+                            // Zone de danger en cours de traversée (Radar Intelligence) : le ruban le dit en tête, en rouge.
+                            alert = if (state.radar?.inside == true) stringResource(R.string.nav_vigilance_active) else null,
+                        )
                     }
                 }
                 recenterIn?.let { RecenterCountdownPill(it, onCancel = vm::cancelAutoRecenter) }
@@ -528,7 +555,9 @@ private fun BottomBlock(state: NavigationUiState, vm: NavigationViewModel, onCha
                     // Pas en trottinette : les stations-service ne la concernent pas.
                     onFuelAhead = if (vm.fuelAheadAvailable && !vm.scooterMode) vm::loadFuelAhead else null,
                     fuelAheadElectric = vm.isElectric.collectAsStateWithLifecycle().value,
+                    onCall = { showCall = true },
                 )
+                if (showCall) CallSheet(onDismiss = { showCall = false })
             }
         }
         NavigationPhase.ARRIVED -> Box(measured) {
@@ -557,7 +586,8 @@ internal fun horizonVisible(state: NavigationUiState, landscape: Boolean, panelE
 /** Horizon : manœuvres et arrivée (Valhalla), virages (géométrie) et zones de vigilance (base officielle) ; pas de trafic (⛔ source). */
 @Composable
 private fun horizonItems(state: NavigationUiState): List<HorizonItem> {
-    val maneuvers = state.upcoming.map { u ->
+    // Les deux prochaines manœuvres seulement : au-delà, les épingles s'empilent au bout du ruban sans rien dire d'utile.
+    val maneuvers = state.upcoming.take(HORIZON_MANEUVERS).map { u ->
         val kind = if (u.type == ManeuverType.ARRIVE) HorizonKind.ARRIVAL else HorizonKind.MANEUVER
         val what = u.street ?: stringResource(R.string.nav_horizon_maneuver)
         HorizonItem(kind, u.distanceM, "${u.distanceText} · $what", "$what dans ${u.distanceText}")
@@ -598,15 +628,19 @@ private fun horizonItems(state: NavigationUiState): List<HorizonItem> {
     return (maneuvers + hazards + community).sortedBy { it.distanceM }
 }
 
+/** Manœuvres montrées dans l'Horizon. */
+private const val HORIZON_MANEUVERS = 2
+
 /** Portée des feux tricolores dans l'Horizon (m). */
 private const val TRAFFIC_LIGHT_HORIZON_M = 1_000.0
 
 /** Zone de danger (Radar Intelligence), prochaine limitation, péage en flux libre et pluie, au-dessus du compteur. */
 @Composable
-private fun StatusPills(state: NavigationUiState, onZoneClick: () -> Unit = {}) {
+private fun StatusPills(state: NavigationUiState, onZoneClick: () -> Unit = {}, zoneAheadInHorizon: Boolean = false) {
     val c = LocalRoadlyColors.current
     // Radar Intelligence : zone de danger en cours (reste à parcourir) ou prochaine (compte à rebours), fiabilité des données.
-    state.radar?.let { r ->
+    // Zone encore devant soi et ruban Horizon affiché ([zoneAheadInHorizon]) : le ruban la montre déjà, la pastille attend l'entrée.
+    state.radar?.takeUnless { !it.inside && zoneAheadInHorizon }?.let { r ->
         DangerZonePill(
             stringResource(R.string.nav_zone_active),
             stringResource(if (r.inside) R.string.nav_danger_remaining else R.string.nav_danger_in, r.distance),
@@ -645,6 +679,18 @@ private fun StatusPills(state: NavigationUiState, onZoneClick: () -> Unit = {}) 
             }
         }
     }
+}
+
+/** Bouton des alertes de zones de danger : rouge quand elles sont actives, estompé et barré quand elles sont coupées. */
+@Composable
+private fun VigilanceButton(vm: NavigationViewModel) {
+    val c = LocalRoadlyColors.current
+    val enabled by vm.vigilanceEnabled.collectAsStateWithLifecycle()
+    RoundIconButton(
+        if (enabled) Icons.Default.Shield else Icons.Default.RemoveModerator,
+        stringResource(if (enabled) R.string.nav_vigilance_on else R.string.nav_vigilance_off),
+        onClick = vm::toggleVigilance, size = 52.dp, iconTint = if (enabled) c.danger else c.textTertiary,
+    )
 }
 
 @Composable
