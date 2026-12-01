@@ -355,6 +355,7 @@ private fun SettingsPageContent(page: SettingsPage, state: SettingsUiState, vm: 
         SettingsPage.UPDATES -> UpdatesGroup(updatesVm)
         SettingsPage.DATA -> {
             BackupGroup()
+            OfflineMapsGroup()
             DataGroup(onClearHistory = vm::clearHistory, onClearFavorites = vm::clearFavorites)
             PrivacyGroup()
         }

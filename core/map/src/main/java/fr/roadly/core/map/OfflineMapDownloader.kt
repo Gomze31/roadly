@@ -1,19 +1,19 @@
 package fr.roadly.core.map
 
 import android.content.Context
-import fr.roadly.core.model.BoundingBox
 import fr.roadly.core.model.GeoPoint
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.maplibre.android.geometry.LatLng
-import org.maplibre.android.geometry.LatLngBounds
+import kotlinx.coroutines.suspendCancellableCoroutine
+import org.maplibre.android.offline.OfflineGeometryRegionDefinition
 import org.maplibre.android.offline.OfflineManager
 import org.maplibre.android.offline.OfflineRegion
 import org.maplibre.android.offline.OfflineRegionError
 import org.maplibre.android.offline.OfflineRegionStatus
-import org.maplibre.android.offline.OfflineTilePyramidRegionDefinition
-import kotlin.math.cos
+import org.maplibre.geojson.MultiPolygon
+import org.maplibre.geojson.Point
+import kotlin.coroutines.resume
 
 sealed interface OfflineDownloadState {
     data object Idle : OfflineDownloadState
@@ -23,23 +23,22 @@ sealed interface OfflineDownloadState {
 }
 
 /**
- * Téléchargement des tuiles de carte d'un trajet (emprise du tracé + 500 m, zooms 12 à 16) via le cache hors
- * connexion de MapLibre. Seule la carte est disponible hors connexion : le calcul et le recalcul d'itinéraire
- * restent faits par le serveur Valhalla et demandent une connexion.
+ * Téléchargement des tuiles de carte d'un trajet, tous modes : le corridor du tracé ([OfflineCorridor], 500 m de chaque
+ * côté, zooms 6 à 14 au plus) via le cache hors connexion de MapLibre. Seule la carte est disponible hors connexion : le
+ * calcul et le recalcul d'itinéraire restent faits par le serveur Valhalla et demandent une connexion.
  */
 class OfflineMapDownloader(private val context: Context) {
     private val _state = MutableStateFlow<OfflineDownloadState>(OfflineDownloadState.Idle)
     val state: StateFlow<OfflineDownloadState> = _state.asStateFlow()
 
-    fun download(styleUrl: String, route: List<GeoPoint>, name: String, minZoom: Double = 12.0, maxZoom: Double = 16.0) {
-        val box = BoundingBox.of(route) ?: return
-        val padLat = 500.0 / 111_320.0
-        val padLon = 500.0 / (111_320.0 * cos(Math.toRadians((box.north + box.south) / 2)))
-        val bounds = LatLngBounds.Builder()
-            .include(LatLng(box.south - padLat, box.west - padLon))
-            .include(LatLng(box.north + padLat, box.east + padLon))
-            .build()
-        val definition = OfflineTilePyramidRegionDefinition(styleUrl, bounds, minZoom, maxZoom, context.resources.displayMetrics.density)
+    fun download(styleUrl: String, route: List<GeoPoint>, name: String) {
+        val plan = OfflineCorridor.plan(route)
+        if (plan == null) {
+            _state.value = OfflineDownloadState.Failed(if (route.size < 2) "pas de tracé" else "trajet trop long pour une carte hors connexion")
+            return
+        }
+        val geometry = MultiPolygon.fromLngLats(OfflineCorridor.quads(route).map { ring -> listOf(ring.map { Point.fromLngLat(it.lon, it.lat) }) })
+        val definition = OfflineGeometryRegionDefinition(OfflineStyle.downloadUrl(styleUrl), geometry, plan.minZoom.toDouble(), plan.maxZoom.toDouble(), context.resources.displayMetrics.density)
         _state.value = OfflineDownloadState.Downloading(0, 0)
         OfflineManager.getInstance(context).createOfflineRegion(definition, name.toByteArray(Charsets.UTF_8), object : OfflineManager.CreateOfflineRegionCallback {
             override fun onCreate(offlineRegion: OfflineRegion) {
@@ -58,6 +57,52 @@ class OfflineMapDownloader(private val context: Context) {
                 offlineRegion.setDownloadState(OfflineRegion.STATE_ACTIVE)
             }
             override fun onError(error: String) { _state.value = OfflineDownloadState.Failed(error) }
+        })
+    }
+}
+
+/** Cartes hors connexion enregistrées : [bytes] additionne les régions (une tuile commune à deux trajets compte deux fois). */
+data class OfflineMapsSummary(val count: Int, val bytes: Long)
+
+/**
+ * Inventaire et suppression des cartes hors connexion (Réglages › Données). À appeler sur le fil principal, comme
+ * [OfflineManager]. Supprimer une région libère ses tuiles ; le cache ordinaire de la carte n'est pas touché.
+ */
+class OfflineMapStore(private val context: Context) {
+    /** Null si le cache hors connexion ne peut pas être lu. */
+    suspend fun summary(): OfflineMapsSummary? {
+        val regions = regions() ?: return null
+        var bytes = 0L
+        for (r in regions) bytes += size(r)
+        return OfflineMapsSummary(regions.size, bytes)
+    }
+
+    /** Vrai si toutes les régions ont été supprimées. */
+    suspend fun deleteAll(): Boolean {
+        val regions = regions() ?: return false
+        var ok = true
+        for (r in regions) if (!delete(r)) ok = false
+        return ok
+    }
+
+    private suspend fun regions(): List<OfflineRegion>? = suspendCancellableCoroutine { cont ->
+        OfflineManager.getInstance(context).listOfflineRegions(object : OfflineManager.ListOfflineRegionsCallback {
+            override fun onList(offlineRegions: Array<OfflineRegion>?) { if (cont.isActive) cont.resume(offlineRegions?.toList().orEmpty()) }
+            override fun onError(error: String) { if (cont.isActive) cont.resume(null) }
+        })
+    }
+
+    private suspend fun size(region: OfflineRegion): Long = suspendCancellableCoroutine { cont ->
+        region.getStatus(object : OfflineRegion.OfflineRegionStatusCallback {
+            override fun onStatus(status: OfflineRegionStatus?) { if (cont.isActive) cont.resume(status?.completedResourceSize ?: 0L) }
+            override fun onError(error: String?) { if (cont.isActive) cont.resume(0L) }
+        })
+    }
+
+    private suspend fun delete(region: OfflineRegion): Boolean = suspendCancellableCoroutine { cont ->
+        region.delete(object : OfflineRegion.OfflineRegionDeleteCallback {
+            override fun onDelete() { if (cont.isActive) cont.resume(true) }
+            override fun onError(error: String) { if (cont.isActive) cont.resume(false) }
         })
     }
 }

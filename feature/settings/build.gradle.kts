@@ -21,6 +21,8 @@ dependencies {
     implementation(project(":core:geocoding"))
     implementation(project(":core:routing"))
     implementation(project(":core:navigation"))
+    // Réglages › Données : inventaire et suppression des cartes hors connexion (OfflineMapStore).
+    implementation(project(":core:map"))
     implementation(libs.hilt.android)
     implementation(libs.androidx.activity.compose)
     ksp(libs.hilt.compiler)

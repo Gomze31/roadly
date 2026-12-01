@@ -50,6 +50,9 @@ import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -170,6 +173,8 @@ internal fun RouteChoicePanel(
     onTraffic: (List<fr.roadly.core.data.traffic.TrafficHit>) -> Unit = {},
     onBattery: () -> Unit = {},
     onChargers: () -> Unit = {},
+    offline: fr.roadly.core.map.OfflineDownloadState = fr.roadly.core.map.OfflineDownloadState.Idle,
+    onDownload: () -> Unit = {},
 ) {
     val c = LocalRoadlyColors.current
     val active = s.options.firstOrNull { it.route.id == s.activeId } ?: s.options.first()
@@ -286,9 +291,52 @@ internal fun RouteChoicePanel(
             if (s.stops.isNotEmpty() || s.optimizing) {
                 StopsList(s.stops, s.optimizing, onAdd = onAddStop, onMove = onMoveStop, onRemove = onRemoveStop, onOptimize = onOptimize, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), showAdd = false)
             }
-            AddStopButton(enabled = s.stops.size < fr.roadly.core.routing.StopOrdering.MAX_STOPS, onClick = onAddStop, modifier = Modifier.padding(16.dp))
+            // « Carte hors connexion » à côté de « Ajouter un arrêt », sans ligne de plus : toute hauteur ajoutée faisait passer le
+            // panneau sur les modes de transport (constaté deux fois sur le HONOR). Le résultat est dit par un message bref.
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                AddStopButton(enabled = s.stops.size < fr.roadly.core.routing.StopOrdering.MAX_STOPS, onClick = onAddStop, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(10.dp))
+                OfflineMapButton(offline, onDownload)
+            }
         }
     }
+}
+
+/**
+ * Bouton rond « Carte hors connexion » du trajet choisi (corridor du tracé). Il porte tout l'état : pourcentage pendant le
+ * téléchargement (bouton inactif), nuage coché une fois la carte enregistrée, nuage barré en cas d'échec.
+ */
+@Composable
+internal fun OfflineMapButton(offline: fr.roadly.core.map.OfflineDownloadState, onDownload: () -> Unit, modifier: Modifier = Modifier) {
+    val c = LocalRoadlyColors.current
+    val label = offlineMapLabel(offline)
+    Row(
+        modifier.size(48.dp).clip(RoadlyShapes.Pill).border(1.5.dp, c.brand.copy(alpha = 0.55f), RoadlyShapes.Pill)
+            .clickable(enabled = offline !is fr.roadly.core.map.OfflineDownloadState.Downloading, onClickLabel = label, role = Role.Button, onClick = onDownload),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+    ) {
+        if (offline is fr.roadly.core.map.OfflineDownloadState.Downloading && offline.required > 0) {
+            Text("${offline.completed * 100 / offline.required} %", style = MaterialTheme.typography.labelSmall, color = c.brandBright, maxLines = 1)
+        } else {
+            val (icon, tint) = when (offline) {
+                is fr.roadly.core.map.OfflineDownloadState.Done -> Icons.Default.CloudDone to c.success
+                is fr.roadly.core.map.OfflineDownloadState.Failed -> Icons.Default.CloudOff to c.danger
+                else -> Icons.Default.CloudDownload to c.brand
+            }
+            Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
+        }
+    }
+}
+
+/** Libellé de l'état, pour le lecteur d'écran et le message de fin. */
+@Composable
+internal fun offlineMapLabel(offline: fr.roadly.core.map.OfflineDownloadState): String = when (offline) {
+    fr.roadly.core.map.OfflineDownloadState.Idle -> stringResource(R.string.route_offline_idle)
+    is fr.roadly.core.map.OfflineDownloadState.Downloading ->
+        if (offline.required > 0) stringResource(R.string.route_offline_progress, (offline.completed * 100 / offline.required).toInt())
+        else stringResource(R.string.route_offline_starting)
+    is fr.roadly.core.map.OfflineDownloadState.Done -> stringResource(R.string.route_offline_done, (offline.bytes / 1_000_000).toInt())
+    is fr.roadly.core.map.OfflineDownloadState.Failed -> stringResource(R.string.route_offline_failed, offline.reason)
 }
 
 @Composable

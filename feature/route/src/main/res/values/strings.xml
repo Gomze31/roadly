@@ -8,6 +8,12 @@
     <string name="route_distance_label">distance</string>
     <string name="route_start">Rouler</string>
     <string name="route_add_stop">Ajouter un arrêt</string>
+    <string name="route_offline_idle">Carte hors connexion</string>
+    <string name="route_offline_starting">Téléchargement…</string>
+    <string name="route_offline_progress">Téléchargement %1$d %%</string>
+    <string name="route_offline_done">Carte enregistrée (%1$d Mo)</string>
+    <string name="route_offline_failed">Échec : %1$s</string>
+    <string name="route_offline_done_message">Carte enregistrée (%1$d Mo). Sans réseau : la carte seule, pas de calcul d\'itinéraire.</string>
     <string name="route_add_stop_n">Ajouter un arrêt (%1$d/%2$d)</string>
     <string name="route_stop_up">Monter</string>
     <string name="route_stop_down">Descendre</string>

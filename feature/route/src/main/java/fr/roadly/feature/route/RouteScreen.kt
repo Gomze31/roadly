@@ -135,6 +135,12 @@ fun RouteScreen(
     val context = LocalContext.current
     val offlineDownloader = remember { OfflineMapDownloader(context.applicationContext) }
     val offline by offlineDownloader.state.collectAsStateWithLifecycle()
+    // Fin du téléchargement dite par un message bref (deux lignes au plus sur Android 12+) : le panneau n'a pas la place.
+    val offlineDone = (offline as? fr.roadly.core.map.OfflineDownloadState.Done)?.let { stringResource(R.string.route_offline_done_message, (it.bytes / 1_000_000).toInt()) }
+    val offlineFailed = (offline as? fr.roadly.core.map.OfflineDownloadState.Failed)?.let { stringResource(R.string.route_offline_failed, it.reason) }
+    LaunchedEffect(offlineDone, offlineFailed) {
+        (offlineDone ?: offlineFailed)?.let { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
+    }
     // l'assistant vocal : reconnaissance vocale du système, réponse calculée sur les données du moteur.
     val listen = rememberVoiceInput("Votre question", onText = vm::onAssistantText)
 
@@ -275,6 +281,12 @@ fun RouteScreen(
                             onTraffic = { trafficShown = it },
                             onBattery = { batteryDialog = true },
                             onChargers = { if (vm.chargersAvailable) vm.loadChargers() else batteryDialog = true },
+                            // Carte hors connexion du corridor du trajet choisi, comme en trottinette.
+                            offline = offline,
+                            onDownload = {
+                                val active = s.options.firstOrNull { it.route.id == s.activeId } ?: s.options.first()
+                                offlineDownloader.download(state.styleUrl, active.route.geometry, "Roadly · ${s.destinationName}")
+                            },
                         )
                     }
                     RollButton(onClick = { onStartNavigation(vm::startGuidance) })

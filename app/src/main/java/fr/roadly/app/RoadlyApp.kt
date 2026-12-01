@@ -17,6 +17,8 @@ class RoadlyApp : Application() {
     override fun onCreate() {
         super.onCreate()
         MapLibre.getInstance(this)
+        // Carte hors connexion : MapLibre ne télécharge un style que par HTTP, les styles embarqués lui sont servis en local.
+        fr.roadly.core.map.OfflineStyleBridge.install(this)
         // Zones de vigilance : base locale remplie au premier lancement puis rafraîchie tous les 30 jours ; un échec réseau est silencieux.
         appScope.launch { runCatching { vigilance.refreshIfStale(System.currentTimeMillis()) } }
     }

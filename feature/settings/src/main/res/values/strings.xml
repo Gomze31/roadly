@@ -153,6 +153,18 @@
     <string name="settings_avoid_tunnels">Éviter les tunnels</string>
 
     <string name="settings_data">Données</string>
+    <string name="settings_offline_maps">Cartes hors connexion</string>
+    <string name="settings_offline_maps_saved">Cartes enregistrées</string>
+    <string name="settings_offline_maps_loading">Lecture…</string>
+    <string name="settings_offline_maps_unreadable">Lecture impossible</string>
+    <string name="settings_offline_maps_none">Aucune</string>
+    <string name="settings_offline_maps_summary">%1$d · environ %2$d Mo</string>
+    <string name="settings_offline_maps_delete">Tout supprimer</string>
+    <string name="settings_offline_maps_footer">Téléchargées depuis l\'écran d\'itinéraires, « Carte hors connexion ». Seule la carte est disponible sans réseau.</string>
+    <string name="settings_offline_maps_delete_failed">Certaines cartes n\'ont pas pu être supprimées.</string>
+    <string name="settings_offline_maps_confirm_title">Supprimer les cartes hors connexion ?</string>
+    <string name="settings_offline_maps_confirm_body">Les %1$d cartes enregistrées seront supprimées. Pour les retrouver, il faudra les télécharger de nouveau.</string>
+    <string name="settings_offline_maps_confirm_action">Supprimer</string>
     <string name="settings_clear_history">Effacer l\'historique de recherche</string>
     <string name="settings_clear_favorites">Effacer les favoris</string>
     <string name="settings_confirm_history_title">Effacer l\'historique ?</string>

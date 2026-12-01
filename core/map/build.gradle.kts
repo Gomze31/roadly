@@ -26,6 +26,8 @@ dependencies {
     androidTestImplementation(libs.compose.ui.test.junit4)
     debugImplementation(libs.compose.ui.test.manifest)
     api(libs.maplibre)
+    // Client HTTP de MapLibre remplacé pour servir les styles embarqués au téléchargement hors connexion (OfflineStyleBridge).
+    implementation(libs.okhttp)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.serialization.json)
     testImplementation(libs.junit)
