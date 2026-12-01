@@ -116,6 +116,9 @@ internal object SpokenPhrases {
     /** Baisse de limitation confirmée (DrivingCoach). */
     fun limitDrop(kmh: Int): String = "Limitation $kmh."
 
+    /** Baisse de limitation à venir sur le tracé (guidage), dite en amont à la place de [limitDrop]. */
+    fun limitDropAhead(meters: Double, kmh: Int): String = "Dans ${distance(meters)}, limitation $kmh."
+
     /** Deux heures de conduite : recommandation de la Sécurité routière. */
     const val TAKE_A_BREAK = "Vous roulez depuis deux heures. Pensez à faire une pause."
 

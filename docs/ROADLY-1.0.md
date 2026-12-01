@@ -92,7 +92,7 @@ Carburant (déjà calculé sur le profil véhicule) + historique mensuel des dé
 |---|---|
 | Limitation de vitesse réelle et alerte de dépassement (S1) | **Fait** (tests JVM) |
 | Vigilance sans itinéraire (S3) | **Fait** (tests JVM) |
-| Passe complète sur le HONOR Magic 8 Pro : guidage réel, conduite libre, notification, écran éteint, Doze | À faire (appareil non connecté le 2026-11-05) |
+| Passe complète sur le HONOR Magic 8 Pro : guidage réel, conduite libre, notification, écran éteint, Doze | Faite à l'arrêt le 2026-12-01 (0.1.265) : accueil, recherche, itinéraires, guidage, conduite libre, notification, écran éteint 60 s et Doze profond forcé 75 s sans coupure. Reste le guidage en roulant (voix, recalcul, alertes) et le Doze naturel sur longue durée |
 | Tests instrumentés (Room v5, Compose) sur appareil | À faire |
 | Vérification des écrans trottinette et des mises à jour GitHub sur appareil | À faire |
 | Valhalla auto-hébergé recommandé pour la diffusion (fair-use FOSSGIS) | Documenté (`docs/API-PROVIDERS.md`) |
@@ -102,7 +102,7 @@ Carburant (déjà calculé sur le profil véhicule) + historique mensuel des dé
 - Rappel de péage en flux libre (S2) — **fait**.
 - Mon véhicule (S4) — **fait**, trajet à pied compris.
 - Carte d'identité du trajet (S5) — **fait**.
-- Annonce vocale optionnelle des baisses de limitation.
+- Annonce vocale optionnelle des baisses de limitation — **fait** (`DrivingCoach`, réglage « baisse de limitation », guidage et conduite libre). En guidage, la baisse lue dans le profil du tracé est dite en amont, 8 s avant (150 à 400 m) : « Dans 200 mètres, limitation 70. » ; l'annonce d'entrée « Limitation 70. » n'est alors pas redite. En conduite libre, sans tracé, seule l'annonce d'entrée existe. Tests JVM ; jamais entendue en roulant.
 - Roadly AI : outils sur le profil de route (S6).
 - Badge de limitation sur l'accueil quand la conduite libre est active — **fait** (cas utile : conduite libre lancée depuis Android Auto, téléphone sur l'accueil ; non vérifié à l'écran).
 - Écran d'itinéraires ouvert à froid (lien `geo:`, raccourci) : attend la première position au lieu de rester sur « Position inconnue » — **corrigé** (constaté sur le HONOR).

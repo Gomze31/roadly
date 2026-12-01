@@ -1011,7 +1011,13 @@ class NavigationSession @Inject constructor(
         private val coach = DrivingCoach()
 
         private suspend fun coachTick(now: Long) {
-            for (advice in coach.update(now, effectiveLimit().first, speedKmh)) {
+            val limit = effectiveLimit().first
+            // Baisse à venir lue dans le profil du tracé : dite en amont, même réglage que l'annonce d'entrée (qu'elle remplace).
+            if (prefs.limitDropVoice.first()) {
+                coach.limitAhead(now, limit, nextLimit, tracker.lastProgress?.distanceAlongM ?: 0.0, speedKmh)
+                    ?.let { say(SpokenPhrases.limitDropAhead(it.distanceM, it.kmh), routeId = route.id) }
+            }
+            for (advice in coach.update(now, limit, speedKmh)) {
                 when (advice) {
                     is DrivingCoach.Advice.LimitDropped -> if (prefs.limitDropVoice.first()) say(SpokenPhrases.limitDrop(advice.kmh), routeId = route.id)
                     DrivingCoach.Advice.TakeABreak -> if (prefs.breakReminder.first()) say(SpokenPhrases.TAKE_A_BREAK, routeId = route.id, priority = SpeechPriority.LOW, essential = false)
