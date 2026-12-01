@@ -7,7 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
 
-/** Widget « Roadly » : trois raccourcis (domicile, travail, recherche) qui ouvrent l'application avec l'action correspondante. */
+/** Widget « Roadly » : quatre raccourcis (domicile, travail, recherche, conduite libre) qui ouvrent l'application avec l'action correspondante. */
 class RoadlyWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         ids.forEach { id -> manager.updateAppWidget(id, build(context)) }
@@ -17,6 +17,7 @@ class RoadlyWidgetProvider : AppWidgetProvider() {
         setOnClickPendingIntent(R.id.widget_home, pending(context, ExternalIntents.ACTION_HOME, 1))
         setOnClickPendingIntent(R.id.widget_work, pending(context, ExternalIntents.ACTION_WORK, 2))
         setOnClickPendingIntent(R.id.widget_search, pending(context, ExternalIntents.ACTION_SEARCH, 3))
+        setOnClickPendingIntent(R.id.widget_free_drive, pending(context, ExternalIntents.ACTION_FREE_DRIVE, 4))
     }
 
     private fun pending(context: Context, action: String, code: Int): PendingIntent {

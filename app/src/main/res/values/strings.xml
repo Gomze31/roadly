@@ -7,7 +7,11 @@
     <string name="shortcut_work_long">Aller au travail</string>
     <string name="shortcut_search">Rechercher</string>
     <string name="shortcut_search_long">Rechercher une destination</string>
-    <string name="widget_description">Domicile, travail et recherche en un geste.</string>
+    <string name="shortcut_free_drive">Conduite libre</string>
+    <string name="shortcut_free_drive_long">Démarrer la conduite libre</string>
+    <string name="widget_free_drive">Libre</string>
+    <string name="tile_free_drive_stop">Arrêter la conduite libre</string>
+    <string name="widget_description">Domicile, travail, recherche et conduite libre en un geste.</string>
     <string name="external_home_undefined">Domicile non défini : choisissez un lieu puis « Définir comme domicile ».</string>
     <string name="external_work_undefined">Travail non défini : choisissez un lieu puis « Définir comme travail ».</string>
     <string name="external_destination">Destination</string>

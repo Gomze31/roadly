@@ -221,6 +221,10 @@ fun RoadlyNavHost(
             ExternalRequest.Work -> launch.work()?.let(::toRoute) ?: toSearch(message = R.string.external_work_undefined)
             is ExternalRequest.Search -> toSearch(query = r.query)
             is ExternalRequest.Destination -> nav.navigate(RouteRoute(r.lat, r.lon, r.label ?: context.getString(R.string.external_destination))) { popUpTo(HomeRoute); launchSingleTop = true }
+            // Widget, tuile, raccourci : mêmes contrôles que le bouton de l'accueil ; pendant un guidage, on rouvre le guidage.
+            ExternalRequest.FreeDrive ->
+                if (launch.guidanceActive()) nav.navigate(NavigationRoute) { popUpTo(HomeRoute); launchSingleTop = true }
+                else guardedStart { nav.navigate(FreeDriveRoute) { popUpTo(HomeRoute); launchSingleTop = true } }
         }
         onExternalHandled()
     }

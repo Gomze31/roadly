@@ -14,6 +14,11 @@ class ExternalIntentsTest {
         assertNull(ExternalIntents.parse("android.intent.action.MAIN", null))
     }
 
+    @Test fun `the free drive action from the widget, the tile and the shortcut is recognised`() {
+        assertEquals(ExternalRequest.FreeDrive, ExternalIntents.parse(ExternalIntents.ACTION_FREE_DRIVE, null))
+        assertEquals("fr.roadly.action.FREE_DRIVE", ExternalIntents.ACTION_FREE_DRIVE)
+    }
+
     @Test fun `geo with coordinates becomes a destination, label from q`() {
         assertEquals(ExternalRequest.Destination(43.6045, 1.444, null), view("geo:43.6045,1.444"))
         assertEquals(ExternalRequest.Destination(43.6045, 1.444, "Capitole"), view("geo:43.6045,1.444?q=Capitole"))

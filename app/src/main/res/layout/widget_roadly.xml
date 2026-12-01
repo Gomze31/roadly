@@ -20,4 +20,9 @@
         <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_shortcut_search" android:contentDescription="@string/shortcut_search" android:tint="@color/widget_accent" />
         <TextView style="@style/Widget.Roadly.Label" android:text="@string/shortcut_search" />
     </LinearLayout>
+
+    <LinearLayout android:id="@+id/widget_free_drive" style="@style/Widget.Roadly.Action">
+        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_shortcut_free_drive" android:contentDescription="@string/shortcut_free_drive" android:tint="@color/widget_accent" />
+        <TextView style="@style/Widget.Roadly.Label" android:text="@string/widget_free_drive" />
+    </LinearLayout>
 </LinearLayout>

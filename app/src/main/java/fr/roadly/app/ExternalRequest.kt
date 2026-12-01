@@ -8,12 +8,15 @@ sealed interface ExternalRequest {
     data object Work : ExternalRequest
     data class Search(val query: String?) : ExternalRequest
     data class Destination(val lat: Double, val lon: Double, val label: String?) : ExternalRequest
+    /** Widget, tuile Réglages rapides, raccourci : conduite libre, avec les mêmes contrôles de départ que le bouton de l'accueil. */
+    data object FreeDrive : ExternalRequest
 }
 
 object ExternalIntents {
     const val ACTION_HOME = "fr.roadly.action.NAVIGATE_HOME"
     const val ACTION_WORK = "fr.roadly.action.NAVIGATE_WORK"
     const val ACTION_SEARCH = "fr.roadly.action.SEARCH"
+    const val ACTION_FREE_DRIVE = "fr.roadly.action.FREE_DRIVE"
     const val ACTION_VIEW = "android.intent.action.VIEW"
 
     /**
@@ -24,6 +27,7 @@ object ExternalIntents {
         ACTION_HOME -> ExternalRequest.Home
         ACTION_WORK -> ExternalRequest.Work
         ACTION_SEARCH -> ExternalRequest.Search(null)
+        ACTION_FREE_DRIVE -> ExternalRequest.FreeDrive
         ACTION_VIEW -> data?.let(::parseUri)
         else -> null
     }
