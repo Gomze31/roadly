@@ -35,4 +35,13 @@ class PanelGeometryTest {
         assertNull(PanelGeometry.topFraction(Float.NaN, 1000f))
         assertNull(PanelGeometry.topFraction(300f, 0f))
     }
+
+    @Test fun `status pills raise the camera bottom margin above the bottom block`() {
+        // HONOR : bloc du bas à 0,18, haut de la pastille « Zone de danger » à 0,36 → la voiture se pose au-dessus de la pastille.
+        assertEquals(0.36f, PanelGeometry.cameraBottom(panel = 0.18f, pills = 0.36f)!!, 0f)
+        assertEquals("sans pastille : le bloc seul", 0.18f, PanelGeometry.cameraBottom(panel = 0.18f, pills = null)!!, 0f)
+        assertEquals("pastille sous le haut du bloc : le bloc gagne", 0.4f, PanelGeometry.cameraBottom(panel = 0.4f, pills = 0.36f)!!, 0f)
+        assertEquals("bloc pas encore mesuré", 0.36f, PanelGeometry.cameraBottom(panel = null, pills = 0.36f)!!, 0f)
+        assertNull(PanelGeometry.cameraBottom(panel = null, pills = null))
+    }
 }

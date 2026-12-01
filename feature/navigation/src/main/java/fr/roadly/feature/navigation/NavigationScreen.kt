@@ -228,7 +228,10 @@ private fun NavigationContent(
     DisposableEffect(map) { onDispose { vm.rememberCamera(map.cameraPosition()) } }
     LaunchedEffect(map) { vm.lastCamera?.let { map.restore(it, keepTilt = true) } }
     val camera = remember { NavigationCameraController() }
-    val bottomPanel = vm.bottomPanelFraction.collectAsStateWithLifecycle()
+    val bottomBlock = vm.bottomPanelFraction.collectAsStateWithLifecycle()
+    val statusPills = vm.statusPillsFraction.collectAsStateWithLifecycle()
+    // Marge basse de la caméra : bloc du bas, relevé au-dessus des pastilles d'état quand il y en a (la voiture passait dessous).
+    val bottomPanel = remember { derivedStateOf { PanelGeometry.cameraBottom(bottomBlock.value, statusPills.value) } }
     val topStack = vm.topStackFraction.collectAsStateWithLifecycle()
     val zoomOffset = vm.zoomOffset.collectAsStateWithLifecycle()
     val pitchPreset = vm.pitchPreset.collectAsStateWithLifecycle()
@@ -384,7 +387,16 @@ internal fun PortraitOverlay(
         ) {
             assistantPanel()
             // Pastilles d'état au-dessus du compteur, jamais à côté : la rangée 2D/3D + Nord de la colonne d'actions est à sa hauteur.
-            Column(verticalArrangement = Arrangement.spacedBy(RoadlySpacing.xs), horizontalAlignment = Alignment.Start) {
+            // Haut des pastilles mesuré → marge basse de la caméra ; colonne vide (hauteur nulle) = aucune pastille.
+            Column(
+                Modifier.onGloballyPositioned { coords ->
+                    vm.setStatusPillsFraction(
+                        if (coords.size.height == 0) null
+                        else PanelGeometry.fraction(coords.positionInRoot().y, coords.findRootCoordinates().size.height.toFloat()),
+                    )
+                },
+                verticalArrangement = Arrangement.spacedBy(RoadlySpacing.xs), horizontalAlignment = Alignment.Start,
+            ) {
                 if (state.gpsLost) GpsLostPill() else if (gpsUncertainVisible(state)) GpsUncertainPill()
                 StatusPills(state, onZoneClick = vm::askHideZone, zoneAheadInHorizon = horizonVisible(state, landscape = false, panelExpanded = panelExpanded))
             }

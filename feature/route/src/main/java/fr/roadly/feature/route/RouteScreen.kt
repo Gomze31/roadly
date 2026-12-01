@@ -8,11 +8,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import fr.roadly.core.map.RouteLabelPlacement
 import fr.roadly.core.data.traffic.asReport
 import kotlin.math.roundToInt
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -123,6 +128,9 @@ fun RouteScreen(
     var trafficShown by remember { mutableStateOf<List<fr.roadly.core.data.traffic.TrafficHit>?>(null) }
     var batteryDialog by remember { mutableStateOf(false) }
     var panelCollapsed by rememberSaveable { mutableStateOf(false) }
+    // Zones couvertes par l'en-tête et le panneau (coordonnées de l'écran), pour ne rien dessiner dessous.
+    var headerBounds by remember { mutableStateOf(Rect.Zero) }
+    var panelBounds by remember { mutableStateOf(Rect.Zero) }
     val myPosition = stringResource(R.string.route_from_my_position)
     val context = LocalContext.current
     val offlineDownloader = remember { OfflineMapDownloader(context.applicationContext) }
@@ -183,8 +191,13 @@ fun RouteScreen(
                 }
             }
             val tick by map.cameraTick.collectAsStateWithLifecycle()
+            // Une étiquette dont le point passe sous l'en-tête ou le panneau n'est pas affichée : elle transparaissait
+            // derrière le verre et se mêlait aux pastilles de mode (constaté sur le HONOR).
+            val labelMargin = with(density) { 28.dp.toPx() }
             labels.forEach { (id, point) ->
                 val pt = remember(tick, point) { map.toScreen(point) } ?: return@forEach
+                val at = Offset(pt.x.toFloat(), pt.y.toFloat())
+                if (headerBounds.inflate(labelMargin).contains(at) || panelBounds.inflate(labelMargin).contains(at)) return@forEach
                 ChooseLabel(
                     onClick = { vm.selectRoute(id) },
                     modifier = Modifier.offset { IntOffset(pt.x.roundToInt(), pt.y.roundToInt()) }
@@ -212,7 +225,7 @@ fun RouteScreen(
 
         if (!landscape) {
             Column(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(RoadlySpacing.screenEdge)) {
-                header()
+                Box(Modifier.onGloballyPositioned { headerBounds = it.boundsInRoot() }) { header() }
                 // Boutons latéraux : stations à gauche, repli du panneau à droite.
                 Row(Modifier.fillMaxWidth().padding(top = RoadlySpacing.sm), verticalAlignment = Alignment.Top) {
                     SideRoundButton(Icons.Default.LocalGasStation, stringResource(R.string.route_fuel), tint = c.accent, onClick = onSearchFuel)
@@ -228,7 +241,7 @@ fun RouteScreen(
             }
         }
 
-        Column(panelModifier, verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm)) {
+        Column(panelModifier.onGloballyPositioned { panelBounds = it.boundsInRoot() }, verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm)) {
             if (landscape) header()
             if (landscape) Spacer(Modifier.weight(1f))
             when (val s = phase) {

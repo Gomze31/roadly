@@ -42,7 +42,7 @@
     <string name="nav_rain_lowered">Limitation abaissée (pluie)</string>
     <string name="nav_next_limit">dans %1$s</string>
     <string name="free_title">Conduite libre</string>
-    <string name="free_road_unknown">Route en cours d\'identification</string>
+    <string name="free_road_unknown">Recherche de la route…</string>
     <string name="free_stat_duration">durée</string>
     <string name="free_stat_distance">parcourus</string>
     <string name="free_stat_limit">limitation</string>

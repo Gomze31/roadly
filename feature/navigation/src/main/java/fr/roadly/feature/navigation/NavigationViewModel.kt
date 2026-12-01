@@ -293,6 +293,12 @@ class NavigationViewModel @Inject constructor(
 
     fun setBottomPanelFraction(fraction: Float?) { _panelFraction.value = fraction }
 
+    private val _statusPillsFraction = MutableStateFlow<Float?>(null)
+    /** Part de l'écran sous le haut des pastilles d'état (portrait) ; null sans pastille. Relève la marge basse de la caméra (`PanelGeometry.cameraBottom`). */
+    val statusPillsFraction: StateFlow<Float?> = _statusPillsFraction
+
+    fun setStatusPillsFraction(fraction: Float?) { _statusPillsFraction.value = fraction }
+
     private val _bottomBlockHeight = MutableStateFlow(0)
     /**
      * Passe appareil : distance (dp, arrondie au-dessus) entre le haut du bloc du bas et le bas de l'écran, mesurée avec la fraction ;

@@ -23,4 +23,10 @@ internal object PanelGeometry {
     /** Fraction couverte au-dessus de [stackBottomPx] (bas de la pile dans la racine), même arrondi que [fraction]. */
     fun topFraction(stackBottomPx: Float, rootHeightPx: Float): Float? =
         if (stackBottomPx.isNaN()) null else fraction(rootHeightPx - stackBottomPx, rootHeightPx)
+
+    /**
+     * Marge basse de la caméra : le bloc du bas ([panel]), relevé jusqu'au haut des pastilles d'état ([pills]) quand il y en a.
+     * Sans cela, la voiture passait sous la pastille « Zone de danger » (constaté sur le HONOR). [pills] null = aucune pastille.
+     */
+    fun cameraBottom(panel: Float?, pills: Float?): Float? = if (pills == null) panel else maxOf(panel ?: 0f, pills)
 }

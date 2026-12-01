@@ -257,6 +257,14 @@ fun HomeScreen(
                             onClick = vm::toggleMapAerial, iconTint = if (aerial) c.brand else c.success, size = 52.dp,
                         )
                     }
+                    // 1.0 : conduite libre (compteur, limitation, zones de vigilance sans itinéraire) ; pas pendant un guidage.
+                    // Colonne de gauche : à droite, un sixième bouton passait sous « Signaler » (constaté sur le HONOR).
+                    AnimatedVisibility(
+                        !collapsed && !isGuiding && state.permission == LocationPermissionState.GRANTED,
+                        enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut(),
+                    ) {
+                        RoundIconButton(Icons.Default.Speed, stringResource(R.string.home_free_drive), onClick = onFreeDrive, size = 52.dp)
+                    }
                 }
                 Spacer(Modifier.weight(1f))
                 Column(verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm), horizontalAlignment = Alignment.End) {
@@ -271,10 +279,6 @@ fun HomeScreen(
                             RoundIconButton(Icons.Default.EmojiEvents, stringResource(R.string.home_ranking), onClick = onOpenProfile, iconTint = c.warning, size = 52.dp)
                             RoundIconButton(Icons.Default.Settings, stringResource(R.string.home_settings), onClick = onSettings, iconTint = c.brand, size = 52.dp)
                             assistantButton()
-                            // 1.0 : conduite libre (compteur, limitation, zones de vigilance sans itinéraire) ; pas pendant un guidage.
-                            if (!isGuiding && state.permission == LocationPermissionState.GRANTED) {
-                                RoundIconButton(Icons.Default.Speed, stringResource(R.string.home_free_drive), onClick = onFreeDrive)
-                            }
                         }
                     }
                 }
