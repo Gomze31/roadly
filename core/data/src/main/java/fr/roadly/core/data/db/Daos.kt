@@ -114,7 +114,7 @@ interface VigilanceZoneDao {
 
 /** Toutes les colonnes de `trips` sauf le tracé, rendu vide. À tenir à jour avec [TripEntity] (vérifié par `TripSummaryQueryTest`). */
 const val TRIP_SUMMARY_SQL = "SELECT id, startedAt, endedAt, destinationName, distanceM, durationS, maxSpeedKmh, costEur, arrived, '' AS pointsCsv, " +
-    "travelMode, ascentM, descentM, energyModelWh, batteryStartPct, batteryEndPct, scooterProfileId FROM trips ORDER BY startedAt DESC"
+    "travelMode, ascentM, descentM, energyModelWh, batteryStartPct, batteryEndPct, scooterProfileId, tollEur FROM trips ORDER BY startedAt DESC"
 
 @Dao
 interface TripDao {
@@ -129,6 +129,7 @@ interface TripDao {
     @Query("DELETE FROM trips WHERE id = :id") suspend fun delete(id: Long)
     @Query("DELETE FROM trips") suspend fun clear()
     @Query("UPDATE trips SET batteryEndPct = :pct WHERE id = :id") suspend fun setBatteryEnd(id: Long, pct: Int?)
+    @Query("UPDATE trips SET tollEur = :eur WHERE id = :id") suspend fun setToll(id: Long, eur: Double?)
     @Query("SELECT COUNT(*) FROM trips WHERE startedAt = :startedAt AND endedAt = :endedAt") suspend fun countAt(startedAt: Long, endedAt: Long): Int
 
     /**

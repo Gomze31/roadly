@@ -2,6 +2,7 @@ package fr.roadly.core.routing
 
 import fr.roadly.core.model.FuelType
 import fr.roadly.core.model.Route
+import fr.roadly.core.model.TripPoint
 
 /**
  * Consommation relative selon la vitesse moyenne d'un tronçon (1,0 = consommation nominale du véhicule). Forme usuelle : forte en
@@ -32,5 +33,32 @@ object FuelSpeedModel {
         if (parts.isEmpty() || covered < route.distanceMeters * 0.5) return route.distanceMeters
         val weighted = parts.sumOf { it.lengthMeters * factor(it.lengthMeters / it.durationSeconds * 3.6, fuel) }
         return weighted + (route.distanceMeters - covered).coerceAtLeast(0.0)
+    }
+
+    /** Au-delà, deux points successifs ne décrivent pas un déplacement mais un saut de position. */
+    const val MAX_PLAUSIBLE_KMH = 250.0
+
+    /**
+     * Distance « à consommation nominale » (m) d'un trajet **roulé** : chaque intervalle entre deux points enregistrés compte sa
+     * longueur × le facteur de sa vitesse moyenne (longueur / temps, donc arrêts et ralentis compris). Le facteur moyen est
+     * appliqué à [distanceMeters], la distance mesurée du trajet. Tracé absent, ou couvrant moins de la moitié du trajet : la
+     * distance réelle, sans extrapolation.
+     */
+    fun equivalentMeters(points: List<TripPoint>, distanceMeters: Double, fuel: FuelType? = null): Double {
+        var covered = 0.0
+        var weighted = 0.0
+        for (i in 1 until points.size) {
+            val a = points[i - 1]
+            val b = points[i]
+            val length = a.point.distanceTo(b.point)
+            val seconds = (b.tMs - a.tMs) / 1000.0
+            if (length <= 0.0 || seconds <= 0.0) continue
+            val kmh = length / seconds * 3.6
+            if (kmh > MAX_PLAUSIBLE_KMH) continue
+            covered += length
+            weighted += length * factor(kmh, fuel)
+        }
+        if (covered <= 0.0 || covered < distanceMeters * 0.5) return distanceMeters
+        return distanceMeters * (weighted / covered)
     }
 }

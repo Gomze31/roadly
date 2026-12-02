@@ -15,7 +15,28 @@
     <string name="trips_arrived">Arrivé</string>
     <string name="trips_stopped">Interrompu</string>
     <string name="trips_delete">Supprimer</string>
-    <string name="trips_footer">Stockage local uniquement. Coût estimé d\'après le profil véhicule au moment du trajet.</string>
+    <string name="trips_footer">Stockage local uniquement. Carburant estimé d\'après le profil véhicule et les vitesses du trajet ; péage saisi à la main.</string>
+    <string name="trips_stat_cost_total">carburant + péages</string>
+    <string name="trips_by_month">Par mois</string>
+    <string name="trips_by_month_footer">Douze derniers mois d\'activité. Le total additionne le carburant estimé et les péages que vous avez saisis.</string>
+    <plurals name="trips_month_trips">
+        <item quantity="one">%1$d trajet</item>
+        <item quantity="other">%1$d trajets</item>
+    </plurals>
+    <string name="trips_month_fuel">carburant %1$s</string>
+    <string name="trips_month_toll">péages %1$s</string>
+    <plurals name="trips_month_uncosted">
+        <item quantity="one">%1$d trajet sans coût</item>
+        <item quantity="other">%1$d trajets sans coût</item>
+    </plurals>
+    <string name="trips_row_toll">(dont péage %1$s)</string>
+    <string name="trips_toll_title">Péage payé</string>
+    <string name="trips_toll_body">Montant payé sur le trajet vers %1$s. Roadly ne le calcule pas : aucun barème public fiable.</string>
+    <string name="trips_toll_label">Péage (€)</string>
+    <string name="trips_toll_hint">Laissez vide pour l\'effacer.</string>
+    <string name="trips_toll_error">Saisissez un montant en euros, par exemple 12,40.</string>
+    <string name="trips_toll_save">Enregistrer</string>
+    <string name="trips_toll_cancel">Annuler</string>
 
     <string name="profile_title">Mon profil</string>
     <string name="profile_refresh">Actualiser</string>

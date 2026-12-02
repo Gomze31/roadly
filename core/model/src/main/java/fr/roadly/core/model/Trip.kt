@@ -24,12 +24,28 @@ data class Trip(
     val batteryStartPct: Int? = null,
     val batteryEndPct: Int? = null,
     val scooterProfileId: Long? = null,
+    /** Péage payé, saisi à la main après le trajet (aucun barème public fiable) ; null = non saisi. */
+    val tollEur: Double? = null,
 ) {
     val averageSpeedKmh: Double get() = if (durationS > 0) distanceM / 1000.0 / (durationS / 3600.0) else 0.0
+
+    /** Carburant estimé + péage saisi ; null si aucun des deux n'est connu (un péage seul ne rend pas le carburant nul). */
+    val totalCostEur: Double? get() = if (costEur == null && tollEur == null) null else (costEur ?: 0.0) + (tollEur ?: 0.0)
+
+    /** Voiture, moto : un coût carburant est attendu. Trottinette, vélo : jamais. */
+    val expectsFuelCost: Boolean get() = travelMode != TravelMode.ELECTRIC_SCOOTER && travelMode != TravelMode.BICYCLE
 }
 
-/** Totaux d'une période (bilan). */
-data class TripStats(val trips: Int, val distanceM: Double, val durationS: Long, val costEur: Double)
+/**
+ * Totaux d'une période (bilan). [costEur] = carburant estimé, [tollEur] = péages saisis, [uncosted] = trajets motorisés sans
+ * coût carburant (profil véhicule sans prix au moment du trajet) : ils comptent pour 0 € et l'écran le dit.
+ */
+data class TripStats(val trips: Int, val distanceM: Double, val durationS: Long, val costEur: Double, val tollEur: Double = 0.0, val uncosted: Int = 0) {
+    val totalEur: Double get() = costEur + tollEur
+}
+
+/** Bilan d'un mois calendaire ([month] de 1 à 12), pour l'historique mensuel. */
+data class MonthStats(val year: Int, val month: Int, val stats: TripStats)
 
 /** Bilan d'une période (semaine, mois) pour un mode : distances, durée, vitesse moyenne, dénivelé, énergie estimée. */
 data class TripPeriodStats(

@@ -64,6 +64,8 @@ data class BackupTrip(
     val energyModelWh: Double? = null,
     val batteryStartPct: Int? = null,
     val batteryEndPct: Int? = null,
+    /** Péage saisi par l'utilisateur ; absent des sauvegardes plus anciennes, ignoré par les versions qui ne le connaissent pas. */
+    val tollEur: Double? = null,
 )
 
 enum class BackupError {
@@ -88,6 +90,8 @@ data class DecodedBackup(val document: BackupDocument, val rejectedRows: Int)
 object BackupCodec {
     const val FORMAT = "roadly-backup"
     const val FORMAT_VERSION = 1
+    /** Même plafond que la saisie (`TollInput.MAX_EUR`). */
+    const val MAX_TOLL_EUR = 500.0
 
     /** Taille maximale d'un document, à l'écriture comme à la lecture : 32 Mio. */
     const val MAX_DOCUMENT_BYTES = 32 * 1024 * 1024
@@ -156,7 +160,8 @@ object BackupCodec {
     fun isValid(t: BackupTrip): Boolean =
         t.startedAt >= 0 && t.endedAt >= t.startedAt && t.destinationName.length <= MAX_TEXT_CHARS && t.points.length <= MAX_TRACK_CHARS &&
             t.distanceM.isFinite() && t.distanceM >= 0 && t.durationS >= 0 && t.maxSpeedKmh.isFinite() && t.maxSpeedKmh >= 0 &&
-            (t.costEur?.isFinite() ?: true) && (t.travelMode?.length ?: 0) <= MAX_KEY_CHARS &&
+            (t.costEur?.isFinite() ?: true) && (t.tollEur?.let { it.isFinite() && it in 0.0..MAX_TOLL_EUR } ?: true) &&
+            (t.travelMode?.length ?: 0) <= MAX_KEY_CHARS &&
             (t.ascentM?.isFinite() ?: true) && (t.descentM?.isFinite() ?: true) && (t.energyModelWh?.isFinite() ?: true) &&
             (t.batteryStartPct?.let { it in 0..100 } ?: true) && (t.batteryEndPct?.let { it in 0..100 } ?: true)
 

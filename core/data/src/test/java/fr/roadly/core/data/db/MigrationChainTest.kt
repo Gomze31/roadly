@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 /**
- * Chaîne de migrations v1 → v7 (TST-6). Les schémas 1 à 6 n'ont jamais été exportés : ils sont reconstitués ici d'après les
+ * Chaîne de migrations v1 → v8 (TST-6). Les schémas 1 à 6 n'ont jamais été exportés : ils sont reconstitués ici d'après les
  * entités de chaque version dans l'historique git (b1e0820 v1, 4b2d995 v2, 45e7016 v3, b3156c7 v4, ae84875 v5, 52f1af3 v6),
  * tels que Room les créait à l'installation. Une base est créée à chaque version, remplie, puis ouverte par Room en version
  * courante : Room valide alors lui-même le schéma migré contre les entités réelles.
@@ -64,14 +64,18 @@ class MigrationChainTest {
             "`moved` INTEGER NOT NULL, `limitChanged` INTEGER NOT NULL, `enriched` INTEGER NOT NULL, `withDirection` INTEGER NOT NULL, `highPrecision` INTEGER NOT NULL, " +
             "`rejected` INTEGER NOT NULL, `message` TEXT)"
 
-        /** Schéma complet tel qu'une installation neuve le créait à la version [version] (1 à 6). */
+        /** v7 : sens indicatif des signalements, sources d'enrichissement (conforme à `schemas/…/7.json`). */
+        val ZONES_V7 = ZONES_V6.replace(", PRIMARY KEY(`id`))", ", `directionHint` INTEGER, PRIMARY KEY(`id`))")
+        val RADAR_VERSIONS_V7 = RADAR_VERSIONS_V6.removeSuffix(")") + ", `enrichment` TEXT)"
+
+        /** Schéma complet tel qu'une installation neuve le créait à la version [version] (1 à 7). */
         fun historicSchema(version: Int): List<String> = buildList {
             add(FAVORITES); add(RECENTS); add(SAVED_ROUTES)
             add(if (version >= 3) VEHICLE_V3 else VEHICLE_V1)
-            if (version >= 2) add(if (version >= 6) ZONES_V6 else ZONES_V2)
+            if (version >= 2) add(when { version >= 7 -> ZONES_V7; version >= 6 -> ZONES_V6; else -> ZONES_V2 })
             if (version >= 4) add(if (version >= 5) TRIPS_V5 else TRIPS_V4)
             if (version >= 5) add(SCOOTERS_V5)
-            if (version >= 6) add(RADAR_VERSIONS_V6)
+            if (version >= 6) add(if (version >= 7) RADAR_VERSIONS_V7 else RADAR_VERSIONS_V6)
         }
 
         /** Lignes représentatives de ce qu'une base de la version [version] pouvait contenir. */
@@ -101,9 +105,9 @@ class MigrationChainTest {
 
         val ALL_MIGRATIONS: Array<Migration> = arrayOf(
             RoadlyDatabase.MIGRATION_1_2, RoadlyDatabase.MIGRATION_2_3, RoadlyDatabase.MIGRATION_3_4,
-            RoadlyDatabase.MIGRATION_4_5, RoadlyDatabase.MIGRATION_5_6, RoadlyDatabase.MIGRATION_6_7,
+            RoadlyDatabase.MIGRATION_4_5, RoadlyDatabase.MIGRATION_5_6, RoadlyDatabase.MIGRATION_6_7, RoadlyDatabase.MIGRATION_7_8,
         )
-        const val CURRENT_VERSION = 7
+        const val CURRENT_VERSION = 8
     }
 
     private fun openHelper(name: String?, version: Int, statements: List<String>): SupportSQLiteOpenHelper =
@@ -152,11 +156,11 @@ class MigrationChainTest {
             migration.migrate(db)
             assertEquals("après la migration ${migration.startVersion} → ${migration.endVersion}", tablesOf(historicSchema(migration.endVersion)), tables(db))
         }
-        RoadlyDatabase.MIGRATION_6_7.migrate(db)
+        RoadlyDatabase.MIGRATION_7_8.migrate(db)
         val fresh = Room.inMemoryDatabaseBuilder(ctx, RoadlyDatabase::class.java).allowMainThreadQueries().build()
         val expected = tables(fresh.openHelper.writableDatabase)
         fresh.close()
-        assertEquals("après la migration 6 → 7", expected, tables(db))
+        assertEquals("après la migration 7 → 8", expected, tables(db))
         assertEquals(2, count(db, "SELECT COUNT(*) FROM favorite_places"))
         helper.close()
         ctx.deleteDatabase("steps.db")
@@ -194,12 +198,29 @@ class MigrationChainTest {
         ctx.deleteDatabase("v6.db")
     }
 
+    @Test fun `version 7 to 8 keeps trips and their cost and adds an empty toll column`() {
+        val helper = openHelper("v7.db", 7, historicSchema(7))
+        val db = helper.writableDatabase
+        historicRows(7).forEach(db::execSQL)
+        db.execSQL("INSERT INTO trips (startedAt, endedAt, destinationName, distanceM, durationS, maxSpeedKmh, costEur, arrived, pointsCsv, travelMode) VALUES (20000, 23600, 'Albi', 80000.0, 3600, 131.0, 8.64, 1, '', 'CAR')")
+        RoadlyDatabase.MIGRATION_7_8.migrate(db)
+        db.query("SELECT destinationName, distanceM, costEur, tollEur FROM trips WHERE startedAt = 20000").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("Albi", c.getString(0)); assertEquals(80000.0, c.getDouble(1), 1e-9); assertEquals(8.64, c.getDouble(2), 1e-9)
+            assertTrue("aucun péage inventé pour un trajet existant", c.isNull(3))
+        }
+        assertEquals(2, count(db, "SELECT COUNT(*) FROM trips"))
+        helper.close()
+        ctx.deleteDatabase("v7.db")
+    }
+
     @Test fun `a version 1 database opens in the current version with its data`() = assertUpgradeKeepsData(1)
     @Test fun `a version 2 database opens in the current version with its data`() = assertUpgradeKeepsData(2)
     @Test fun `a version 3 database opens in the current version with its data`() = assertUpgradeKeepsData(3)
     @Test fun `a version 4 database opens in the current version with its data`() = assertUpgradeKeepsData(4)
     @Test fun `a version 5 database opens in the current version with its data`() = assertUpgradeKeepsData(5)
     @Test fun `a version 6 database opens in the current version with its data`() = assertUpgradeKeepsData(6)
+    @Test fun `a version 7 database opens in the current version with its data`() = assertUpgradeKeepsData(7)
 
     /** Ouverture par Room : la validation du schéma migré contre les entités est faite par Room (exception sinon). */
     private fun assertUpgradeKeepsData(from: Int) = runBlocking {
@@ -248,6 +269,12 @@ class MigrationChainTest {
                 assertTrue(trip.pointsCsv.startsWith("9000,48.1,2.1,"))
                 if (from >= 5) { assertEquals("SCOOTER", trip.travelMode); assertEquals(90, trip.batteryStartPct); assertEquals(1L, trip.scooterProfileId) }
                 else { assertNull(trip.travelMode); assertEquals(0.42, trip.costEur!!, 1e-9) }
+                // v8 : aucun péage tant que l'utilisateur n'en saisit pas ; la saisie se relit dans les résumés.
+                assertNull(trip.tollEur)
+                db.tripDao().setToll(trip.id, 12.4)
+                assertEquals(12.4, db.tripDao().observeSummaries().first().single().tollEur!!, 1e-9)
+                db.tripDao().setToll(trip.id, null)
+                assertNull(db.tripDao().byId(trip.id)!!.tollEur)
             } else {
                 assertTrue(summaries.isEmpty())
             }

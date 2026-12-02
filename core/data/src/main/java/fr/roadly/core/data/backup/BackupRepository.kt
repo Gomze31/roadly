@@ -114,14 +114,14 @@ internal fun BackupFavorite.toEntity() = FavoritePlaceEntity(id, name, address, 
 
 internal fun TripEntity.toBackup(track: String) = BackupTrip(
     startedAt, endedAt, destinationName, distanceM, durationS, maxSpeedKmh, costEur, arrived, track,
-    travelMode, ascentM, descentM, energyModelWh, batteryStartPct, batteryEndPct,
+    travelMode, ascentM, descentM, energyModelWh, batteryStartPct, batteryEndPct, tollEur = tollEur,
 )
 
 /** La fiche trottinette n'est pas sauvegardée : son identifiant ne désignerait plus rien (ou une autre fiche) après réinstallation. */
 internal fun BackupTrip.toEntity() = TripEntity(
     startedAt = startedAt, endedAt = endedAt, destinationName = destinationName, distanceM = distanceM, durationS = durationS, maxSpeedKmh = maxSpeedKmh,
     costEur = costEur, arrived = arrived, pointsCsv = points, travelMode = travelMode, ascentM = ascentM, descentM = descentM,
-    energyModelWh = energyModelWh, batteryStartPct = batteryStartPct, batteryEndPct = batteryEndPct, scooterProfileId = null,
+    energyModelWh = energyModelWh, batteryStartPct = batteryStartPct, batteryEndPct = batteryEndPct, scooterProfileId = null, tollEur = tollEur,
 )
 
 @Module

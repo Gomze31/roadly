@@ -82,7 +82,7 @@ Le copilote Gemini Live existe (optionnel, clé de l'utilisateur). Étape suivan
 
 ### S7. Coût réel du trajet — P2
 
-Carburant (déjà calculé sur le profil véhicule) + historique mensuel des dépenses. Le péage reste « — » faute de barème public fiable.
+**Livré le 2026-12-02.** Écran Trajets : historique « Par mois » (douze derniers mois : trajets, km, carburant, péages, total). Le carburant d'un trajet est estimé d'après les vitesses réellement enregistrées (`FuelSpeedModel` appliqué aux points du trajet), plus d'après la distance seule ; les trajets déjà enregistrés gardent leur coût. Le péage n'est toujours pas calculé (aucun barème public fiable) : le conducteur saisit le montant payé sur le trajet, ajouté à son coût et au mois (colonne `tollEur`, base v8, repris dans la sauvegarde). Un mois signale ses trajets sans coût carburant au lieu de les compter pour 0 € en silence. Tests JVM ; écran non vu sur appareil.
 
 ## 3. Feuille de route
 
@@ -110,9 +110,9 @@ Carburant (déjà calculé sur le profil véhicule) + historique mensuel des dé
 ### P2 — premium / expérimental
 
 - Android Auto (Car App Library, catégorie navigation) — **fait** (`docs/ANDROID-AUTO.md`) ; passe DHU faite le 2026-11-05 (téléphone verrouillé compris), reste l'essai en voiture ; publication Play Store hors champ (revue Google).
-- Coût réel et historique des dépenses (S7).
-- Carte hors connexion du corridor pour tous les modes (existe pour la trottinette).
-- Widget « Conduite libre » et tuile Réglages rapides.
+- Coût réel et historique des dépenses (S7) — **fait** (péage saisi à la main).
+- Carte hors connexion du corridor pour tous les modes — **fait** (`OfflineCorridor`, suppression dans Réglages › Données ; vérifié sur le HONOR, réseau coupé, sur Toulouse → Albi).
+- Widget « Conduite libre » et tuile Réglages rapides — **fait** (tuile vérifiée sur le HONOR ; widget et raccourci non vus).
 
 ### P3 — 1.1 et suivantes
 

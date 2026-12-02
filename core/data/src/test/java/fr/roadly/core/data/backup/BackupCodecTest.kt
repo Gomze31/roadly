@@ -137,6 +137,11 @@ class BackupCodecTest {
         assertFalse(BackupCodec.isValid(home.copy(lat = Double.NaN)))
         assertFalse(BackupCodec.isValid(drive.copy(distanceM = Double.POSITIVE_INFINITY)))
         assertFalse(BackupCodec.isValid(drive.copy(costEur = Double.NaN)))
+        // Péage saisi : un montant réel, positif, sous le plafond de saisie.
+        assertTrue(BackupCodec.isValid(drive.copy(tollEur = 12.4)))
+        assertFalse(BackupCodec.isValid(drive.copy(tollEur = Double.NaN)))
+        assertFalse(BackupCodec.isValid(drive.copy(tollEur = -1.0)))
+        assertFalse(BackupCodec.isValid(drive.copy(tollEur = BackupCodec.MAX_TOLL_EUR + 1)))
         // Un nombre non représentable en JSON n'est jamais écrit.
         assertNull(BackupCodec.encode(document.copy(trips = listOf(drive.copy(ascentM = Double.NaN)))))
     }

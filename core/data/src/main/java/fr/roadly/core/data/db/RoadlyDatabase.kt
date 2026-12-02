@@ -7,7 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [FavoritePlaceEntity::class, RecentSearchEntity::class, VehicleProfileEntity::class, SavedRouteEntity::class, VigilanceZoneEntity::class, TripEntity::class, ScooterProfileEntity::class, RadarVersionEntity::class],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 abstract class RoadlyDatabase : RoomDatabase() {
@@ -41,6 +41,13 @@ abstract class RoadlyDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `vigilance_zones` ADD COLUMN directionHint INTEGER")
                 db.execSQL("ALTER TABLE `radar_versions` ADD COLUMN enrichment TEXT")
+            }
+        }
+
+        /** v7 → v8 : péage payé sur un trajet, saisi par l'utilisateur ; les trajets existants gardent leur coût, sans péage. */
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `trips` ADD COLUMN tollEur REAL")
             }
         }
 

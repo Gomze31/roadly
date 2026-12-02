@@ -107,7 +107,8 @@ class RoomTripRecorder @Inject constructor(
     private suspend fun withCost(trip: Trip): Trip {
         if (trip.travelMode == TravelMode.ELECTRIC_SCOOTER || trip.travelMode == TravelMode.BICYCLE) return trip
         val profile = runCatching { vehicles.profile }.getOrNull()?.first()
-        return trip.copy(costEur = profile?.let { FuelCostCalculator.estimate(trip.distanceM, it)?.fuelEur })
+        // Coût d'après les vitesses réellement roulées (points du trajet), pas la distance seule : autoroute et bouchons pèsent plus.
+        return trip.copy(costEur = profile?.let { FuelCostCalculator.estimate(trip.points, trip.distanceM, it)?.fuelEur })
     }
 
     private var destination: String? = null

@@ -132,6 +132,8 @@ data class TripEntity(
     val batteryStartPct: Int? = null,
     val batteryEndPct: Int? = null,
     val scooterProfileId: Long? = null,
+    /** v8 : péage payé (€), saisi par l'utilisateur après le trajet ; null = non saisi. */
+    val tollEur: Double? = null,
 )
 
 /** Fiche trottinette (v5) ; plusieurs profils possibles, le profil actif est mémorisé dans DataStore. */
