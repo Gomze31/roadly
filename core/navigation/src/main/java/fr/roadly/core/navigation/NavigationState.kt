@@ -59,6 +59,8 @@ sealed interface NavigationState {
         val situation: GuidanceSituation = GuidanceSituation(),
         /** La prochaine manœuvre a lieu à un feu tricolore (profil OSM du tracé). */
         val nextAtTrafficLight: Boolean = false,
+        /** Profil du tracé en cours (limitations, péages, feux) ; null tant qu'il n'est pas chargé, ou hors ligne. Lu par l'assistant vocal ([RouteOutlook]). */
+        val profile: RouteAttributes? = null,
     ) : NavigationState
 
     data class Arrived(val route: Route, val freeFlowToll: FreeFlowTollTrip? = null) : NavigationState

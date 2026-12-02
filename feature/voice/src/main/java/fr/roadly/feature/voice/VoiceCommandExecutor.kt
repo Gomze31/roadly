@@ -17,6 +17,7 @@ import fr.roadly.core.navigation.GuidanceActions
 import fr.roadly.core.navigation.NavRequest
 import fr.roadly.core.navigation.NavigationSession
 import fr.roadly.core.navigation.NavigationState
+import fr.roadly.core.navigation.RouteOutlook
 import fr.roadly.core.navigation.SpeechPriority
 import fr.roadly.core.navigation.SpeechService
 import fr.roadly.core.navigation.VoiceChannel
@@ -68,6 +69,11 @@ class VoiceCommandExecutor @Inject constructor(
             VoiceReply(if (m == null) VoiceReplies.NO_NEXT else VoiceReplies.next(g.progress.distanceToNextManeuverM, m.instruction))
         } ?: VoiceReply(VoiceReplies.NOT_GUIDING, ok = false)
         VoiceIntent.SpeedLimit -> VoiceReply(VoiceReplies.speedLimit(guiding?.speedLimitKmh))
+        // Questions sur le reste du trajet : lues dans le profil du tracé, jamais devinées (sans profil, la réponse le dit).
+        VoiceIntent.NextSpeedLimit -> ahead { o, _ -> VoiceReply(VoiceReplies.nextLimit(o), ok = o.profileKnown) }
+        VoiceIntent.TollsAhead -> ahead { o, _ -> VoiceReply(VoiceReplies.tolls(o), ok = o.profileKnown) }
+        VoiceIntent.DangerZonesAhead -> ahead { o, _ -> VoiceReply(VoiceReplies.dangerZones(o)) }
+        VoiceIntent.RouteSummary -> ahead { o, g -> VoiceReply(VoiceReplies.summary(g.progress.remainingDistanceM, g.progress.remainingDurationS, o)) }
         VoiceIntent.Recalculate -> if (guiding == null) VoiceReply(VoiceReplies.NOT_GUIDING, ok = false) else when (val r = guidance.recalculate()) {
             is Outcome.Success -> VoiceReply(VoiceReplies.recalculated(r.value.arrivalEpochMs, ZoneId.systemDefault()))
             is Outcome.Failure -> VoiceReply(VoiceReplies.routeFailed(r.error), ok = false)
@@ -77,6 +83,12 @@ class VoiceCommandExecutor @Inject constructor(
         is VoiceIntent.Mute -> { session.setMuted(intent.muted); VoiceReply(if (intent.muted) VoiceReplies.MUTED else VoiceReplies.UNMUTED) }
         VoiceIntent.Help -> VoiceReply(VoiceReplies.HELP)
         is VoiceIntent.Unknown -> VoiceReply(VoiceReplies.unknown(intent.text), ok = false)
+    }
+
+    /** Ce qui reste devant la voiture sur le tracé en cours ; hors guidage, la réponse habituelle. */
+    private fun ahead(reply: (RouteOutlook, NavigationState.Guiding) -> VoiceReply): VoiceReply {
+        val g = guiding ?: return VoiceReply(VoiceReplies.NOT_GUIDING, ok = false)
+        return reply(RouteOutlook.of(g.profile, g.hazards, g.progress.distanceAlongM), g)
     }
 
     private suspend fun navigate(target: VoiceIntent.Target): VoiceReply {
@@ -141,7 +153,61 @@ object VoiceReplies {
     const val REPORT_RATE_LIMITED = "Un signalement par minute au plus. Réessayez dans un instant."
     const val REPORT_FAILED = "Signalement impossible pour le moment."
     const val HELP = "Vous pouvez dire : rentrer à la maison, emmène-moi à une adresse, évite les péages, signale un accident, " +
-        "à quelle heure j'arrive, combien il reste, quelle est la limitation, trouve une station, coupe la voix, arrête le guidage."
+        "à quelle heure j'arrive, combien il reste, quelle est la limitation, y a-t-il un péage, y a-t-il des zones de danger, " +
+        "résumé du trajet, trouve une station, coupe la voix, arrête le guidage."
+    /** Profil du tracé absent (pas encore chargé, hors ligne, serveur en échec) : inconnu, jamais « aucun ». */
+    const val NO_PROFILE = "Je n'ai pas encore le détail de cet itinéraire : péages et limitations à venir inconnus."
+
+    private fun plural(n: Int, one: String, many: String) = "$n ${if (n == 1) one else many}"
+
+    fun nextLimit(o: RouteOutlook): String {
+        if (!o.profileKnown) return NO_PROFILE
+        val next = o.nextLimit ?: return "Aucun changement de limitation connu sur le reste du trajet."
+        return "Limitation à ${next.kmh} kilomètres heure dans ${spokenDistance(next.distanceM)}."
+    }
+
+    /** Gares à barrières et portiques en flux libre dits à part : les seconds se paient en ligne, après coup. */
+    fun tolls(o: RouteOutlook): String {
+        if (!o.profileKnown) return NO_PROFILE
+        if (o.tolls == 0) return "Aucun péage connu sur le reste du trajet."
+        val parts = listOfNotNull(
+            plural(o.tollBooths, "gare de péage", "gares de péage").takeIf { o.tollBooths > 0 },
+            (plural(o.freeFlowGantries, "portique en flux libre", "portiques en flux libre") + ", à payer en ligne").takeIf { o.freeFlowGantries > 0 },
+        )
+        val next = o.nextTollM?.let { spokenDistance(it) } ?: return "Il reste ${parts.joinToString(" et ")}."
+        val where = when {
+            o.tollBooths > 0 && o.freeFlowGantries > 0 -> "Le prochain péage est dans $next."
+            o.tolls == 1 -> if (o.tollBooths == 1) "Elle est dans $next." else "Il est dans $next."
+            o.tollBooths > 0 -> "La prochaine est dans $next."
+            else -> "Le prochain est dans $next."
+        }
+        return "Il reste ${parts.joinToString(" et ")}. $where"
+    }
+
+    /** Une zone et une distance, jamais la position d'un équipement. */
+    fun dangerZones(o: RouteOutlook): String {
+        val next = o.nextDangerZoneM
+        if (o.dangerZones == 0 || next == null) return "Aucune zone de danger connue sur le reste du trajet."
+        if (next <= 0.0) {
+            val after = o.dangerZones - 1
+            return "Vous êtes dans une zone de danger. " + when (after) {
+                0 -> "C'est la dernière du trajet."
+                1 -> "Il en reste 1 autre ensuite."
+                else -> "Il en reste $after autres ensuite."
+            }
+        }
+        return if (o.dangerZones == 1) "1 zone de danger sur le reste du trajet, dans ${spokenDistance(next)}."
+        else "${o.dangerZones} zones de danger sur le reste du trajet. La prochaine est dans ${spokenDistance(next)}."
+    }
+
+    fun summary(remainingM: Double, remainingS: Double, o: RouteOutlook): String {
+        val head = remaining(remainingM, remainingS)
+        val zones = if (o.dangerZones == 0) "aucune zone de danger" else plural(o.dangerZones, "zone de danger", "zones de danger")
+        if (!o.profileKnown) return "$head ${zones.replaceFirstChar { it.uppercase() }}. Péages et limitations inconnus pour cet itinéraire."
+        val tolls = if (o.tolls == 0) "Aucun péage" else plural(o.tolls, "péage", "péages")
+        val lights = if (o.trafficLights == 0) "aucun carrefour à feux" else plural(o.trafficLights, "carrefour à feux", "carrefours à feux")
+        return "$head $tolls, $zones, $lights."
+    }
 
     fun failure() = "Désolé, cette commande n'a pas abouti."
     fun unknown(text: String) = if (text.isBlank()) "Je n'ai rien entendu." else "Je n'ai pas compris « $text ». Dites « aide » pour connaître les commandes."
@@ -227,7 +293,8 @@ object VoiceReplies {
 
     fun spokenDistance(meters: Double): String = when {
         meters < 1000 -> "${((meters / 10).roundToInt() * 10).coerceAtLeast(10)} mètres"
-        meters < 10_000 -> Formatters.distance(meters).replace(" km", " kilomètres")
+        // « 3,0 km » s'écrit mais ne se dit pas : « 3 kilomètres », et « 1 kilomètre » au singulier.
+        meters < 10_000 -> Formatters.distance(meters).replace(",0 km", " km").let { if (it == "1 km") "1 kilomètre" else it.replace(" km", " kilomètres") }
         else -> "${(meters / 1000).roundToInt()} kilomètres"
     }
 }

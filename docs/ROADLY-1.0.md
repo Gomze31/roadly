@@ -78,7 +78,7 @@ Sur l'écran d'itinéraires, sous la durée de la variante choisie : part du tra
 
 ### S6. Roadly AI proactif — P1
 
-Le copilote Gemini Live existe (optionnel, clé de l'utilisateur). Étape suivante : outils en lecture du profil S1 (« quelle est la limitation ? », « y a-t-il un péage en flux libre ? ») et un résumé vocal de départ facultatif. Dépendance : clé Gemini (déjà gérée). Le GPS ne dépend jamais de l'IA.
+**Outils sur le profil de route livrés le 2026-12-02.** L'assistant n'est plus Gemini Live : c'est un interpréteur de commandes vocales local (`feature:voice`, `VoiceCommandParser`), sans service d'IA ni clé. Pendant le guidage, quatre questions lisent ce qui reste devant la voiture (`RouteOutlook`, d'après le profil S1 et les zones de danger du tracé) : « quelle est la prochaine limitation ? », « y a-t-il un péage ? » (gares à barrières et portiques en flux libre dits à part), « y a-t-il des zones de danger ? » (une zone et une distance, jamais un équipement), « résumé du trajet ». Sans profil (hors ligne, serveur en échec), la réponse dit que péages et limitations sont inconnus, jamais « aucun ». Tests JVM ; jamais entendu en roulant. Non fait : le résumé vocal automatique au départ.
 
 ### S7. Coût réel du trajet — P2
 
@@ -103,7 +103,7 @@ Le copilote Gemini Live existe (optionnel, clé de l'utilisateur). Étape suivan
 - Mon véhicule (S4) — **fait**, trajet à pied compris.
 - Carte d'identité du trajet (S5) — **fait**.
 - Annonce vocale optionnelle des baisses de limitation — **fait** (`DrivingCoach`, réglage « baisse de limitation », guidage et conduite libre). En guidage, la baisse lue dans le profil du tracé est dite en amont, 8 s avant (150 à 400 m) : « Dans 200 mètres, limitation 70. » ; l'annonce d'entrée « Limitation 70. » n'est alors pas redite. En conduite libre, sans tracé, seule l'annonce d'entrée existe. Tests JVM ; jamais entendue en roulant.
-- Roadly AI : outils sur le profil de route (S6).
+- Roadly AI : outils sur le profil de route (S6) — **fait** (quatre questions vocales, sans résumé automatique au départ).
 - Badge de limitation sur l'accueil quand la conduite libre est active — **fait** (cas utile : conduite libre lancée depuis Android Auto, téléphone sur l'accueil ; non vérifié à l'écran).
 - Écran d'itinéraires ouvert à froid (lien `geo:`, raccourci) : attend la première position au lieu de rester sur « Position inconnue » — **corrigé** (constaté sur le HONOR).
 
@@ -129,7 +129,7 @@ Le copilote Gemini Live existe (optionnel, clé de l'utilisateur). Étape suivan
 | BAN, Photon | Recherche | Aucun | Inchangé |
 | data.gouv.fr (zones de vigilance) | Zones | Aucun | Jeu 2018, cache Room |
 | Open-Meteo | Pluie | Aucun | Inchangé |
-| Gemini Live | Roadly AI (optionnel) | Clé de l'utilisateur | Jamais requis pour le GPS |
+| Reconnaissance vocale d'Android | Commandes vocales (Roadly AI) | Aucun | Interprétées sur le téléphone ; Gemini Live n'est plus utilisé |
 | Overpass | Tags OSM trottinette | Aucun | Public saturé (502 le 2026-11-05) |
 
 ## 5. Ce que cette passe n'a pas fait

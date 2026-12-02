@@ -22,6 +22,11 @@ sealed interface VoiceIntent {
     data object Remaining : VoiceIntent
     data object NextInstruction : VoiceIntent
     data object SpeedLimit : VoiceIntent
+    /** Questions sur ce qui reste devant, répondues d'après le profil du tracé (`RouteOutlook`). */
+    data object NextSpeedLimit : VoiceIntent
+    data object TollsAhead : VoiceIntent
+    data object DangerZonesAhead : VoiceIntent
+    data object RouteSummary : VoiceIntent
     data object Recalculate : VoiceIntent
     data class Report(val kind: ReportKind) : VoiceIntent
     data class Nearby(val category: PoiCategory) : VoiceIntent
@@ -42,6 +47,8 @@ object VoiceCommandParser {
 
         if (Regex("""\b(aide|que (puis je|peux tu|est ce que je peux) dire|qu est ce que (je peux|tu sais) (dire|faire)|commandes)\b""").containsMatchIn(t)) return VoiceIntent.Help
 
+        // Avant « éviter » et « signaler » : « y a-t-il un péage ? » n'est pas un ordre, « y a-t-il des zones de danger ? » n'est pas un signalement.
+        routeQuestion(t)?.let { return it }
         avoid(t)?.let { return it }
         report(t)?.let { return it }
 
@@ -60,6 +67,23 @@ object VoiceCommandParser {
         nearby(t)?.let { return it }
         navigate(t)?.let { return it }
         return VoiceIntent.Unknown(raw)
+    }
+
+    /** Tournure de question (ou « prochain… ») : sans elle, « péage » et « danger » gardent leur sens d'ordre ou de signalement. */
+    private val asks = Regex("""\b(y a t il|est ce qu|combien|ou (est|sont)|quand|a quelle distance|prochaine?s?|suivante?s?|reste t il)\b""")
+    private val avoidWords = Regex("""\b(evite|eviter|sans|contourne|contourner|autorise|autoriser|accepte|accepter)\b""")
+
+    /** Questions sur le reste du trajet : résumé, prochaine limitation, péages, zones de danger. Null si ce n'en est pas une. */
+    private fun routeQuestion(t: String): VoiceIntent? {
+        if (Regex("""\b(resume|recapitulatif|recap|apercu)\b.*\b(trajet|route|itineraire|parcours)\b|^(resume|recapitulatif)$|\bqu est ce qui m attend\b""").containsMatchIn(t)) {
+            return VoiceIntent.RouteSummary
+        }
+        val limitation = Regex("""\b(limitations?|limite de vitesse)\b""").containsMatchIn(t)
+        if (limitation && Regex("""\b(prochaine|suivante|apres|ensuite|change|changera)\b""").containsMatchIn(t)) return VoiceIntent.NextSpeedLimit
+        if (!asks.containsMatchIn(t)) return null
+        if (Regex("""\b(zones? de (danger|vigilance)|radars?)\b""").containsMatchIn(t)) return VoiceIntent.DangerZonesAhead
+        if (Regex("""\bpeages?\b""").containsMatchIn(t) && !avoidWords.containsMatchIn(t)) return VoiceIntent.TollsAhead
+        return null
     }
 
     private fun avoid(t: String): VoiceIntent? {

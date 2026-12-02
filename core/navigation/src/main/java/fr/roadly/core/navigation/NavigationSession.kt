@@ -1090,6 +1090,8 @@ class NavigationSession @Inject constructor(
                 nextSpeedLimit = nextLimit,
                 freeFlowToll = tollTrip,
                 nextAtTrafficLight = progress.nextManeuverIndex in lightManeuvers && attributes?.routeId == route.id,
+                // Jamais le profil de l'ancien tracé après un recalcul.
+                profile = attributes?.takeIf { it.routeId == route.id },
                 junction = junction,
                 roundaboutLive = roundaboutLive,
                 branchDiagram = branchDiagram.takeUnless { rerouteShown },

@@ -26,6 +26,36 @@ class VoiceCommandParserTest {
         assertEquals(VoiceIntent.Navigate(Target.Query("bordeaux")), p("Itinéraire pour Bordeaux"))
     }
 
+    @Test fun `questions about what lies ahead on the route`() {
+        listOf("Quelle est la prochaine limitation ?", "c'est quoi la limitation suivante", "prochaine limite de vitesse", "la limitation change quand").forEach {
+            assertEquals(it, VoiceIntent.NextSpeedLimit, p(it))
+        }
+        listOf("Y a-t-il un péage ?", "est-ce qu'il y a des péages sur la route", "combien de péages", "où est le prochain péage", "y a-t-il un péage en flux libre").forEach {
+            assertEquals(it, VoiceIntent.TollsAhead, p(it))
+        }
+        listOf("Y a-t-il des zones de danger ?", "combien de zones de danger", "où est la prochaine zone de danger", "est-ce qu'il y a des radars").forEach {
+            assertEquals(it, VoiceIntent.DangerZonesAhead, p(it))
+        }
+        listOf("Résumé du trajet", "fais-moi un résumé de la route", "récapitulatif de l'itinéraire", "qu'est-ce qui m'attend").forEach {
+            assertEquals(it, VoiceIntent.RouteSummary, p(it))
+        }
+    }
+
+    @Test fun `a question about the route is not taken for an order or a report`() {
+        // La limitation en cours reste la question d'origine.
+        assertEquals(VoiceIntent.SpeedLimit, p("Quelle est la limitation ?"))
+        // Éviter les péages reste un ordre, même tourné en question.
+        assertEquals(VoiceIntent.Avoid(AvoidOption.TOLLS, true), p("Y a-t-il un itinéraire sans péage ?"))
+        assertEquals(VoiceIntent.Avoid(AvoidOption.TOLLS, true), p("Évite les péages"))
+        // Une affirmation reste un signalement ; seule la question interroge le trajet.
+        assertEquals(VoiceIntent.Report(ReportKind.HAZARD), p("Il y a un danger"))
+        assertEquals(VoiceIntent.Report(ReportKind.HAZARD), p("Signale une zone de danger"))
+        // Les autres questions gardent leur sens.
+        assertEquals(VoiceIntent.ArrivalTime, p("Quand est-ce qu'on arrive ?"))
+        assertEquals(VoiceIntent.NextInstruction, p("Quelle est la prochaine sortie ?"))
+        assertEquals(VoiceIntent.Remaining, p("Combien de kilomètres il reste ?"))
+    }
+
     @Test fun `avoid options switch on and off`() {
         assertEquals(VoiceIntent.Avoid(AvoidOption.TOLLS, true), p("Évite les péages"))
         assertEquals(VoiceIntent.Avoid(AvoidOption.TOLLS, true), p("itinéraire sans péage"))
