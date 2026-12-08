@@ -45,7 +45,7 @@ jobs:
       code: ${{ steps.v.outputs.code }}
     steps:
       # Actions épinglées à un commit (une étiquette « v4 » peut être déplacée) ; mettre à jour en connaissance de cause.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0               # versionCode = nombre de commits ; origin/main sert au contrôle de référence
           persist-credentials: false   # le jeton du dépôt n'est pas laissé dans .git/config à la portée du build
