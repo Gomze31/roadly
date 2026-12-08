@@ -35,6 +35,7 @@ import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.DirectionsBoat
@@ -62,6 +63,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Route
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.WaterDrop
@@ -100,6 +102,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.roadly.core.data.community.CommunityConfig
 import fr.roadly.core.data.config.ProviderConfig
+import fr.roadly.core.data.repository.AnnouncementTiming
 import fr.roadly.core.data.repository.GuidanceDefaults
 import fr.roadly.core.data.repository.ThemeMode
 import fr.roadly.core.data.update.UpdateState
@@ -153,7 +156,7 @@ enum class SettingsPage(val title: Int, val subtitle: Int, val icon: ImageVector
 }
 
 /** Écran dédié ouvert depuis les réglages (hors de cet écran). */
-enum class SettingsLink { PROFILE, TRIPS, PREMIUM, ASSISTANCE, RADARS }
+enum class SettingsLink { PROFILE, TRIPS, PREMIUM, ASSISTANCE, RADARS, LOGBOOK }
 
 /** Entrée d'une liste de réglages : une page, un sous-menu ou un écran dédié. */
 sealed interface SettingsEntry {
@@ -175,6 +178,7 @@ enum class SettingsMenu(val title: Int, val subtitle: Int, val icon: ImageVector
         get() = when (this) {
             VEHICLE -> listOf(
                 SettingsEntry.Page(SettingsPage.VEHICLE), SettingsEntry.Page(SettingsPage.SCOOTER),
+                SettingsEntry.Link(SettingsLink.LOGBOOK, R.string.logbook_title, R.string.logbook_entry_subtitle, Icons.Default.Build),
                 SettingsEntry.Link(SettingsLink.PROFILE, R.string.settings_profile, R.string.settings_profile_subtitle, Icons.Default.Person),
                 SettingsEntry.Link(SettingsLink.TRIPS, R.string.settings_trips, R.string.settings_trips_subtitle, Icons.Default.History),
             )
@@ -231,7 +235,7 @@ internal object SettingsStack {
 }
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, initialSection: String? = null, onOpenTrips: () -> Unit = {}, onOpenProfile: () -> Unit = {}, onOpenPremium: () -> Unit = {}, onOpenAssistance: () -> Unit = {}, onOpenRadar: () -> Unit = {}, vm: SettingsViewModel = hiltViewModel(), scooterVm: ScooterSettingsViewModel = hiltViewModel(), updatesVm: UpdatesViewModel = hiltViewModel()) {
+fun SettingsScreen(onBack: () -> Unit, initialSection: String? = null, onOpenTrips: () -> Unit = {}, onOpenProfile: () -> Unit = {}, onOpenPremium: () -> Unit = {}, onOpenAssistance: () -> Unit = {}, onOpenRadar: () -> Unit = {}, onOpenLogbook: () -> Unit = {}, vm: SettingsViewModel = hiltViewModel(), scooterVm: ScooterSettingsViewModel = hiltViewModel(), updatesVm: UpdatesViewModel = hiltViewModel()) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     var stackText by rememberSaveable { mutableStateOf(SettingsStack.encode(SettingsStack.initial(initialSection))) }
     val stack = SettingsStack.decode(stackText)
@@ -248,6 +252,7 @@ fun SettingsScreen(onBack: () -> Unit, initialSection: String? = null, onOpenTri
             SettingsLink.PREMIUM -> onOpenPremium()
             SettingsLink.ASSISTANCE -> onOpenAssistance()
             SettingsLink.RADARS -> onOpenRadar()
+            SettingsLink.LOGBOOK -> onOpenLogbook()
         }
     }
     val open: (SettingsEntry) -> Unit = { e ->
@@ -296,7 +301,11 @@ private fun SettingsEntries(entries: List<SettingsEntry>, state: SettingsUiState
             is SettingsEntry.Menu -> e.menu.title to e.menu.icon
             is SettingsEntry.Link -> e.title to e.icon
         }
+        // Carnet du véhicule : une échéance due ou en retard se signale sur l'entrée (sous-titre et pastille), sans notification.
+        val logbook = if (e is SettingsEntry.Link && e.link == SettingsLink.LOGBOOK) hiltViewModel<VehicleLogbookViewModel>().ui.collectAsStateWithLifecycle().value.snapshot else null
+        val logbookStatus = logbook?.let { logbookEntryStatus(it.late, it.soon) }
         val subtitle = when {
+            logbook != null -> logbookEntrySubtitle(logbook.late, logbook.soon)
             e is SettingsEntry.Page && e.page == SettingsPage.VEHICLE -> state.vehicle?.summary() ?: stringResource(e.page.subtitle)
             e is SettingsEntry.Menu && e.menu == SettingsMenu.VEHICLE -> state.vehicle?.summary() ?: stringResource(e.menu.subtitle)
             e is SettingsEntry.Page && e.page == SettingsPage.UPDATES -> updatesSummary(updatesVm.ui.collectAsStateWithLifecycle().value)
@@ -309,7 +318,7 @@ private fun SettingsEntries(entries: List<SettingsEntry>, state: SettingsUiState
             e is SettingsEntry.Link -> stringResource(e.subtitle)
             else -> null
         }
-        ListRow(stringResource(title), subtitle = subtitle, icon = icon, onClick = { onOpen(e) }, divider = i < entries.lastIndex)
+        ListRow(stringResource(title), subtitle = subtitle, icon = icon, onClick = { onOpen(e) }, divider = i < entries.lastIndex, trailing = logbookStatus?.let { s -> { DueStatusTag(s) } })
     }
 }
 
@@ -343,7 +352,8 @@ private fun SettingsPageContent(page: SettingsPage, state: SettingsUiState, vm: 
         SettingsPage.VOICE -> {
             val brief by vm.voiceBrief.collectAsStateWithLifecycle()
             VoiceGroup(state.voice, onEnabled = vm::setVoiceEnabled, onVolume = vm::setVoiceVolume, onOverSpeedSound = vm::setOverSpeedSound, onTest = vm::testVoice,
-                brief = brief, onBrief = vm::setVoiceBrief)
+                brief = brief, onBrief = vm::setVoiceBrief,
+                timing = vm.announcementTiming.collectAsStateWithLifecycle().value, onTiming = vm::setAnnouncementTiming)
         }
         SettingsPage.AI -> VoiceCommandsGroup()
         SettingsPage.DISPLAY -> {
@@ -542,8 +552,15 @@ private fun AppearanceGroup(current: ThemeMode, onSelect: (ThemeMode) -> Unit) {
 private fun VoiceGroup(
     voice: VoiceSettings, onEnabled: (Boolean) -> Unit, onVolume: (Int) -> Unit, onOverSpeedSound: (Boolean) -> Unit, onTest: (String) -> Unit,
     brief: Boolean = false, onBrief: (Boolean) -> Unit = {},
+    timing: AnnouncementTiming = AnnouncementTiming.NORMAL, onTiming: (AnnouncementTiming) -> Unit = {},
 ) {
     val c = LocalRoadlyColors.current
+    // Les libellés sont résolus ici : le sélecteur reçoit une fonction non composable.
+    val timingLabels = mapOf(
+        AnnouncementTiming.EARLIER to stringResource(R.string.settings_voice_timing_earlier),
+        AnnouncementTiming.NORMAL to stringResource(R.string.settings_voice_timing_normal),
+        AnnouncementTiming.LATER to stringResource(R.string.settings_voice_timing_later),
+    )
     // Valeur locale pendant le glissement ; enregistrée au relâchement.
     var volume by remember(voice.volume) { mutableFloatStateOf(voice.volume.toFloat()) }
     val phrase = stringResource(R.string.settings_voice_test_phrase)
@@ -553,6 +570,17 @@ private fun VoiceGroup(
             stringResource(R.string.settings_voice_brief), checked = brief, onCheckedChange = onBrief, icon = Icons.AutoMirrored.Filled.VolumeDown,
             subtitle = stringResource(R.string.settings_voice_brief_subtitle),
         )
+        ListRow(
+            stringResource(R.string.settings_voice_timing),
+            subtitle = stringResource(R.string.settings_voice_timing_subtitle),
+            icon = Icons.Default.Schedule,
+            divider = false,
+        )
+        SegmentedControl(
+            options = AnnouncementTiming.entries, selected = timing, onSelect = onTiming, label = { timingLabels.getValue(it) },
+            modifier = Modifier.padding(start = RowContentInset, end = RoadlySpacing.m, bottom = RoadlySpacing.s),
+        )
+        RowDivider(inset = RowContentInset)
         ListRow(
             stringResource(R.string.settings_voice_volume),
             icon = Icons.Default.GraphicEq,

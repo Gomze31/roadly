@@ -66,6 +66,9 @@ import fr.roadly.core.map.RoadlyMap
 import fr.roadly.core.map.rememberMapController
 import fr.roadly.core.navigation.FreeDriveSession
 import fr.roadly.core.navigation.FreeDriveState
+import fr.roadly.core.navigation.TripStats
+import fr.roadly.core.navigation.TripSummary
+import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -101,6 +104,10 @@ class FreeDriveViewModel @Inject constructor(
     /** Faux si la conduite libre ne peut pas démarrer (guidage en cours, localisation refusée). */
     fun start(): Boolean = session.start()
     fun stop() = session.stop()
+    /** Remet à zéro l'ordinateur de bord affiché (le trajet enregistré continue). */
+    fun resetTrip() = session.resetTripComputer()
+    /** Résumé de la session qui vient de s'arrêter ; null si trop courte ou remplacée par un guidage. */
+    fun endSummary(): TripSummary? = session.lastSummary.value
 }
 
 /** Zoom et inclinaison de la caméra qui suit le véhicule (pas d'itinéraire : vue un peu plus large que le guidage). */
@@ -130,14 +137,21 @@ private fun FreeDriveContent(isDark: Boolean, onExit: () -> Unit, vm: FreeDriveV
     // Conduite libre en voiture : même curseur que le guidage.
     LaunchedEffect(map) { map.setUserVehicleIcon(car = true); map.setPlacesVisible(false) }
     KeepScreenOn()
-    BackHandler { vm.stop() }
+    // Résumé « Votre trajet » affiché à l'arrêt de la session ; sa fermeture quitte l'écran.
+    var summary by remember { mutableStateOf<TripSummary?>(null) }
+    BackHandler(enabled = summary == null) { vm.stop() }
     LaunchedEffect(isDark) { vm.setDarkTheme(isDark) }
     LaunchedEffect(Unit) { if (!vm.start()) onExit() }
     // Sortie dès que la session n'est plus active (« Arrêter », notification, guidage lancé) — jamais avant son premier état actif.
     var seenActive by remember { mutableStateOf(false) }
     LaunchedEffect(state) {
-        if (state is FreeDriveState.Active) seenActive = true else if (seenActive) onExit()
+        if (state is FreeDriveState.Active) seenActive = true
+        else if (seenActive && summary == null) {
+            val ended = vm.endSummary()
+            if (ended != null) summary = ended else onExit()
+        }
     }
+    summary?.let { TripSummarySheet(it, onDismiss = onExit) }
     val active = state as? FreeDriveState.Active
     val fix = active?.lastFix
     LaunchedEffect(fix) {
@@ -202,10 +216,13 @@ private fun FreeDriveContent(isDark: Boolean, onExit: () -> Unit, vm: FreeDriveV
             GlassPanel(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
                 Column(verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Stat(Formatters.duration(((now - (active?.startedAtMs ?: now)) / 1000.0).coerceAtLeast(0.0)), stringResource(R.string.free_stat_duration))
-                        Stat(Formatters.distance(active?.distanceM ?: 0.0), stringResource(R.string.free_stat_distance))
+                        // Durée et distance de l'ordinateur de bord : depuis le départ ou la dernière remise à zéro.
+                        Stat(Formatters.duration(((now - (active?.tripSinceMs ?: now)) / 1000.0).coerceAtLeast(0.0)), stringResource(R.string.free_stat_duration))
+                        Stat(Formatters.distance(active?.trip?.distanceM ?: 0.0), stringResource(R.string.free_stat_distance))
                         Stat(active?.speedLimitKmh?.let { "$it" } ?: "—", stringResource(R.string.free_stat_limit))
                     }
+                    var tripExpanded by rememberSaveable { mutableStateOf(!landscape) }
+                    TripComputerSection(active?.trip ?: TripStats(), tripExpanded, onToggle = { tripExpanded = !tripExpanded }, onReset = vm::resetTrip)
                     Text(stringResource(R.string.free_sources), style = MaterialTheme.typography.labelSmall, color = c.textTertiary)
                     GlassButton(stringResource(R.string.nav_stop), onClick = vm::stop, style = GlassButtonStyle.Danger, modifier = Modifier.fillMaxWidth())
                 }

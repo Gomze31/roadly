@@ -36,10 +36,10 @@ data class ProviderConfig(
 
 /**
  * Normalise chaque URL (espaces et « / » finaux retirés) ; lève [IllegalArgumentException] (message = URL fautive) si l'une n'est pas valide :
- * http(s) pour les serveurs, http(s) ou `asset://<chemin>` pour les deux styles de carte.
+ * https pour les serveurs (http refusé : Android bloque de toute façon le trafic en clair), https ou `asset://<chemin>` pour les deux styles de carte.
  */
 fun ProviderConfig.normalized(): ProviderConfig {
-    fun String.norm(): String = trim().trimEnd('/').also { require(it.toHttpUrlOrNull() != null) { it } }
+    fun String.norm(): String = trim().trimEnd('/').also { require(it.toHttpUrlOrNull()?.isHttps == true) { it } }
     fun String.normStyle(): String {
         val s = trim()
         if (!s.startsWith(ProviderConfig.ASSET_SCHEME)) return s.norm()

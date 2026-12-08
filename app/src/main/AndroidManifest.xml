@@ -52,6 +52,9 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_roadly_info" />
         </receiver>
 
+        <!-- Rappel « Il est temps de partir » : alarme interne à l'application, jamais reçue de l'extérieur. -->
+        <receiver android:name=".DepartureReminderReceiver" android:exported="false" />
+
         <!-- Tuile Réglages rapides « Conduite libre » : ouvre l'application (contrôles de départ), ou arrête la conduite libre en cours. -->
         <service
             android:name=".FreeDriveTileService"

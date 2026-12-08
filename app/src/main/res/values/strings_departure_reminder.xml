@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="departure_reminder_channel">Rappels de départ</string>
+    <string name="departure_reminder_title">Il est temps de partir</string>
+    <string name="departure_reminder_in">Départ dans %1$d min pour %2$s</string>
+    <string name="departure_reminder_now">Départ maintenant pour %1$s</string>
+    <string name="departure_reminder_arrival">%1$s — arrivée prévue %2$s</string>
+    <string name="departure_reminder_arrival_estimated">%1$s — arrivée prévue ≈ %2$s</string>
+    <string name="departure_reminder_destination">votre destination</string>
+</resources>

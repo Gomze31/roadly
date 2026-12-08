@@ -7,6 +7,13 @@ import fr.roadly.core.designsystem.theme.softShadow
 
 import fr.roadly.core.designsystem.theme.Display
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -188,6 +195,35 @@ fun HomeScreen(
     val departurePlan by vm.departurePlan.collectAsStateWithLifecycle()
     val routePreferences by vm.routePreferences.collectAsStateWithLifecycle()
     val listen = rememberVoiceInput(stringResource(R.string.home_voice_prompt), onText = onSearchText)
+    val travelTimes by vm.travelTimes.collectAsStateWithLifecycle()
+
+    // Rappel « Il est temps de partir » : destination parmi les raccourcis définis, notifications vérifiées avant de poser l'alarme.
+    val reminder by vm.departureReminder.collectAsStateWithLifecycle()
+    val reminderProblem by vm.departureReminderProblem.collectAsStateWithLifecycle()
+    var pickedReminderTarget by rememberSaveable { mutableStateOf<Shortcut?>(null) }
+    val reminderTargets = listOfNotNull(Shortcut.HOME.takeIf { state.home != null }, Shortcut.WORK.takeIf { state.work != null })
+    val reminderTarget = pickedReminderTarget?.takeIf { it in reminderTargets } ?: reminderTargets.firstOrNull()
+    val reminderTargetName = when (reminderTarget) {
+        Shortcut.HOME -> stringResource(R.string.home_home)
+        Shortcut.WORK -> stringResource(R.string.home_work)
+        null -> null
+    }
+    val context = LocalContext.current
+    val armReminder = { if (reminderTarget != null && reminderTargetName != null) vm.enableDepartureReminder(reminderTarget, reminderTargetName) }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) armReminder() else vm.onReminderNotificationsBlocked()
+    }
+    val onReminderToggle: (Boolean) -> Unit = { on ->
+        when {
+            !on -> vm.disableDepartureReminder()
+            NotificationManagerCompat.from(context).areNotificationsEnabled() -> armReminder()
+            // API 33+ : permission jamais accordée, on la demande ; refusée (ou notifications coupées), la bascule l'explique.
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ->
+                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else -> vm.onReminderNotificationsBlocked()
+        }
+    }
 
     LaunchedEffect(isDark) { vm.setDarkTheme(isDark) }
     LaunchedEffect(c.routeActive, c.routeInactive, c.routeCasing) { map.setRouteColors(c.routeActive.toHex(), c.routeInactive.toHex(), c.routeCasing.toHex()) }
@@ -239,6 +275,16 @@ fun HomeScreen(
             HomeSearchPill(onSearch = onSearch, onVoice = listen)
             AnimatedVisibility(!collapsed, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 DepartureCard(departurePlan, onClick = { showDeparture = true })
+            }
+            // « Me prévenir » : proposé dès qu'une heure est choisie (ou qu'un rappel est déjà posé).
+            AnimatedVisibility(
+                !collapsed && (reminder != null || departurePlan?.let { it.epochMs > System.currentTimeMillis() } == true),
+                enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically(),
+            ) {
+                DepartureReminderRow(
+                    reminderTargets, reminderTarget, onSelect = { pickedReminderTarget = it }, reminder = reminder, problem = reminderProblem,
+                    onToggle = onReminderToggle, onOpenSettings = onOpenAppSettings,
+                )
             }
             // Colonnes latérales sous la recherche : carburant et boussole à gauche, outils à droite.
             Row(Modifier.fillMaxWidth().padding(top = RoadlySpacing.xs), verticalAlignment = Alignment.Top) {
@@ -326,6 +372,7 @@ fun HomeScreen(
                     tollReminders = tollReminders, onTollPaid = vm::dismissTollReminder,
                     parked = parked,
                     onRouteOptions = { showRouteOptions = true },
+                    travelTimes = travelTimes,
                     onShowParked = {
                         parked?.let { v ->
                             vm.showParkedVehicle(parkedName, v.label?.let { parkedNear.format(it) })
@@ -393,6 +440,7 @@ internal fun BottomPanel(
     parked: ParkedVehicle? = null,
     onRouteOptions: () -> Unit = {},
     onShowParked: () -> Unit = {},
+    travelTimes: TravelTimes = TravelTimes(),
 ) {
     val c = LocalRoadlyColors.current
     GlassPanel(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
@@ -437,13 +485,13 @@ internal fun BottomPanel(
             Spacer(Modifier.height(RoadlySpacing.s))
             // Barre Domicile | options d'itinéraire | Travail.
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ShortcutTile(stringResource(R.string.home_home), Icons.Default.Home, state.home, onNavigateToRoute, onDefine, Modifier.weight(1f))
+                ShortcutTile(stringResource(R.string.home_home), Icons.Default.Home, state.home, onNavigateToRoute, onDefine, Modifier.weight(1f), travelTimes.home)
                 Box(
                     Modifier.size(44.dp).clip(RoadlyShapes.Pill).border(1.dp, c.glassBorder, RoadlyShapes.Pill)
                         .clickable(role = Role.Button, onClick = onRouteOptions),
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Default.Tune, contentDescription = stringResource(R.string.home_route_options), tint = c.textSecondary, modifier = Modifier.size(20.dp)) }
-                ShortcutTile(stringResource(R.string.home_work), Icons.Default.Work, state.work, onNavigateToRoute, onDefine, Modifier.weight(1f))
+                ShortcutTile(stringResource(R.string.home_work), Icons.Default.Work, state.work, onNavigateToRoute, onDefine, Modifier.weight(1f), travelTimes.work)
             }
         }
     }
@@ -458,6 +506,8 @@ private fun ShortcutTile(
     onNavigateToRoute: (Place) -> Unit,
     onDefine: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Trajet le plus rapide depuis la position actuelle (sans trafic) ; null = rien à afficher. */
+    travel: TravelTime? = null,
 ) {
     val c = LocalRoadlyColors.current
     Row(
@@ -477,6 +527,16 @@ private fun ShortcutTile(
                 place?.address ?: place?.name ?: stringResource(R.string.home_define),
                 style = MaterialTheme.typography.bodySmall, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
+            if (place != null && travel != null) {
+                val duration = Formatters.duration(travel.durationSeconds)
+                val distance = Formatters.distance(travel.distanceMeters)
+                val description = stringResource(R.string.home_travel_time_description, duration, distance)
+                Text(
+                    stringResource(R.string.home_travel_time, duration, distance),
+                    style = MaterialTheme.typography.labelMedium, color = c.brandBright, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { contentDescription = description },
+                )
+            }
         }
     }
 }

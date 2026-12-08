@@ -14,6 +14,27 @@ Aucun contributeur n'a accès à la clé de signature. Le code d'une *pull reque
 (`.github/workflows/ci.yml`) ; la signature se fait dans un environnement protégé, après l'approbation du propriétaire
 (`.github/workflows/release.yml`).
 
+## Audit du 2026-12-09
+
+Nouvelle passe sur le code de l'application et la chaîne de publication. Aucune faille critique ni élevée relevée.
+
+### Corrigé
+
+| Gravité | Zone | Problème | Correction |
+|---|---|---|---|
+| Moyenne | Compilation | L'archive Gradle téléchargée par le *wrapper* n'était pas vérifiée | Empreinte SHA-256 fixée dans `gradle-wrapper.properties` |
+| Moyenne | Dépendances | Aucune surveillance automatique des mises à jour | Dependabot (Gradle et GitHub Actions) |
+| Faible | Réseau | Une adresse de serveur saisie en `http://` était acceptée dans les réglages avancés | `https` exigé |
+| Faible | Réseau | Une réponse de taille arbitraire était lue en mémoire | Réponses bornées à 48 Mo |
+| Faible | Zones de vigilance | Le fichier indiqué par le catalogue était suivi quel que soit son hôte | Seulement `data.gouv.fr` en `https` |
+| Faible | Mise à jour intégrée | L'écran de confirmation transmis par Android était lancé sans contrôle de sa cible | Lancé seulement s'il vise une application système |
+
+### Choix assumés
+
+- **Pas d'obfuscation ni de réduction du code (R8).** Le code est public, l'obfuscation n'y cacherait rien ; l'activer sans essai sur un téléphone risquerait de casser l'application.
+- **Pas de vérification des empreintes des dépendances Gradle** (`verification-metadata.xml`) : à faire.
+- Les fichiers GPX importés sont bornés (5 Mo, 200 000 points) et tout `DOCTYPE` est refusé.
+
 ## Audit du 2026-11-16 (corrections publiées dans la version 0.1.206)
 
 Audit de l'ensemble de l'application : mise à jour intégrée, composants exposés aux autres applications, réseau, stockage local, service communautaire, chaîne de publication, dépendances et données envoyées. Les failles du service communautaire ont été reproduites sur PostgreSQL 16 avec le rôle `anon` de Supabase, avant et après correction.

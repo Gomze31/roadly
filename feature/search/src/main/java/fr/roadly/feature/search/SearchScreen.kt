@@ -3,7 +3,19 @@ package fr.roadly.feature.search
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.AddLocationAlt
 import androidx.compose.material.icons.filled.AltRoute
+import androidx.compose.material.icons.filled.BakeryDining
+import androidx.compose.material.icons.filled.CarRepair
+import androidx.compose.material.icons.filled.Hotel
+import androidx.compose.material.icons.filled.LocalAtm
+import androidx.compose.material.icons.filled.LocalCafe
+import androidx.compose.material.icons.filled.LocalCarWash
+import androidx.compose.material.icons.filled.LocalHospital
+import androidx.compose.material.icons.filled.LocalPharmacy
+import androidx.compose.material.icons.filled.Route
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Wc
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.DirectionsBoat
@@ -99,7 +111,7 @@ fun SearchScreen(onBack: () -> Unit, onNavigateToRoute: (Place) -> Unit, onPick:
     val go: ((Place) -> Unit)? = if (onPick == null) ({ p -> vm.onGo(p); onNavigateToRoute(p) }) else null
     val focus = remember { FocusRequester() }
     // Mode « choisir un arrêt » : un lieu touché est rendu tout de suite (pas de fiche), après enregistrement dans les récents.
-    val select: (Place) -> Unit = if (onPick != null) ({ p -> vm.onPlaceSelected(p); vm.onDismissPlace(); onPick(p) }) else vm::onPlaceSelected
+    val select: (Place) -> Unit = if (onPick != null) ({ p -> vm.onGo(p); onPick(p) }) else vm::onPlaceSelected
     // Ouverture directe sur une catégorie (puce de l'accueil) : pas de clavier.
     LaunchedEffect(Unit) { if (vm.uiState.value.category == null) focus.requestFocus() }
 
@@ -120,8 +132,17 @@ fun SearchScreen(onBack: () -> Unit, onNavigateToRoute: (Place) -> Unit, onPick:
             TripOptionsBar(trip, onDeparture = { showDeparture = true }, onToggle = vm::onToggleAvoid, onRemember = vm::onRememberOptions)
             Spacer(Modifier.height(RoadlySpacing.xs))
         }
-        CategoryChips(selected = state.category, onSelect = vm::onCategory)
+        CategoryChips(selected = state.category, onSelect = vm::onCategory, alongRoute = if (state.routeActive) state.alongRoute else null, onAlongRoute = vm::onAlongRoute)
         Spacer(Modifier.height(RoadlySpacing.xs))
+        // Ajout d'un arrêt au guidage en cours (recherche « sur mon trajet ») : attente du recalcul, ou échec.
+        if (state.addingStopId != null) {
+            LoadingRow(stringResource(R.string.search_adding_stop), Modifier.padding(horizontal = RoadlySpacing.m, vertical = RoadlySpacing.xs))
+        } else if (state.addStopFailed) {
+            Text(
+                stringResource(R.string.search_add_stop_failed), style = MaterialTheme.typography.bodySmall, color = LocalRoadlyColors.current.danger,
+                modifier = Modifier.padding(horizontal = RoadlySpacing.m + 6.dp, vertical = RoadlySpacing.xs),
+            )
+        }
         val lat = state.hereLat
         val lon = state.hereLon
         val here = if (lat != null && lon != null) GeoPoint(lat, lon) else null
@@ -138,16 +159,35 @@ fun SearchScreen(onBack: () -> Unit, onNavigateToRoute: (Place) -> Unit, onPick:
                 else -> ErrorState(r.error.userMessage(), onRetry = vm::retry)
             }
             is SearchResults.Content -> if (r.places.isEmpty()) {
-                if (r.category != null) EmptyState(r.category.icon(), stringResource(R.string.search_nearby_empty_title, stringResource(r.category.labelRes())), stringResource(R.string.search_nearby_empty_subtitle, r.category.radiusKm))
+                if (r.category != null) EmptyState(
+                    r.category.icon(), stringResource(R.string.search_nearby_empty_title, stringResource(r.category.labelRes())),
+                    if (r.alongRoute) stringResource(R.string.search_along_empty_subtitle, ALONG_RANGE_KM) else stringResource(R.string.search_nearby_empty_subtitle, r.category.radiusKm),
+                )
                 else EmptyState(Icons.Default.Search, stringResource(R.string.search_empty_title), stringResource(R.string.search_empty_subtitle))
             } else {
                 val fuelMode = r.category == PoiCategory.FUEL && r.stations.isNotEmpty()
                 if (fuelMode) FuelControls(state.fuel, state.fuelSort, onFuel = vm::onFuel, onSort = vm::onFuelSort)
+                // « Sur mon trajet » : le bouton de droite ajoute l'arrêt (rendu à l'écran appelant, ou ajouté au guidage en cours).
+                val addStop: ((Place) -> Unit)? = if (r.alongRoute) ({ p -> if (onPick != null) { vm.onGo(p); onPick(p) } else vm.onAddStop(p, onBack) }) else null
+                val whereFormat = stringResource(R.string.search_along_where)
                 ResultsList(
-                    r.places, here, onSelect = select, onGo = go,
-                    header = r.category?.let { stringResource(R.string.search_nearby_header, stringResource(it.labelRes()), it.radiusKm) },
-                    footer = if (fuelMode) stringResource(R.string.search_fuel_footer) else null,
+                    r.places, here, onSelect = select, onGo = addStop ?: go,
+                    header = r.category?.let {
+                        if (r.alongRoute) stringResource(R.string.search_along_header, stringResource(it.labelRes()))
+                        else stringResource(R.string.search_nearby_header, stringResource(it.labelRes()), it.radiusKm)
+                    },
+                    footer = when {
+                        r.alongRoute && fuelMode -> stringResource(R.string.search_along_fuel_footer, ALONG_RANGE_KM)
+                        r.alongRoute -> stringResource(R.string.search_along_footer, ALONG_RANGE_KM)
+                        fuelMode -> stringResource(R.string.search_fuel_footer)
+                        else -> null
+                    },
                     value = if (fuelMode) ({ p -> r.stations[p.id]?.let { s -> fuelPriceText(s, state.fuel) } }) else null,
+                    along = if (r.alongRoute) ({ p ->
+                        r.ahead[p.id]?.let { a -> Formatters.distance(a.aheadM) to String.format(Locale.FRANCE, whereFormat, Formatters.distance(a.aheadM), Formatters.distance(a.detourM)) }
+                    }) else null,
+                    goIcon = if (addStop != null) Icons.Default.AddLocationAlt else Icons.Default.Navigation,
+                    goLabel = if (addStop != null) stringResource(R.string.search_add_stop) else null,
                 )
             }
         }
@@ -165,6 +205,7 @@ fun SearchScreen(onBack: () -> Unit, onNavigateToRoute: (Place) -> Unit, onPick:
             station = vm.stationFor(place),
             isFavorite = state.selectedIsFavorite,
             distanceMeters = state.selectedDistanceMeters,
+            details = state.selectedDetails,
             onDismiss = vm::onDismissPlace,
             onRoute = { vm.onDismissPlace(); onNavigateToRoute(place) },
             onToggleFavorite = vm::onToggleFavorite,
@@ -173,6 +214,9 @@ fun SearchScreen(onBack: () -> Unit, onNavigateToRoute: (Place) -> Unit, onPick:
         )
     }
 }
+
+/** Portée de la recherche « sur mon trajet », en km (textes d'en-tête et de pied de liste). */
+private val ALONG_RANGE_KM = (AlongRoute.RANGE_M / 1000).toInt()
 
 /** Prix du carburant choisi, ou « — » si la station ne le publie pas (jamais un prix inventé). */
 private fun fuelPriceText(s: FuelStation, fuel: FuelType): String = s.price(fuel)?.let { String.format(Locale.FRANCE, "%.3f €", it.eurPerLitre) } ?: "—"
@@ -206,6 +250,16 @@ internal fun PoiCategory.labelRes(): Int = when (this) {
     PoiCategory.PARKING -> R.string.search_cat_parkings
     PoiCategory.REST_AREA -> R.string.search_cat_rest_areas
     PoiCategory.RESTAURANT -> R.string.search_cat_restaurants
+    PoiCategory.SUPERMARKET -> R.string.search_cat_supermarkets
+    PoiCategory.BAKERY -> R.string.search_cat_bakeries
+    PoiCategory.PHARMACY -> R.string.search_cat_pharmacies
+    PoiCategory.TOILETS -> R.string.search_cat_toilets
+    PoiCategory.ATM -> R.string.search_cat_atms
+    PoiCategory.HOTEL -> R.string.search_cat_hotels
+    PoiCategory.CAR_REPAIR -> R.string.search_cat_car_repair
+    PoiCategory.CAR_WASH -> R.string.search_cat_car_wash
+    PoiCategory.HOSPITAL -> R.string.search_cat_hospitals
+    PoiCategory.CAFE -> R.string.search_cat_cafes
 }
 
 internal fun PoiCategory.icon(): ImageVector = when (this) {
@@ -214,15 +268,29 @@ internal fun PoiCategory.icon(): ImageVector = when (this) {
     PoiCategory.PARKING -> Icons.Default.LocalParking
     PoiCategory.REST_AREA -> Icons.Default.Park
     PoiCategory.RESTAURANT -> Icons.Default.Restaurant
+    PoiCategory.SUPERMARKET -> Icons.Default.ShoppingCart
+    PoiCategory.BAKERY -> Icons.Default.BakeryDining
+    PoiCategory.PHARMACY -> Icons.Default.LocalPharmacy
+    PoiCategory.TOILETS -> Icons.Default.Wc
+    PoiCategory.ATM -> Icons.Default.LocalAtm
+    PoiCategory.HOTEL -> Icons.Default.Hotel
+    PoiCategory.CAR_REPAIR -> Icons.Default.CarRepair
+    PoiCategory.CAR_WASH -> Icons.Default.LocalCarWash
+    PoiCategory.HOSPITAL -> Icons.Default.LocalHospital
+    PoiCategory.CAFE -> Icons.Default.LocalCafe
 }
 
 /** Catégories « à proximité » (OSM via Photon) : lieux et adresses seulement, sans prix ni disponibilité (LOT 5). */
 @Composable
-private fun CategoryChips(selected: PoiCategory?, onSelect: (PoiCategory) -> Unit) {
+private fun CategoryChips(selected: PoiCategory?, onSelect: (PoiCategory) -> Unit, alongRoute: Boolean? = null, onAlongRoute: (Boolean) -> Unit = {}) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = RoadlySpacing.m),
         horizontalArrangement = Arrangement.spacedBy(RoadlySpacing.s),
     ) {
+        // Pendant un guidage : les catégories peuvent être cherchées le long du trajet restant plutôt qu'autour de soi.
+        if (alongRoute != null) {
+            GlassChip(stringResource(R.string.search_along_route), onClick = { onAlongRoute(!alongRoute) }, icon = Icons.Default.Route, selected = alongRoute, compact = true)
+        }
         PoiCategory.entries.forEach { cat ->
             GlassChip(stringResource(cat.labelRes()), onClick = { onSelect(cat) }, icon = cat.icon(), selected = selected == cat, compact = true)
         }
@@ -231,19 +299,27 @@ private fun CategoryChips(selected: PoiCategory?, onSelect: (PoiCategory) -> Uni
 
 private val listPadding = PaddingValues(start = RoadlySpacing.m, end = RoadlySpacing.m, top = RoadlySpacing.sm, bottom = RoadlySpacing.l)
 
-/** [value] : texte de droite par lieu (prix) ; à défaut, la distance depuis [here]. */
+/**
+ * [value] : texte de droite par lieu (prix) ; à défaut, la distance depuis [here].
+ * [along] : recherche « sur mon trajet » — distance le long du tracé (à droite, sauf prix) et ligne « à 34 km · détour ≈ 600 m ».
+ */
 @Composable
-private fun ResultsList(places: List<Place>, here: GeoPoint?, onSelect: (Place) -> Unit, header: String? = null, footer: String? = null, value: ((Place) -> String?)? = null, onGo: ((Place) -> Unit)? = null) {
-    val rightText: (Place) -> String? = { p -> value?.invoke(p) ?: here?.let { Formatters.distance(it.distanceTo(p.point)) } }
+private fun ResultsList(
+    places: List<Place>, here: GeoPoint?, onSelect: (Place) -> Unit, header: String? = null, footer: String? = null, value: ((Place) -> String?)? = null, onGo: ((Place) -> Unit)? = null,
+    along: ((Place) -> Pair<String, String>?)? = null, goIcon: ImageVector = Icons.Default.Navigation, goLabel: String? = null,
+) {
+    val rightText: (Place) -> String? = { p ->
+        value?.invoke(p) ?: if (along != null) along(p)?.first else here?.let { Formatters.distance(it.distanceTo(p.point)) }
+    }
     val subtitle: (Place) -> String? = { p ->
-        val d = if (value != null) here?.let { Formatters.distance(it.distanceTo(p.point)) } else null
+        val d = if (along != null) along(p)?.second else if (value != null) here?.let { Formatters.distance(it.distanceTo(p.point)) } else null
         listOfNotNull(p.address, d).joinToString(" · ").ifBlank { null }
     }
     LazyColumn(contentPadding = listPadding) {
         item {
             if (header != null) {
                 SettingsGroup(header, footer = footer ?: stringResource(R.string.search_nearby_footer)) {
-                    places.forEachIndexed { i, p -> PlaceRow(p, onClick = { onSelect(p) }, divider = i < places.lastIndex, distance = rightText(p), subtitle = subtitle(p), onGo = onGo?.let { g -> { g(p) } }) }
+                    places.forEachIndexed { i, p -> PlaceRow(p, onClick = { onSelect(p) }, divider = i < places.lastIndex, distance = rightText(p), subtitle = subtitle(p), onGo = onGo?.let { g -> { g(p) } }, goIcon = goIcon, goLabel = goLabel) }
                 }
             } else {
                 SurfaceCard(Modifier.fillMaxWidth()) {
@@ -298,6 +374,9 @@ internal fun PlaceRow(
     subtitle: String? = place.address,
     /** Bouton « Y aller » à droite (itinéraire direct) ; null = pas de bouton. */
     onGo: (() -> Unit)? = null,
+    /** Icône et libellé du bouton de droite ; par défaut « Y aller ». */
+    goIcon: ImageVector = Icons.Default.Navigation,
+    goLabel: String? = null,
 ) {
     val leading = icon ?: when {
         place.source == "prix-carburants" -> Icons.Default.LocalGasStation
@@ -310,10 +389,11 @@ internal fun PlaceRow(
         title = place.name, subtitle = subtitle, icon = leading, iconStyle = iconStyle, value = distance, onClick = onClick, chevron = false, divider = divider,
         trailing = onGo?.let { go ->
             {
+                val label = goLabel ?: stringResource(R.string.search_go)
                 Box(
-                    Modifier.size(40.dp).clip(RoadlyShapes.Pill).background(c.brandSoft).clickable(role = Role.Button, onClickLabel = stringResource(R.string.search_go), onClick = go),
+                    Modifier.size(40.dp).clip(RoadlyShapes.Pill).background(c.brandSoft).clickable(role = Role.Button, onClickLabel = label, onClick = go),
                     contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Default.Navigation, contentDescription = stringResource(R.string.search_go), tint = c.brand, modifier = Modifier.size(20.dp)) }
+                ) { Icon(goIcon, contentDescription = label, tint = c.brand, modifier = Modifier.size(20.dp)) }
             }
         },
     )

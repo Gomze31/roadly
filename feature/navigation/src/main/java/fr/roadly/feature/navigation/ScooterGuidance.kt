@@ -56,7 +56,7 @@ import kotlin.math.roundToInt
  * intersection, prochaine piste, alertes devant soi et autonomie estimée (touchez pour saisir la batterie).
  */
 @Composable
-internal fun ScooterGuidancePanel(s: ScooterNavigationUiState, onBatteryClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ScooterGuidancePanel(s: ScooterNavigationUiState, onBatteryClick: () -> Unit, modifier: Modifier = Modifier, showBattery: Boolean = true) {
     val c = LocalRoadlyColors.current
     GlassPanel(modifier.fillMaxWidth(), contentPadding = RoadlySpacing.sm) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -84,8 +84,11 @@ internal fun ScooterGuidancePanel(s: ScooterNavigationUiState, onBatteryClick: (
                     Spacer(Modifier.width(4.dp))
                     WayCategoryBadge(into, size = 26)
                 }
-                Spacer(Modifier.width(8.dp))
-                BatteryPill(s, onBatteryClick)
+                // Vélo : pas de batterie à suivre.
+                if (showBattery) {
+                    Spacer(Modifier.width(8.dp))
+                    BatteryPill(s, onBatteryClick)
+                }
             }
             s.nextCycleInfrastructure?.takeIf { it.distanceM > 5 }?.let {
                 Text("${it.category.label} dans ${Formatters.distance(it.distanceM)} (${Formatters.distance(it.lengthM)})", style = MaterialTheme.typography.labelSmall, color = c.textSecondary)
@@ -125,7 +128,7 @@ private fun BatteryPill(s: ScooterNavigationUiState, onClick: () -> Unit) {
 
 /** Récapitulatif après un trajet trottinette ; la batterie lue à l'arrivée sert à calibrer l'autonomie. */
 @Composable
-internal fun ScooterRecapPanel(trip: Trip?, onArrivalBattery: (Int?) -> Unit, onFinish: () -> Unit) {
+internal fun ScooterRecapPanel(trip: Trip?, onArrivalBattery: (Int?) -> Unit, onFinish: () -> Unit, bicycle: Boolean = false) {
     val c = LocalRoadlyColors.current
     var dialog by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf<Int?>(null) }
@@ -142,14 +145,15 @@ internal fun ScooterRecapPanel(trip: Trip?, onArrivalBattery: (Int?) -> Unit, on
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(RoadlySpacing.m)) {
                     StatTile(trip.ascentM?.let { "${it.roundToInt()} m" } ?: "—", "Dénivelé +")
-                    StatTile(trip.energyModelWh?.let { "≈${it.roundToInt()} Wh" } ?: "—", "Énergie estimée")
+                    // Vélo : ni énergie ni batterie (rien à estimer, rien à calibrer).
+                    if (!bicycle) StatTile(trip.energyModelWh?.let { "≈${it.roundToInt()} Wh" } ?: "—", "Énergie estimée")
                     StatTile("${trip.maxSpeedKmh.roundToInt()} km/h", "Max (GPS)")
                 }
-                Text(
+                if (!bicycle) Text(
                     "Énergie estimée par le modèle (non mesurée). Indiquez la batterie affichée par la trottinette pour calibrer les prochaines estimations.",
                     style = MaterialTheme.typography.labelSmall, color = c.textTertiary,
                 )
-                GlassButton(saved?.let { "Batterie à l'arrivée : $it %" } ?: "Saisir la batterie à l'arrivée", onClick = { dialog = true }, style = GlassButtonStyle.Secondary, modifier = Modifier.fillMaxWidth())
+                if (!bicycle) GlassButton(saved?.let { "Batterie à l'arrivée : $it %" } ?: "Saisir la batterie à l'arrivée", onClick = { dialog = true }, style = GlassButtonStyle.Secondary, modifier = Modifier.fillMaxWidth())
             }
             GlassButton("Terminer", onClick = onFinish, style = GlassButtonStyle.Brand, modifier = Modifier.fillMaxWidth())
         }

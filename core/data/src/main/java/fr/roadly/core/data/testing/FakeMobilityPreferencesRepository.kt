@@ -26,6 +26,9 @@ class FakeMobilityPreferencesRepository(mode: TravelMode? = null) : MobilityPref
     override suspend fun setScooterBattery(reading: BatteryReading?) { batteryState.value = reading }
     override val scooterOsmEnrichment = osmState
     override suspend fun setScooterOsmEnrichment(value: Boolean) { osmState.value = value }
+    val bicyclePrefsState = MutableStateFlow(fr.roadly.core.model.ScooterRouteRequest.BICYCLE_DEFAULT_PREFERENCES)
+    override val bicycleRoutePreferences = bicyclePrefsState
+    override suspend fun setBicycleRoutePreferences(value: ScooterRoutePreferences) { bicyclePrefsState.value = value }
 }
 
 /** Double de test en mémoire de [ScooterProfileRepository]. */

@@ -133,7 +133,7 @@ class UpdateInstallReceiverTest {
     }
 
     @Test fun `pending user action opens the Android confirmation in a new task`() {
-        val confirm = Intent("fr.roadly.test.CONFIRM_INSTALL")
+        val confirm = confirmIntent(system = true)
         deliver(PackageInstaller.STATUS_PENDING_USER_ACTION) { putExtra(Intent.EXTRA_INTENT, confirm) }
         val started = shadowOf(context as Application).nextStartedActivity
         assertNotNull(started)
@@ -141,6 +141,27 @@ class UpdateInstallReceiverTest {
         assertTrue(started.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
         // La décision n'est pas encore prise : l'installation reste en cours.
         assertEquals(UpdateState.Installing(update), controller.state.value)
+    }
+
+    @Test fun `a confirmation that targets a third party application is not started`() {
+        deliver(PackageInstaller.STATUS_PENDING_USER_ACTION) { putExtra(Intent.EXTRA_INTENT, confirmIntent(system = false)) }
+        assertNull(shadowOf(context as Application).nextStartedActivity)
+        assertTrue(controller.state.value is UpdateState.Failed)
+    }
+
+    /** Intent de confirmation résolu vers une activité d'une application système ou tierce. */
+    private fun confirmIntent(system: Boolean): Intent {
+        val component = android.content.ComponentName(if (system) "com.android.packageinstaller" else "com.example.tiers", "ConfirmActivity")
+        val info = android.content.pm.ActivityInfo().apply {
+            packageName = component.packageName
+            name = component.className
+            applicationInfo = android.content.pm.ApplicationInfo().apply {
+                packageName = component.packageName
+                if (system) flags = flags or android.content.pm.ApplicationInfo.FLAG_SYSTEM
+            }
+        }
+        shadowOf(context.packageManager).addOrUpdateActivity(info)
+        return Intent("fr.roadly.test.CONFIRM_INSTALL").setComponent(component)
     }
 
     @Test fun `pending user action without a confirmation intent is a failure`() {

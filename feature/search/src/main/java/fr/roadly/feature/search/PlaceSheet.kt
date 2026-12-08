@@ -3,6 +3,7 @@ package fr.roadly.feature.search
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,20 +15,26 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Work
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,8 +54,11 @@ import fr.roadly.core.designsystem.component.IconTileStyle
 import fr.roadly.core.designsystem.theme.LocalRoadlyColors
 import fr.roadly.core.designsystem.theme.RoadlyShapes
 import fr.roadly.core.designsystem.theme.RoadlySpacing
+import fr.roadly.core.geocoding.OpeningHours
+import fr.roadly.core.geocoding.PlaceDetails
 import fr.roadly.core.model.FuelStation
 import fr.roadly.core.model.Place
+import java.time.LocalDateTime
 import java.util.Locale
 
 @Composable
@@ -57,6 +67,8 @@ fun PlaceSheet(
     isFavorite: Boolean,
     station: FuelStation? = null,
     distanceMeters: Double?,
+    /** Horaires, téléphone et site lus dans OpenStreetMap ; null = inconnus (rien n'est affiché). */
+    details: PlaceDetails? = null,
     onDismiss: () -> Unit,
     onRoute: () -> Unit,
     onToggleFavorite: () -> Unit,
@@ -79,6 +91,7 @@ fun PlaceSheet(
                 }
             }
             if (station != null) { Spacer(Modifier.height(RoadlySpacing.sm)); FuelPrices(station) }
+            if (details != null && !details.isEmpty) { Spacer(Modifier.height(RoadlySpacing.sm)); PlaceDetailsBlock(details) }
             Spacer(Modifier.height(RoadlySpacing.m))
             GlassButton(stringResource(R.string.place_route), onClick = onRoute, icon = Icons.Default.Directions, style = GlassButtonStyle.Brand, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(RoadlySpacing.sm))
@@ -111,6 +124,59 @@ fun PlaceSheet(
                     },
                 )
             }
+        }
+    }
+}
+
+/**
+ * Horaires (« Ouvert · ferme à 19 h », ou le texte d'origine quand il n'est pas interprété), téléphone et site web du lieu.
+ * Le téléphone ouvre le composeur (aucun appel n'est lancé), le site s'ouvre dans le navigateur, en `https` seulement.
+ */
+@Composable
+private fun PlaceDetailsBlock(details: PlaceDetails) {
+    val c = LocalRoadlyColors.current
+    val context = LocalContext.current
+    val now = remember { LocalDateTime.now() }
+    val line = remember(details.openingHours, now) { OpeningHours.status(details.openingHours, now)?.let { OpeningHoursText.line(it, now) } }
+    Column(Modifier.fillMaxWidth().clip(RoadlyShapes.Tile).background(c.glassBorder).padding(RoadlySpacing.sm), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (line != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Schedule, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(RoadlySpacing.s))
+                Text(
+                    line.text(), style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                    color = when (line.open) { true -> c.success; false -> c.danger; null -> c.textPrimary },
+                )
+            }
+            if (line.open != null) Text(stringResource(R.string.place_hours_source), style = MaterialTheme.typography.labelSmall, color = c.textTertiary)
+        }
+        details.phone?.let { phone ->
+            DetailRow(Icons.Default.Call, stringResource(R.string.place_call, phone)) {
+                runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", phone, null))) }
+            }
+        }
+        // L'adresse a été validée à la lecture (`https`, nom de domaine, sans identifiants) ; le schéma est revérifié ici.
+        details.website?.takeIf { it.startsWith("https://") }?.let { url ->
+            DetailRow(Icons.Default.Public, stringResource(R.string.place_website), Uri.parse(url).host) {
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailRow(icon: ImageVector, label: String, value: String? = null, onClick: () -> Unit) {
+    val c = LocalRoadlyColors.current
+    Row(
+        Modifier.fillMaxWidth().defaultMinSize(minHeight = 40.dp).clip(RoadlyShapes.Tile).clickable(onClick = onClick, role = Role.Button),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = c.brand, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(RoadlySpacing.s))
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (value != null) {
+            Spacer(Modifier.width(RoadlySpacing.s))
+            Text(value, style = MaterialTheme.typography.bodySmall, color = c.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         }
     }
 }

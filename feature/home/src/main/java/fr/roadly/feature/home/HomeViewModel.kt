@@ -2,6 +2,11 @@ package fr.roadly.feature.home
 
 import fr.roadly.core.data.repository.DeparturePlan
 import fr.roadly.core.data.repository.DeparturePlanner
+import fr.roadly.core.data.repository.DepartureReminder
+import fr.roadly.core.data.repository.DepartureReminderPolicy
+import fr.roadly.core.data.repository.ReminderSchedule
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.transform
 import fr.roadly.core.model.RoutePreferences
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -88,6 +93,8 @@ class HomeViewModel @Inject constructor(
     private val departurePlanner: DeparturePlanner? = null,
     /** Mode de déplacement (null dans les tests existants : voiture). */
     private val mobility: fr.roadly.core.data.repository.MobilityPreferencesRepository? = null,
+    /** Rappel « Il est temps de partir » (null dans les tests existants : bascule « Me prévenir » inactive). */
+    private val reminders: fr.roadly.core.data.repository.DepartureReminders? = null,
 ) : ViewModel() {
     /** Fond de carte en photos aériennes IGN : bascule rapide depuis l'accueil (même réglage que dans Réglages › Navigation). */
     val mapAerial: StateFlow<Boolean> = prefs.mapAerial.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
@@ -95,7 +102,7 @@ class HomeViewModel @Inject constructor(
 
     /** Départ planifié sur la carte « Départ » ; null = partir maintenant. */
     val departurePlan: StateFlow<DeparturePlan?> = departurePlanner?.plan ?: MutableStateFlow(null)
-    fun setDeparturePlan(plan: DeparturePlan?) { departurePlanner?.set(plan) }
+    fun setDeparturePlan(plan: DeparturePlan?) { reminderProblem.value = null; departurePlanner?.set(plan) }
 
     /** Options d'itinéraire (bouton « réglages » de la barre Domicile / Travail) : les mêmes que l'écran d'itinéraires. */
     val routePreferences: StateFlow<RoutePreferences> = prefs.routePreferences.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RoutePreferences())
@@ -202,6 +209,105 @@ class HomeViewModel @Inject constructor(
         .map { it is NavigationState.Guiding }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    // ── Temps de trajet vers Domicile / Travail ──
+    /** Dernière demande par raccourci : le budget survit aux allers-retours entre écrans (le VM est lié à l'entrée de pile). */
+    private val travelAttempts = mutableMapOf<Shortcut, TravelAttempt>()
+    private var travelSettings = TravelSettings()
+
+    private data class TravelInput(val origin: GeoPoint?, val home: Place?, val work: Place?, val guiding: Boolean, val settings: TravelSettings)
+
+    private val travelSettingsFlow = combine(
+        mobility?.travelMode ?: flowOf(null), vehicles.profile, prefs.routePreferences,
+        mobility?.bicycleRoutePreferences ?: flowOf(fr.roadly.core.model.ScooterRouteRequest.BICYCLE_DEFAULT_PREFERENCES),
+    ) { mode, profile, routePrefs, bike ->
+        TravelSettings(mode?.takeIf { it.available } ?: fr.roadly.core.model.TravelMode.derivedFrom(profile), profile, routePrefs, bike)
+    }
+
+    /**
+     * « 18 min · 12 km » sous Domicile et Travail : itinéraire le plus rapide du mode courant, sans trafic. Demandes bornées par
+     * [TravelTimePolicy] (une par lieu, dix minutes et 500 m entre deux, aucune pendant un guidage), l'une après l'autre (jamais deux
+     * à la fois dans la file du limiteur) et seulement tant que l'accueil est affiché : le quitter annule la demande en cours.
+     * Un échec n'affiche rien.
+     */
+    val travelTimes: StateFlow<TravelTimes> = combine(
+        uiState.map { Triple(it.fix?.point, it.home, it.work) }.distinctUntilChanged(),
+        navigationSession.state.map { it is NavigationState.Guiding }.distinctUntilChanged(),
+        travelSettingsFlow,
+    ) { (origin, home, work), guiding, settings -> TravelInput(origin, home, work, guiding, settings) }
+        .conflate()
+        .transform { input ->
+            travelSettings = input.settings
+            emit(shownTravelTimes(input))
+            val provider = routing ?: return@transform
+            val origin = input.origin ?: return@transform
+            for ((shortcut, place) in listOf(Shortcut.HOME to input.home, Shortcut.WORK to input.work)) {
+                val destination = place?.point ?: continue
+                val key = TravelTimePolicy.key(destination, input.settings)
+                val now = System.currentTimeMillis()
+                if (!TravelTimePolicy.shouldRequest(travelAttempts[shortcut], key, origin, destination, now, input.guiding)) continue
+                val request = TravelTimePolicy.request(origin, destination, input.settings, now) ?: continue
+                // Comptée dès l'envoi : une demande annulée (écran quitté) ou en échec consomme aussi le budget.
+                travelAttempts[shortcut] = TravelAttempt(key, origin, now, null)
+                val route = try {
+                    (provider.route(request) as? Outcome.Success)?.value?.firstOrNull()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+                val time = route?.takeIf { it.durationSeconds.isFinite() && it.durationSeconds > 0.0 && it.distanceMeters.isFinite() && it.distanceMeters > 0.0 }
+                    ?.let { TravelTime(it.durationSeconds, it.distanceMeters) }
+                travelAttempts[shortcut] = TravelAttempt(key, origin, now, time)
+                emit(shownTravelTimes(input))
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), TravelTimes())
+
+    private fun shownTravelTimes(input: TravelInput): TravelTimes {
+        fun shown(shortcut: Shortcut, place: Place?): TravelTime? {
+            val origin = input.origin ?: return null
+            val destination = place?.point ?: return null
+            return TravelTimePolicy.shown(travelAttempts[shortcut], TravelTimePolicy.key(destination, input.settings), origin, destination)
+        }
+        return TravelTimes(shown(Shortcut.HOME, input.home), shown(Shortcut.WORK, input.work))
+    }
+
+    // ── Rappel « Il est temps de partir » ──
+    /** Rappel posé ; null = aucun. */
+    val departureReminder: StateFlow<DepartureReminder?> = (reminders?.pending ?: flowOf(null))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    private val reminderProblem = MutableStateFlow<ReminderProblem?>(null)
+    /** Pourquoi le rappel n'a pas pu être posé (affiché sous la bascule) ; null = rien à signaler. */
+    val departureReminderProblem: StateFlow<ReminderProblem?> = reminderProblem
+
+    /**
+     * « Me prévenir » activé pour [shortcut] ([name] = « Domicile » / « Travail », repris dans la notification) : rappel dix minutes
+     * avant le départ du plan courant. « Arriver à » exige la durée du trajet affichée sous le raccourci ; inconnue, rien n'est posé.
+     */
+    fun enableDepartureReminder(shortcut: Shortcut, name: String) {
+        val controller = reminders ?: return
+        val now = System.currentTimeMillis()
+        val plan = departurePlanner?.active(now) ?: return
+        val state = uiState.value
+        val place = (if (shortcut == Shortcut.HOME) state.home else state.work) ?: return
+        val travel = state.fix?.point?.let { origin ->
+            TravelTimePolicy.shown(travelAttempts[shortcut], TravelTimePolicy.key(place.point, travelSettings), origin, place.point)
+        }
+        when (val s = DepartureReminderPolicy.schedule(name, place.point, plan, travel?.durationSeconds, now)) {
+            is ReminderSchedule.Ok -> { reminderProblem.value = null; viewModelScope.launch { controller.arm(s.reminder) } }
+            ReminderSchedule.TooSoon -> reminderProblem.value = ReminderProblem.TOO_SOON
+            ReminderSchedule.DurationUnknown -> reminderProblem.value = ReminderProblem.DURATION_UNKNOWN
+        }
+    }
+
+    fun disableDepartureReminder() {
+        reminderProblem.value = null
+        viewModelScope.launch { reminders?.cancel() }
+    }
+
+    /** Les notifications de Roadly sont refusées ou coupées : la bascule l'explique au lieu d'échouer en silence. */
+    fun onReminderNotificationsBlocked() { reminderProblem.value = ReminderProblem.NOTIFICATIONS_OFF }
 
     private val resumePhase = MutableStateFlow(ResumePhase.OFFER)
     private var resumeJob: Job? = null

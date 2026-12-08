@@ -1,5 +1,6 @@
 package fr.roadly.core.scooter.guidance
 
+import fr.roadly.core.model.LightVehicle
 import fr.roadly.core.model.Route
 import fr.roadly.core.scooter.analysis.ScooterRouteAnalysis
 import fr.roadly.core.scooter.analysis.ScooterWarningKind
@@ -66,6 +67,8 @@ class ScooterNavigationCoordinator(
     carriedEnergyWh: Double = 0.0,
     carriedModelEnergyWh: Double = 0.0,
     carriedAscentM: Double = 0.0,
+    /** Vélo : mêmes annonces de voie, formulées pour un vélo ; sans [estimator], aucune autonomie n'est suivie. */
+    private val vehicle: LightVehicle = LightVehicle.ELECTRIC_SCOOTER,
 ) {
     companion object {
         const val WARNING_WINDOW_M = 350.0
@@ -147,10 +150,10 @@ class ScooterNavigationCoordinator(
             }
             analysis.warnings.firstOrNull { w ->
                 val d = w.startAlongM - alongM
-                d > 0 && d <= WARNING_WINDOW_M && "w:${w.kind}@${w.startAlongM.toInt()}" !in announced && ScooterPhrases.warning(w.kind, d) != null
+                d > 0 && d <= WARNING_WINDOW_M && "w:${w.kind}@${w.startAlongM.toInt()}" !in announced && ScooterPhrases.warning(w.kind, d, vehicle) != null
             }?.let { w ->
                 announced += "w:${w.kind}@${w.startAlongM.toInt()}"
-                speech += ScooterPhrases.warning(w.kind, w.startAlongM - alongM)!!
+                speech += ScooterPhrases.warning(w.kind, w.startAlongM - alongM, vehicle)!!
             }
         }
 
@@ -203,11 +206,16 @@ class ScooterNavigationCoordinator(
 
     /** Énergie consommée depuis la dernière position, à la vitesse réellement pratiquée, sur la portion parcourue. */
     private fun accumulate(alongM: Double, speedKmh: Double) {
-        val est = estimator ?: run { lastAlongM = alongM; return }
         val from = lastAlongM
         lastAlongM = alongM
         if (from == null || alongM <= from) return
         val legs = legsBetween(from, alongM)
+        // Sans modèle d'énergie (vélo) : seul le dénivelé parcouru est suivi.
+        val est = estimator ?: run {
+            ascentDoneM += legs.filter { it.gradePct > 0 }.sumOf { it.gradePct / 100.0 * it.lengthM }
+            descentDoneM += legs.filter { it.gradePct < 0 }.sumOf { -it.gradePct / 100.0 * it.lengthM }
+            return
+        }
         val wh = est.energyWh(legs, speedKmh, temperatureC)
         energySinceBaseWh += wh
         energyTotalWh += wh

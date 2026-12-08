@@ -127,6 +127,9 @@ fun RouteScreen(
     var zfeShown by remember { mutableStateOf<fr.roadly.core.data.zfe.ZfeCrossing?>(null) }
     var trafficShown by remember { mutableStateOf<List<fr.roadly.core.data.traffic.TrafficHit>?>(null) }
     var batteryDialog by remember { mutableStateOf(false) }
+    var weatherShown by remember { mutableStateOf(false) }
+    var chargePlanShown by remember { mutableStateOf(false) }
+    var breakShown by remember { mutableStateOf(false) }
     var panelCollapsed by rememberSaveable { mutableStateOf(false) }
     // Zones couvertes par l'en-tête et le panneau (coordonnées de l'écran), pour ne rien dessiner dessous.
     var headerBounds by remember { mutableStateOf(Rect.Zero) }
@@ -167,7 +170,8 @@ fun RouteScreen(
                     // Trottinette : tracé actif coloré par type de voie (piste, bande, voie verte, route partagée, vigilance).
                     val active = phase.options.firstOrNull { it.route.id == phase.activeId }
                     map.setScooterRoute(if (active?.scooter != null) ScooterRouteFeatures.build(active.route.geometry, active.scooter?.analysis) else ScooterRouteFeatures.EMPTY)
-                    map.setMarkers(listOf(Place("dest", phase.destinationName, null, vm.destinationPoint, PlaceKind.ADDRESS, "local")))
+                    // Parking choisi comme arrivée : la destination demandée reste repérée sur la carte.
+                    map.setMarkers(listOfNotNull(Place("dest", phase.destinationName, null, vm.destinationPoint, PlaceKind.ADDRESS, "local"), vm.parkedFor))
                     // Marges : en-tête en haut, panneau « Votre choix » en bas (portrait) ou à gauche (paysage).
                     with(density) {
                         if (landscape) map.fitBounds(phase.options.flatMap { it.route.geometry }, (maxWidth * 0.5f).roundToPx(), 48.dp.roundToPx(), 48.dp.roundToPx(), 48.dp.roundToPx())
@@ -281,6 +285,12 @@ fun RouteScreen(
                             onTraffic = { trafficShown = it },
                             onBattery = { batteryDialog = true },
                             onChargers = { if (vm.chargersAvailable) vm.loadChargers() else batteryDialog = true },
+                            onWeather = { weatherShown = true },
+                            onParkings = if (vm.parkingsAvailable) vm::loadParkings else null,
+                            parkingChosen = vm.parkedFor != null,
+                            onAddChargePlan = vm::addChargePlan,
+                            onChargePlan = { chargePlanShown = true },
+                            onBreak = { breakShown = true },
                             // Carte hors connexion du corridor du trajet choisi, comme en trottinette.
                             offline = offline,
                             onDownload = {
@@ -306,6 +316,24 @@ fun RouteScreen(
     }
     val chargers by vm.chargersUi.collectAsStateWithLifecycle()
     if (chargers != ChargersUi.Hidden) ChargersSheet(chargers, onPick = vm::addCharger, onRetry = vm::loadChargers, onDismiss = vm::dismissChargers)
+    val parkings by vm.parkingUi.collectAsStateWithLifecycle()
+    if (parkings != ParkingUi.Hidden) ParkingSheet(parkings, onPick = vm::chooseParking, onBackToDestination = vm::clearParking, onRetry = vm::loadParkings, onDismiss = vm::dismissParkings)
+    if (weatherShown) {
+        // La prévision peut disparaître (autre variante, autre heure) pendant que la feuille est ouverte : elle se referme.
+        val report = (state.phase as? RouteUiState.Content)?.let { it.weather[it.activeId] }
+        if (report != null) WeatherSheet(report, ZoneId.systemDefault(), onDismiss = { weatherShown = false }) else weatherShown = false
+    }
+    if (chargePlanShown) {
+        // Le plan peut disparaître (autre variante, batterie modifiée) pendant que la feuille est ouverte : elle se referme.
+        val content = state.phase as? RouteUiState.Content
+        val plan = content?.let { it.chargePlan[it.activeId] } as? ChargePlanUi.Plan
+        if (plan != null) ChargePlanSheet(plan, content?.stops.orEmpty(),onAdd = { chargePlanShown = false; vm.addChargePlan() }, onDismiss = { chargePlanShown = false }) else chargePlanShown = false
+    }
+    if (breakShown) {
+        val content = state.phase as? RouteUiState.Content
+        val suggestion = content?.let { it.restBreak[it.activeId] }
+        if (suggestion != null) BreakSheet(suggestion, content?.stops.orEmpty(),ZoneId.systemDefault(), onAdd = { breakShown = false; vm.addRestArea(it) }, onDismiss = { breakShown = false }) else breakShown = false
+    }
 
     if (showTimePicker) {
         val now = Instant.now().atZone(ZoneId.systemDefault())

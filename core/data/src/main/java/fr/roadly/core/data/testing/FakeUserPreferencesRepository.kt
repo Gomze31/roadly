@@ -61,6 +61,9 @@ class FakeUserPreferencesRepository : UserPreferencesRepository {
     val brief = MutableStateFlow(false)
     override val voiceBrief: kotlinx.coroutines.flow.Flow<Boolean> = brief
     override suspend fun setVoiceBrief(value: Boolean) { brief.value = value }
+    val timing = MutableStateFlow(fr.roadly.core.data.repository.AnnouncementTiming.NORMAL)
+    override val announcementTiming: kotlinx.coroutines.flow.Flow<fr.roadly.core.data.repository.AnnouncementTiming> = timing
+    override suspend fun setAnnouncementTiming(value: fr.roadly.core.data.repository.AnnouncementTiming) { timing.value = value }
     val aerial = MutableStateFlow(false)
     override val mapAerial: kotlinx.coroutines.flow.Flow<Boolean> = aerial
     override suspend fun setMapAerial(value: Boolean) { aerial.value = value }

@@ -31,6 +31,7 @@
     <string name="nav_horizon_light">feu</string>
     <string name="nav_at_light">au feu</string>
     <string name="nav_horizon_bump">ralentisseur</string>
+    <string name="nav_horizon_level_crossing">passage à niveau</string>
     <string name="nav_horizon_zone_limit">zone · %1$d</string>
     <string name="nav_zone_active">Zone de danger</string>
     <string name="nav_vigilance_active">Vigilance active</string>
@@ -152,4 +153,34 @@
     <string name="nav_share_eta">J\'arrive à %1$s (dans %2$s). Envoyé depuis Roadly.</string>
     <string name="nav_share_eta_to">J\'arrive à %1$s à %2$s (dans %3$s). Envoyé depuis Roadly.</string>
     <string name="nav_pip_eta">Arrivée %1$s</string>
+    <string name="trip_computer_title">Ordinateur de bord</string>
+    <string name="trip_computer_show">Afficher l\'ordinateur de bord</string>
+    <string name="trip_computer_hide">Réduire l\'ordinateur de bord</string>
+    <string name="trip_computer_average">moyenne</string>
+    <string name="trip_computer_max">maximum</string>
+    <string name="trip_computer_altitude">altitude</string>
+    <string name="trip_computer_reset">Remettre à zéro</string>
+    <string name="trip_computer_note">Moyenne hors arrêts. Altitude d\'après le GPS, « — » quand elle n\'est pas fiable.</string>
+    <string name="trip_speed_kmh">%1$d km/h</string>
+    <string name="trip_altitude_m">≈ %1$d m</string>
+    <string name="trip_summary_title">Votre trajet</string>
+    <string name="trip_summary_distance">distance</string>
+    <string name="trip_summary_duration">durée</string>
+    <string name="trip_summary_stops">arrêts</string>
+    <string name="trip_summary_stopped">dont %1$s à l\'arrêt</string>
+    <string name="trip_summary_gain">Dénivelé positif : ≈ %1$d m</string>
+    <plurals name="trip_summary_brakings">
+        <item quantity="one">%1$d freinage appuyé</item>
+        <item quantity="other">%1$d freinages appuyés</item>
+    </plurals>
+    <plurals name="trip_summary_accelerations">
+        <item quantity="one">%1$d accélération vive</item>
+        <item quantity="other">%1$d accélérations vives</item>
+    </plurals>
+    <string name="trip_summary_smooth">Conduite souple : ≈ %1$s</string>
+    <string name="trip_summary_smooth_both">%1$s et %2$s</string>
+    <string name="trip_summary_smooth_none">Conduite souple : aucun freinage appuyé ni accélération vive relevé</string>
+    <string name="trip_summary_smooth_rate">Soit ≈ %1$s pour 100 km.</string>
+    <string name="trip_summary_smooth_note">Estimation d\'après la vitesse GPS, pas une mesure du véhicule.</string>
+    <string name="trip_summary_close">Fermer</string>
 </resources>

@@ -12,6 +12,8 @@ enum class HazardKind {
     TRAFFIC_LIGHT,
     /** Ralentisseur (dos-d'âne, plateau, coussin ; OSM `traffic_calming`) : point du tracé. */
     SPEED_BUMP,
+    /** Passage à niveau routier (OSM `railway=level_crossing`) : point du tracé. */
+    LEVEL_CROSSING,
 }
 
 /**

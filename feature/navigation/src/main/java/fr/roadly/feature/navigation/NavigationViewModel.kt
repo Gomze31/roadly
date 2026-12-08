@@ -415,9 +415,16 @@ class NavigationViewModel @Inject constructor(
 
     // ── Mode trottinette ──
     val scooterMode: Boolean get() = session.scooterConfig != null
+    /** Course à vélo : le guidage par type de voie est le même, sans batterie, recharge ni assistant trottinette. */
+    val bicycleMode: Boolean get() = session.scooterConfig?.bicycle == true
 
     private suspend fun scooterParams(sc: ScooterServices, cfg: ScooterGuidanceConfig, from: GeoPoint, to: GeoPoint, waypoints: List<GeoPoint>): ScooterRouteOptionsUseCase.Params {
         val g = session.state.value as? NavigationState.Guiding
+        // Vélo : costing et préférences vélo, jamais la fiche ni la batterie de la trottinette.
+        if (cfg.bicycle) return ScooterRouteOptionsUseCase.Params(
+            from, to, cfg.request.profile, sc.mobility.bicycleRoutePreferences.first(), System.currentTimeMillis(), waypoints,
+            withOsmTags = cfg.withOsmTags, vehicle = cfg.request.vehicle,
+        )
         return ScooterRouteOptionsUseCase.Params(
             from, to, cfg.request.profile, sc.mobility.scooterRoutePreferences.first(), System.currentTimeMillis(), waypoints,
             batteryPct = g?.scooter?.range?.batteryNowPct ?: cfg.batteryPct, temperatureC = cfg.temperatureC, calibration = cfg.calibration, withOsmTags = cfg.withOsmTags,
@@ -496,6 +503,9 @@ class NavigationViewModel @Inject constructor(
 
     /** Dernier trajet enregistré (écran récapitulatif après l'arrivée). */
     val lastTrip: StateFlow<Trip?> = (scooter?.tripRecorder?.lastSaved ?: MutableStateFlow(null)).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Ordinateur de bord du guidage qui vient de finir (« Votre trajet » à l'arrivée) : mémoire seulement. */
+    val tripSummary: StateFlow<fr.roadly.core.navigation.TripSummary?> = scooter?.tripRecorder?.lastSummary ?: fr.roadly.core.navigation.TripRecorder.NO_SUMMARY
 
     /** Batterie lue à l'arrivée : enregistrée avec le trajet pour calibrer les prochaines estimations. */
     fun setArrivalBattery(pct: Int?) {

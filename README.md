@@ -108,8 +108,15 @@ La plupart des GPS gratuits se paient avec vos trajets. Roadly fait l'inverse : 
 - **Image dans l'image** : quittez l'app, la prochaine manœuvre reste visible dans une petite fenêtre.
 - Envoyez votre heure d'arrivée en un geste.
 - **Appeler un proche** depuis le guidage : jusqu'à quatre proches choisis dans vos contacts ; le téléphone passe l'appel, le guidage continue dans sa petite fenêtre. Sans serveur, sans compte, sans accès à votre carnet d'adresses.
+- **Moment des annonces** réglable : plus tôt, normal ou plus tard.
+- **Passages à niveau** annoncés à la voix et montrés dans l'Horizon, comme les ralentisseurs et les virages serrés.
 
 ### 🛣️ Itinéraires
+- **Météo du trajet** : pluie, neige, verglas ou brouillard là où vous passerez, à l'heure où vous y passerez (Open-Meteo), avec la température à l'arrivée.
+- **CO₂ estimé** du trajet, à côté du coût en carburant.
+- **Plan de recharge** pour une voiture électrique : quand la batterie estimée à l'arrivée passe sous 10 %, Roadly propose les arrêts aux bornes rapides connues du trajet, avec le temps de charge estimé, et les ajoute d'un geste. S'il n'existe pas de plan réaliste, il le dit.
+- **Pause conseillée** sur les trajets de plus de deux heures : l'aire la plus proche des deux heures de conduite, à ajouter comme arrêt.
+- **Parkings à l'arrivée** : choisissez un parking proche de la destination, Roadly vous y guide et garde la destination affichée.
 - **Voiture électrique** : batterie estimée à l'arrivée selon votre consommation et la vitesse de chaque tronçon ; sous 10 %, Roadly propose les **bornes rapides du trajet** (base nationale IRVE : puissance, prises, tarif, points hors service).
 - **Le plus économe** : consommation estimée selon la vitesse de chaque tronçon, badge et litres économisés quand une variante consomme au moins 5 % de moins que la plus rapide.
 - Jusqu'à trois variantes distinctes (rapide, court, sans péage) avec l'**écart de durée**, l'heure d'arrivée et la distance ; les tracés identiques sont fusionnés.
@@ -128,7 +135,10 @@ La plupart des GPS gratuits se paient avec vos trajets. Roadly fait l'inverse : 
 - **Stations-service avec les prix officiels** (flux de l'État, mis à jour en continu), tri par prix ou par distance.
 - **Bornes rapides sur votre trajet** (50 kW et plus, base nationale des points de recharge) pendant le guidage pour une voiture électrique, avec le dernier état publié (hors service, libres si le relevé est récent).
 - **Les stations les moins chères sur votre trajet**, pendant le guidage : à moins de 1,5 km de la route sur les 80 prochains km, avec le détour ; un appui en fait un arrêt.
-- Bornes de recharge, parkings, aires de repos à proximité.
+- Bornes de recharge, parkings, aires de repos à proximité, et dix autres catégories : supermarchés, boulangeries, pharmacies, toilettes, distributeurs, hôtels, garages, lavage, hôpitaux, cafés.
+- **Horaires d'ouverture** des lieux OpenStreetMap : « Ouvert · ferme à 19 h », avec le téléphone et le site quand ils sont connus. Roadly n'affiche jamais « ouvert » sans en être sûr.
+- **Sur mon trajet** : pendant le guidage, la recherche par catégorie se limite aux lieux à moins de 1,5 km de la route restante, dans l'ordre du parcours.
+- **Temps de trajet vers le domicile et le travail** dès l'accueil, et **rappel de départ** dix minutes avant l'heure de partir.
 - **Voiture garée** mémorisée à l'arrivée, avec le trajet à pied pour la retrouver.
 
 ### 👥 Communauté (facultatif)
@@ -137,9 +147,13 @@ La plupart des GPS gratuits se paient avec vos trajets. Roadly fait l'inverse : 
 - Le service communautaire est auto-hébergeable (schéma fourni pour Supabase, voir [`docs/BACKEND.md`](docs/BACKEND.md)). Sans lui, tout le reste fonctionne.
 
 ### 🧳 Et aussi
-- **Conduite libre** : compteur, limitation et zones de vigilance sans itinéraire.
+- **Conduite libre** : compteur, limitation et zones de vigilance sans itinéraire, avec un **ordinateur de bord** (distance, durée, moyenne, maximum, altitude).
+- **Bilan du trajet** à l'arrivée : distance, durée, vitesses, arrêts, et le nombre de freinages appuyés estimé d'après le GPS.
+- **Carnet du véhicule** : échéances d'entretien (contrôle technique, révision, assurance, pneus…), kilométrage, pleins et consommation réelle. Tout reste sur le téléphone.
+- **Traces GPX** : export d'un trajet enregistré, import d'une trace à suivre.
 - **Historique et Replay** de vos trajets (restent sur le téléphone).
 - **Mode trottinette électrique** : itinéraires adaptés aux pistes, autonomie estimée.
+- **Mode vélo** : itinéraires par les aménagements cyclables, part de pistes, dénivelé.
 - **Commandes vocales** : « Rentrer à la maison », « Évite les péages », « Signale un accident », « À quelle heure j'arrive ? »… Sans compte ni clé, rien n'est envoyé à un service d'IA.
 - Widget, raccourcis, ouverture des liens `geo:` et des demandes « Naviguer vers… ».
 - **Mises à jour intégrées** depuis les releases GitHub, vérifiées par empreinte.
@@ -158,7 +172,7 @@ Détails et dépannage : [`docs/ANDROID-AUTO.md`](docs/ANDROID-AUTO.md).
 
 Roadly est en développement actif, avant sa version 1.0. À savoir avant de s'en servir :
 
-- **Le guidage n'a pas encore été validé sur route dans son état actuel.** Les règles de guidage sont couvertes par plus de 1 400 tests automatiques, mais plusieurs comportements récents (reprise après arrêt de l'application, précision dégradée, mise à jour intégrée, sauvegarde) n'ont été vérifiés que sur ordinateur. Gardez les yeux sur la route et sur la signalisation.
+- **Le guidage n'a pas encore été validé sur route dans son état actuel.** Les règles de guidage sont couvertes par plus de 1 500 tests automatiques, mais plusieurs comportements récents (reprise après arrêt de l'application, précision dégradée, mise à jour intégrée, sauvegarde) n'ont été vérifiés que sur ordinateur. Gardez les yeux sur la route et sur la signalisation.
 - **Les services en ligne sont publics et sans garantie** : itinéraires, recherche et carte dépendent de serveurs tiers gratuits, qui peuvent ralentir ou refuser. Voir [`docs/SERVICES.md`](docs/SERVICES.md).
 - **France uniquement** pour les adresses, les ZFE, les prix des carburants et les incidents.
 - **Services Google Play requis** pour la position : pas de version pour les téléphones sans services Google.

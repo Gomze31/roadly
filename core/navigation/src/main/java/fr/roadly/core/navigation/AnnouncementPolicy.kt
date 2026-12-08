@@ -1,6 +1,7 @@
 package fr.roadly.core.navigation
 
 import fr.roadly.core.common.Formatters
+import fr.roadly.core.data.repository.AnnouncementTiming
 import fr.roadly.core.model.Maneuver
 import fr.roadly.core.model.ManeuverType
 import fr.roadly.core.model.RouteProgress
@@ -45,6 +46,23 @@ object AnnouncementPolicy {
     internal fun nowThresholdM(speedKmh: Double?): Double =
         max(GuidanceConstants.NOW_MIN_M, GuidanceConstants.NOW_LEAD_S * (speedKmh ?: 0.0) / 3.6)
 
+    /** Distances (m) sous lesquelles chaque palier est dit ; toujours [nowM] ≤ [nearM] ≤ [farM]. */
+    internal data class Thresholds(val nowM: Double, val nearM: Double, val farM: Double)
+
+    /**
+     * Seuils de la classe de vitesse, multipliés par le réglage « Moment des annonces ». Le « maintenant » ne descend jamais
+     * sous son plancher (40 m en voiture, le seuil fixe en trottinette) : « Plus tard » ne peut pas le rendre trop tardif pour
+     * agir. [AnnouncementTiming.NORMAL] rend exactement les seuils d'origine.
+     */
+    internal fun thresholds(speedKmh: Double?, scooter: Boolean = false, timing: AnnouncementTiming = AnnouncementTiming.NORMAL): Thresholds {
+        val c = SpeedClass.of(speedKmh, scooter)
+        val baseNow = c.nowM ?: nowThresholdM(speedKmh)
+        if (timing == AnnouncementTiming.NORMAL) return Thresholds(baseNow, c.nearM, c.farM)
+        val now = max(baseNow * timing.factor, minOf(baseNow, GuidanceConstants.NOW_MIN_M))
+        val near = max(c.nearM * timing.factor, now)
+        return Thresholds(now, near, max(c.farM * timing.factor, near))
+    }
+
     /**
      * [scooter] = paliers trottinette ; [textOverride] (manœuvre, palier, distance) remplace le texte Valhalla quand il
      * renvoie une phrase (p. ex. « Dans 100 mètres, prenez la piste cyclable à droite. »).
@@ -60,17 +78,19 @@ object AnnouncementPolicy {
         sincePreviousManeuverMs: Long? = null,
         /** Sortie de rond-point au décompte fiable ([RoundaboutVoice.exitGate]) : true = « sortez » maintenant, false = attendre ; null = règle de distance. */
         roundaboutExitGate: Boolean? = null,
+        /** Réglage « Moment des annonces » ([thresholds]). */
+        timing: AnnouncementTiming = AnnouncementTiming.NORMAL,
     ): Announcement? {
         val k = progress.nextManeuverIndex
         val m = maneuvers.getOrNull(k) ?: return null
         val d = progress.distanceToNextManeuverM
-        val c = SpeedClass.of(speedKmh, scooter)
+        val t = thresholds(speedKmh, scooter, timing)
         val tier = when {
             roundaboutExitGate == true -> Tier.NOW
             roundaboutExitGate == false -> return null
-            d < (c.nowM ?: nowThresholdM(speedKmh)) -> Tier.NOW
-            d <= c.nearM -> Tier.NEAR
-            d <= c.farM -> Tier.FAR
+            d < t.nowM -> Tier.NOW
+            d <= t.nearM -> Tier.NEAR
+            d <= t.farM -> Tier.FAR
             else -> return null
         }
         // Position extrapolée (GPS perdu) ou fix imprécis (> 30 m, B6) : jamais d'annonce « maintenant ». Le NEAR a déjà été dit ;
@@ -132,6 +152,9 @@ internal object SpokenPhrases {
 
     /** Ralentisseur (ou série de ralentisseurs) devant. */
     fun speedBump(series: Boolean): String = if (series) "Attention, ralentisseurs." else "Attention, ralentisseur."
+
+    /** Passage à niveau devant (OSM `railway=level_crossing`), annoncé une fois avec sa distance. */
+    fun levelCrossing(meters: Double): String = "Passage à niveau dans ${distance(meters)}."
 
     /** Gare de péage à barrières devant : rappel pour préparer le paiement (annoncé une fois par gare). */
     fun tollBooth(meters: Double): String = "Péage dans ${distance(meters)}. Préparez votre moyen de paiement."

@@ -232,6 +232,16 @@ object VoiceReplies {
         PoiCategory.PARKING -> "Voici les parkings autour de vous."
         PoiCategory.REST_AREA -> "Voici les aires de repos autour de vous."
         PoiCategory.RESTAURANT -> "Voici les restaurants autour de vous."
+        PoiCategory.SUPERMARKET -> "Voici les supermarchés autour de vous."
+        PoiCategory.BAKERY -> "Voici les boulangeries autour de vous."
+        PoiCategory.PHARMACY -> "Voici les pharmacies autour de vous."
+        PoiCategory.TOILETS -> "Voici les toilettes autour de vous."
+        PoiCategory.ATM -> "Voici les distributeurs de billets autour de vous."
+        PoiCategory.HOTEL -> "Voici les hôtels autour de vous."
+        PoiCategory.CAR_REPAIR -> "Voici les garages autour de vous."
+        PoiCategory.CAR_WASH -> "Voici les stations de lavage autour de vous."
+        PoiCategory.HOSPITAL -> "Voici les hôpitaux autour de vous."
+        PoiCategory.CAFE -> "Voici les cafés autour de vous."
     }
 
     /** Tournure neutre : « route fermée » est féminin, « bouchon » masculin. */

@@ -20,7 +20,7 @@ on:
   push:
     branches: [main]
     tags: ['v*']
-    paths-ignore: ['**.md', 'docs/**']
+    paths-ignore: ['**.md', 'docs/**', 'site/**', '.github/workflows/pages.yml', '.github/dependabot.yml']
   workflow_dispatch:
     inputs:
       version:

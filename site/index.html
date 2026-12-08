@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roadly, le GPS libre pour Android qui ne vous suit pas</title>
+<meta name="description" content="Roadly est un GPS gratuit et libre pour Android et Android Auto : guidage vocal, zones de danger, prix officiels des carburants, ZFE, péages. Sans compte, sans publicité, sans traqueur.">
+<meta name="theme-color" content="#070A18">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://gomze31.github.io/roadly/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Roadly, le GPS libre pour Android">
+<meta property="og:description" content="Guidage vocal, zones de danger, prix des carburants, Android Auto. Sans compte, sans publicité, sans traqueur.">
+<meta property="og:image" content="https://gomze31.github.io/roadly/assets/img/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/nunito_black.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/inter_regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#contenu">Aller au contenu</a>
+
+<header class="top" id="haut">
+  <a class="brand" href="#haut" aria-label="Roadly, haut de page">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#0E1326"/><path d="M20 9l9.2 17.4L20 22.1l-9.2 4.3z" fill="#F5A524"/></svg>
+    <span>Roadly</span>
+  </a>
+  <nav class="top-nav" aria-label="Sections">
+    <a href="#guidage">Guidage</a>
+    <a href="#alertes">Alertes</a>
+    <a href="#budget">Budget</a>
+    <a href="#comparatif">Comparatif</a>
+    <a href="#android-auto">Android Auto</a>
+    <a href="#faq">Questions</a>
+  </nav>
+  <a class="btn btn-primary btn-small" href="#telecharger">Télécharger</a>
+</header>
+
+<!-- L'Horizon : le ruban de l'application, ici fil d'Ariane de la page. -->
+<div class="horizon" aria-hidden="true">
+  <div class="horizon-rail"><div class="horizon-done" id="horizon-done"></div></div>
+  <div class="horizon-car" id="horizon-car"><svg viewBox="0 0 24 24"><path d="M12 3l7 15-7-3.6L5 18z" fill="currentColor"/></svg></div>
+</div>
+
+<main id="contenu">
+
+<section class="hero">
+  <div class="hero-copy">
+    <h1>Le GPS qui ne vous suit&nbsp;pas.</h1>
+    <p class="lede">Roadly vous guide à la voix, annonce les zones de danger, compare le prix des carburants et s'affiche sur l'écran de la voiture. Il est gratuit, son code est ouvert, et vos trajets ne quittent jamais votre téléphone.</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" id="dl-hero" href="https://github.com/Gomze31/roadly/releases/latest">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Télécharger pour Android</span>
+      </a>
+      <a class="btn btn-ghost" href="https://github.com/Gomze31/roadly">Lire le code source</a>
+    </div>
+    <p class="hero-meta"><span id="dl-version">Fichier APK signé</span> · Android 10 ou plus récent · Android Auto · Licence Apache&nbsp;2.0</p>
+  </div>
+  <div class="hero-phones">
+    <figure class="phone phone-left"><img src="assets/img/screen-route.webp" width="720" height="1610" alt="Choix entre trois itinéraires, avec durée, distance et heure d'arrivée"></figure>
+    <figure class="phone phone-main"><img src="assets/img/screen-nav.webp" width="720" height="1562" alt="Guidage de nuit : prochaine sortie à 8,9 km, vitesse 91 km/h, limitation 110, zone de danger encore 1,4 km" fetchpriority="high"></figure>
+    <figure class="phone phone-right"><img src="assets/img/screen-home.webp" width="720" height="1610" alt="Accueil : carte de Toulouse, barre de recherche, compteur de vitesse, domicile et travail"></figure>
+  </div>
+</section>
+
+<section class="promise" aria-label="Les principes de Roadly">
+  <p><strong>Pas de compte.</strong> Vous ouvrez l'application, vous roulez.</p>
+  <p><strong>Pas de publicité.</strong> Ni bannière, ni lieu sponsorisé sur la carte.</p>
+  <p><strong>Pas de traqueur.</strong> Aucun outil d'analyse, aucun identifiant publicitaire.</p>
+  <p><strong>Rien d'inventé.</strong> Quand une donnée manque, l'écran le dit.</p>
+</section>
+
+<section class="chapter" id="guidage">
+  <div class="chapter-head">
+    <h2>Un guidage qui dit la bonne chose au bon moment</h2>
+    <p>Gros chiffres, panneaux bleu nuit lisibles au soleil comme de nuit, et une voix française qui s'adapte à votre vitesse. Vous réglez si elle parle plus tôt, plus tard, ou moins.</p>
+  </div>
+
+  <div class="split">
+    <figure class="phone phone-solo"><img loading="lazy" src="assets/img/guidage-rond-point.webp" width="720" height="1562" alt="Rond-point : quatrième sortie, une sortie à passer, limitation 50"></figure>
+    <dl class="facts">
+      <div><dt>Les ronds-points comptés en direct</dt><dd>« Une sortie à passer » : Roadly décompte les sorties pendant que vous tournez. La voix, le dessin et le chiffre disent toujours la même chose.</dd></div>
+      <div><dt>Voies, panneaux et carrefours en 3D</dt><dd>La voie à prendre, le panneau de sortie tel qu'il est écrit sur la route, et une vue en relief des échangeurs compliqués, dessinée à partir de la vraie géométrie.</dd></div>
+      <div><dt>L'Horizon</dt><dd>Un ruban résume les prochains kilomètres : manœuvres, zones de danger, péages, feux, ralentisseurs, incidents. Un coup d'œil suffit.</dd></div>
+      <div><dt>« Au feu, tournez à droite »</dt><dd>Quand la manœuvre tombe sur un feu tricolore, la voix s'en sert comme repère plutôt que d'annoncer une distance.</dd></div>
+      <div><dt>La limitation, et celle d'après</dt><dd>Panneau de limitation à côté du compteur, baisse annoncée à l'avance, limite abaissée quand il pleut. Sans donnée, Roadly affiche « — » au lieu de deviner.</dd></div>
+      <div><dt>Conduite libre</dt><dd>Pas de destination ? Vitesse, limitation et alertes restent actives pendant que vous roulez, avec un ordinateur de bord : distance, durée, moyenne, altitude.</dd></div>
+    </dl>
+  </div>
+
+  <div class="reel" role="group" aria-label="Captures du guidage" tabindex="0">
+    <figure><div class="phone"><img loading="lazy" src="assets/img/guidage-sortie.webp" width="720" height="1562" alt="Sortie d'autoroute avec panneau et voies"></div><figcaption>Sortie d'autoroute, panneau et voies</figcaption></figure>
+    <figure><div class="phone"><img loading="lazy" src="assets/img/guidage-vigilance.webp" width="720" height="1562" alt="Zone de danger en cours sur le tracé"></div><figcaption>Zone de danger sur le tracé</figcaption></figure>
+    <figure><div class="phone"><img loading="lazy" src="assets/img/guidage-jour.webp" width="720" height="1562" alt="Guidage de jour sur voie rapide"></div><figcaption>Thème de jour, automatique au lever du soleil</figcaption></figure>
+    <figure><div class="phone"><img loading="lazy" src="assets/img/screen-route.webp" width="720" height="1610" alt="Comparaison de trois itinéraires"></div><figcaption>Trois itinéraires comparés avant de partir</figcaption></figure>
+    <figure><div class="phone"><img loading="lazy" src="assets/img/alertes.webp" width="720" height="1610" alt="Réglage des voix et des alertes au premier lancement"></div><figcaption>Chaque alerte se règle dès le premier lancement</figcaption></figure>
+    <figure><div class="phone"><img loading="lazy" src="assets/img/vehicule.webp" width="720" height="1610" alt="Profil du véhicule"></div><figcaption>Votre véhicule : carburant, gabarit, Crit'Air</figcaption></figure>
+  </div>
+</section>
+
+<section class="chapter" id="alertes">
+  <div class="chapter-head">
+    <h2>Ce qui vous attend, annoncé avant d'y être</h2>
+    <p>Toutes les alertes viennent de données publiques : liste officielle de la Sécurité routière, base nationale des ZFE, Bison Futé, OpenStreetMap, Open-Meteo.</p>
+  </div>
+  <div class="ledger">
+    <article>
+      <h3>Zones de danger</h3>
+      <p>Préavis réglable, compte à rebours, limitation de la zone et indice de fiabilité. Conformément à la loi française, Roadly signale une zone, jamais l'emplacement d'un radar.</p>
+    </article>
+    <article>
+      <h3>ZFE et Crit'Air</h3>
+      <p>Avant de partir, Roadly vous dit si votre vignette vous autorise à traverser chaque zone à faibles émissions, à cette date et à cette heure.</p>
+    </article>
+    <article>
+      <h3>Péages</h3>
+      <p>« Péage dans 1 km ». Pour les portiques en flux libre, un rappel reste sur l'accueil jusqu'à ce que vous ayez payé, avec l'échéance de 72 heures.</p>
+    </article>
+    <article>
+      <h3>Routes fermées contournées</h3>
+      <p>Les fermetures publiées par Bison Futé sur votre trajet sont évitées dès le calcul, puis à chaque recalcul. Accidents et travaux apparaissent dans l'Horizon.</p>
+    </article>
+    <article>
+      <h3>Ralentisseurs, virages serrés, passages à niveau</h3>
+      <p>Annoncés une fois, seulement si votre vitesse le justifie. Une voix qui parle peu est une voix qu'on écoute.</p>
+    </article>
+    <article>
+      <h3>La météo du trajet, à l'heure où vous y passerez</h3>
+      <p>Pluie à l'arrivée, neige à mi-parcours, risque de verglas, brouillard ou rafales : la prévision est lue pour chaque portion, à votre heure de passage.</p>
+    </article>
+  </div>
+</section>
+
+<section class="chapter" id="budget">
+  <div class="chapter-head">
+    <h2>Le vrai coût du trajet</h2>
+    <p>Roadly connaît votre véhicule, pas votre carte bancaire. Les prix sont ceux que l'État publie chaque jour.</p>
+  </div>
+  <div class="split split-reverse">
+    <figure class="aerial"><img loading="lazy" src="assets/img/aerial-view.webp" width="1256" height="600" alt="Carte en photos aériennes de l'IGN avec le tracé de l'itinéraire"><figcaption>Vue en photos aériennes de l'IGN, sur le téléphone et dans la voiture</figcaption></figure>
+    <dl class="facts">
+      <div><dt>Les stations les moins chères sur votre route</dt><dd>Prix officiels des six carburants, date du relevé affichée, détour estimé. Un appui ajoute la station comme arrêt.</dd></div>
+      <div><dt>Le plus rapide ou le plus économe</dt><dd>Chaque itinéraire indique son coût en carburant et son CO₂ estimé selon votre consommation. Le plus économe est signalé quand l'écart en vaut la peine.</dd></div>
+      <div><dt>Voiture électrique</dt><dd>Batterie estimée à l'arrivée et plan de recharge : les arrêts aux bornes rapides du trajet, le temps de charge estimé, les points hors service écartés. Sans plan réaliste, Roadly le dit.</dd></div>
+      <div><dt>Vos dépenses, mois par mois</dt><dd>Historique des trajets, pleins, consommation réelle et échéances d'entretien dans le carnet du véhicule. Tout reste sur le téléphone, exportable en un fichier.</dd></div>
+      <div><dt>Voiture, moto, trottinette, vélo</dt><dd>Un itinéraire pensé pour chaque engin, avec la part de pistes cyclables et le dénivelé pour les modes légers. Les traces GPX s'importent et s'exportent.</dd></div>
+      <div><dt>Jusqu'à dix arrêts, dans le meilleur ordre</dt><dd>Roadly réorganise vos étapes, propose une pause après deux heures de route, un parking à l'arrivée, et retrouve votre voiture garée à la fin.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="chapter privacy" id="vie-privee">
+  <div class="chapter-head">
+    <h2>Ce qui sort de votre téléphone, écrit noir sur blanc</h2>
+    <p>Un GPS a besoin du réseau pour calculer une route. Voici exactement ce que Roadly envoie, et à qui.</p>
+  </div>
+  <table class="flows">
+    <thead><tr><th scope="col">Pour</th><th scope="col">Roadly envoie</th><th scope="col">À</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Calculer un itinéraire</th><td>Le départ et l'arrivée</td><td>Serveur Valhalla public (OpenStreetMap Allemagne), ou le vôtre</td></tr>
+      <tr><th scope="row">Chercher une adresse</th><td>Le texte saisi</td><td>Base Adresse Nationale (État), Photon</td></tr>
+      <tr><th scope="row">Afficher la carte</th><td>Les tuiles de la zone regardée</td><td>OpenFreeMap, IGN pour les photos aériennes</td></tr>
+      <tr><th scope="row">Prix, ZFE, incidents, météo</th><td>Une zone arrondie autour du trajet</td><td>data.gouv.fr, Bison Futé, Open-Meteo</td></tr>
+      <tr><th scope="row">Publicité, statistiques, profil</th><td>Rien</td><td>Personne</td></tr>
+    </tbody>
+  </table>
+  <ul class="proofs">
+    <li><strong>Favoris, historique et véhicule</strong> sont enregistrés sur le téléphone, exclus des sauvegardes dans le nuage.</li>
+    <li><strong>Les commandes vocales</strong> sont comprises sur l'appareil, sans service d'intelligence artificielle distant.</li>
+    <li><strong>Chaque mise à jour</strong> est vérifiée avant installation : serveur, empreinte SHA-256 et certificat de signature.</li>
+    <li><strong>Le code est public</strong> sous licence Apache 2.0. Vous pouvez le lire, le compiler et le modifier.</li>
+  </ul>
+</section>
+
+<section class="chapter" id="comparatif">
+  <div class="chapter-head">
+    <h2>Roadly face aux autres</h2>
+    <p>Un comparatif honnête montre aussi ce qui manque. Roadly n'a pas de trafic en temps réel : le mesurer demande de suivre des millions de conducteurs, ce que Roadly refuse de faire.</p>
+  </div>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Tableau comparatif">
+  <table class="compare">
+    <thead>
+      <tr><th scope="col"><span class="sr">Critère</span></th><th scope="col" class="us">Roadly</th><th scope="col">Waze</th><th scope="col">Google Maps</th><th scope="col">Sillaxe</th><th scope="col">Roole Map</th></tr>
+    </thead>
+    <tbody>
+      <tr><th scope="row">Prix</th><td class="us">Gratuit</td><td>Gratuit, publicité</td><td>Gratuit, publicité</td><td>Gratuit avec publicité à l'arrêt, ou 6,99 € par mois</td><td>Gratuit</td></tr>
+      <tr><th scope="row">Android et Android Auto</th><td class="us yes">Oui</td><td class="yes">Oui</td><td class="yes">Oui</td><td class="no">iPhone et CarPlay seulement</td><td class="yes">Oui</td></tr>
+      <tr><th scope="row">Utilisable sans compte</th><td class="us yes">Oui, il n'existe pas de compte</td><td>—</td><td>Compte requis pour les cartes hors ligne</td><td>—</td><td>—</td></tr>
+      <tr><th scope="row">Code source ouvert</th><td class="us yes">Oui, Apache 2.0</td><td class="no">Non</td><td class="no">Non</td><td class="no">Non</td><td class="no">Non</td></tr>
+      <tr><th scope="row">Trafic en temps réel</th><td class="us no">Non. Incidents et fermetures officiels seulement</td><td class="yes">Oui</td><td class="yes">Oui</td><td class="yes">Oui</td><td class="yes">Oui</td></tr>
+      <tr><th scope="row">Signalements entre conducteurs</th><td class="us no">Non</td><td class="yes">Oui</td><td class="yes">Oui</td><td class="yes">Oui</td><td class="yes">Oui</td></tr>
+      <tr><th scope="row">Zones de danger</th><td class="us yes">Oui, liste officielle, sur l'appareil</td><td class="yes">Oui</td><td>—</td><td class="yes">Oui, étendues avec l'abonnement</td><td class="yes">Oui</td></tr>
+      <tr><th scope="row">Alertes sans destination</th><td class="us yes">Oui, conduite libre</td><td>—</td><td>—</td><td>—</td><td class="no">Absent, d'après les avis</td></tr>
+      <tr><th scope="row">Décompte des sorties dans le rond-point</th><td class="us yes">Oui</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><th scope="row">Carrefours en 3D</th><td class="us yes">Oui</td><td>—</td><td>Navigation immersive, d'abord aux États-Unis</td><td>—</td><td class="no">Absent, d'après les avis</td></tr>
+      <tr><th scope="row">Verdict ZFE selon votre Crit'Air</th><td class="us yes">Oui</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><th scope="row">Prix des carburants sur le trajet</th><td class="us yes">Oui, prix officiels</td><td class="yes">Oui</td><td>—</td><td class="yes">Oui</td><td class="yes">Oui</td></tr>
+      <tr><th scope="row">Bornes de recharge sur le trajet</th><td class="us yes">Oui, avec arrêts planifiés</td><td>Filtre par prise</td><td class="yes">Oui</td><td class="yes">Oui</td><td class="yes">Oui, avec arrêts planifiés</td></tr>
+      <tr><th scope="row">Rappel de péage en flux libre</th><td class="us yes">Oui</td><td>—</td><td>—</td><td>Avec l'abonnement</td><td>—</td></tr>
+      <tr><th scope="row">Météo sur le trajet</th><td class="us yes">Oui, à l'heure de passage</td><td>—</td><td>—</td><td>—</td><td class="yes">Oui</td></tr>
+      <tr><th scope="row">Carte hors connexion</th><td class="us">Celle du trajet. Le calcul reste en ligne</td><td class="no">Non</td><td class="yes">Oui</td><td>—</td><td>—</td></tr>
+      <tr><th scope="row">Mode trottinette et vélo</th><td class="us yes">Oui</td><td class="no">Non</td><td>Vélo</td><td>—</td><td>—</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="fineprint">Établi le 9 décembre 2026 à partir des pages publiques de chaque application. « — » : non annoncé sur les pages consultées, ce qui ne prouve pas l'absence. Les noms cités appartiennent à leurs propriétaires.</p>
+</section>
+
+<section class="chapter" id="android-auto">
+  <div class="chapter-head">
+    <h2>Sur l'écran de la voiture</h2>
+    <p>Recherche, favoris, choix de l'itinéraire, guidage, conduite libre, vitesse et limitation, alertes de zone, photos aériennes. Un guidage lancé sur le téléphone continue sur la voiture, et inversement.</p>
+  </div>
+  <div class="car">
+    <figure class="car-screen"><img loading="lazy" src="assets/img/android-auto-hud.png" width="800" height="480" alt="Écran Android Auto : zone de danger dans 650 m, vitesse 48 km/h, limitation 50"><figcaption>Vitesse, limitation et alerte de zone, posées sur la carte de la voiture</figcaption></figure>
+    <div class="car-steps">
+      <h3>Rendre Roadly visible dans Android Auto</h3>
+      <p>Android Auto n'affiche que les applications de navigation venues du Play Store. Roadly n'y est pas encore : il faut donc l'installer avec un outil libre qui pose cette marque à l'installation. Comptez dix minutes, une seule fois.</p>
+      <ol class="steps">
+        <li><strong>Installez Shizuku et UnknownAuto.</strong> <a href="https://shizuku.rikka.app/">Shizuku</a> donne à UnknownAuto le droit d'installer une application ; <a href="https://github.com/GitMag/UnknownAuto">UnknownAuto</a> (libre, licence MIT) fait l'installation.</li>
+        <li><strong>Démarrez Shizuku par le débogage sans fil.</strong> Dans Android : Paramètres › Options pour les développeurs › Débogage sans fil, puis suivez l'appairage proposé par Shizuku. Aucun ordinateur n'est nécessaire.</li>
+        <li><strong>Téléchargez l'APK de Roadly</strong> depuis cette page, sans l'ouvrir.</li>
+        <li><strong>Ouvrez UnknownAuto, choisissez l'APK, installez.</strong> Si Roadly est déjà installé, vos données sont conservées.</li>
+        <li><strong>Branchez le téléphone à la voiture.</strong> Roadly apparaît dans le lanceur d'Android Auto. S'il manque : Android Auto › Personnaliser le lanceur.</li>
+      </ol>
+      <p class="note"><strong>À chaque mise à jour, repassez par UnknownAuto.</strong> Le bouton « Installer » de Roadly retirerait la marque, et l'application disparaîtrait de la voiture. Roadly vous le rappelle et propose de télécharger le fichier à la place. Le diagnostic complet est dans Réglages › Android Auto.</p>
+    </div>
+  </div>
+</section>
+
+<section class="chapter download" id="telecharger">
+  <div class="chapter-head">
+    <h2>Installer Roadly</h2>
+    <p>Roadly se télécharge ici, depuis son dépôt GitHub. C'est la seule source officielle.</p>
+  </div>
+  <div class="download-card">
+    <div class="download-main">
+      <p class="download-version" id="dl-title">Dernière version</p>
+      <p class="download-detail" id="dl-detail">Fichier APK signé, pour Android 10 ou plus récent. Les services Google Play sont nécessaires pour la localisation.</p>
+      <a class="btn btn-primary btn-large" id="dl-main" href="https://github.com/Gomze31/roadly/releases/latest">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Télécharger l'APK</span>
+      </a>
+      <p class="download-alt"><a href="https://github.com/Gomze31/roadly/releases">Toutes les versions</a> · <a href="https://github.com/Gomze31/roadly/blob/main/docs/SIGNATURE.md">Vérifier la signature</a></p>
+    </div>
+    <ol class="steps">
+      <li><strong>Téléchargez le fichier</strong> depuis votre téléphone avec le bouton ci-contre.</li>
+      <li><strong>Ouvrez-le.</strong> Android demande d'autoriser l'installation depuis votre navigateur : acceptez pour cette fois.</li>
+      <li><strong>Lancez Roadly</strong> et autorisez la position. Sept écrans courts règlent le véhicule, la voix et les alertes.</li>
+      <li><strong>Les mises à jour arrivent dans l'application</strong> : Réglages › Mises à jour. Chacune est vérifiée avant d'être remise à Android.</li>
+    </ol>
+  </div>
+  <p class="fineprint">Vous utilisez Android Auto ? Suivez plutôt <a href="#android-auto">l'installation pour la voiture</a>. Certificat de signature officiel (SHA-256) : <code>fd785ce163d39cf00ab361b3e5c2bd4b9b49b8d074a91df59d9156b7e0f27834</code>. Un fichier qui ne porte pas ce certificat n'est pas Roadly.</p>
+</section>
+
+<section class="chapter" id="faq">
+  <div class="chapter-head">
+    <h2>Questions fréquentes</h2>
+  </div>
+  <div class="faq">
+    <details>
+      <summary>Roadly est-il vraiment gratuit ?</summary>
+      <p>Oui. Il n'y a ni abonnement, ni publicité, ni achat dans l'application. Le guidage, la voix et les alertes de sécurité ne seront jamais payants.</p>
+    </details>
+    <details>
+      <summary>Est-ce légal d'être averti des radars en France ?</summary>
+      <p>Signaler l'emplacement d'un radar est interdit (article R413-15 du Code de la route). Roadly ne le fait pas : comme les assistants d'aide à la conduite autorisés, il annonce une zone de danger de plusieurs centaines de mètres à plusieurs kilomètres, sans dire si elle contient un équipement ni où.</p>
+    </details>
+    <details>
+      <summary>Pourquoi n'y a-t-il pas d'info trafic en temps réel ?</summary>
+      <p>La vitesse du trafic se mesure en suivant les téléphones de millions de conducteurs. Roadly ne suit personne, et aucune source ouverte équivalente n'existe en France. Il affiche les incidents, travaux et fermetures officiels de Bison Futé, et contourne les routes fermées. L'heure d'arrivée est calculée sans trafic.</p>
+    </details>
+    <details>
+      <summary>Roadly fonctionne-t-il sans réseau ?</summary>
+      <p>En partie. Vous pouvez télécharger la carte de votre trajet avant de partir, et le guidage continue sur l'itinéraire déjà calculé. Le calcul et le recalcul d'un itinéraire demandent une connexion.</p>
+    </details>
+    <details>
+      <summary>Dans quels pays Roadly fonctionne-t-il ?</summary>
+      <p>La carte et les itinéraires couvrent l'Europe. Les adresses précises, les zones de danger, les ZFE, les prix des carburants, les bornes et les incidents sont ceux de la France.</p>
+    </details>
+    <details>
+      <summary>L'application est-elle terminée ?</summary>
+      <p>Roadly est en développement actif, avant sa version 1.0. Ses règles de guidage sont couvertes par plus de 1 500 tests automatiques, mais tout n'a pas encore été validé sur route. Gardez les yeux sur la route et sur la signalisation, qui priment toujours sur l'écran.</p>
+    </details>
+    <details>
+      <summary>Existe-t-il une version iPhone ?</summary>
+      <p>Non. Roadly est une application Android.</p>
+    </details>
+    <details>
+      <summary>Comment signaler un bug ou proposer une idée ?</summary>
+      <p>Dans l'application : Réglages › Assistance. Ou directement sur <a href="https://github.com/Gomze31/roadly/issues">GitHub</a>. Une faille de sécurité se signale en privé, selon la <a href="https://github.com/Gomze31/roadly/blob/main/SECURITY.md">procédure dédiée</a>.</p>
+    </details>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="foot-brand">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#0E1326"/><path d="M20 9l9.2 17.4L20 22.1l-9.2 4.3z" fill="#F5A524"/></svg>
+    <p>Roadly est un logiciel libre, distribué sous licence Apache 2.0, sans garantie.</p>
+  </div>
+  <nav aria-label="Liens du projet">
+    <a href="https://github.com/Gomze31/roadly">Code source</a>
+    <a href="https://github.com/Gomze31/roadly/releases">Versions</a>
+    <a href="https://github.com/Gomze31/roadly/blob/main/PRIVACY.md">Confidentialité</a>
+    <a href="https://github.com/Gomze31/roadly/blob/main/SECURITY.md">Sécurité</a>
+    <a href="https://github.com/Gomze31/roadly/blob/main/THIRD_PARTY_LICENSES.md">Licences tierces</a>
+    <a href="https://github.com/Gomze31/roadly/blob/main/CONTRIBUTING.md">Contribuer</a>
+  </nav>
+  <p class="credits">Données : © les contributeurs d'OpenStreetMap, Base Adresse Nationale, data.gouv.fr (Licence Ouverte), Bison Futé, IGN, Open-Meteo (CC BY 4.0), OpenFreeMap. Les captures sont des rendus des écrans de l'application posés sur la carte Roadly.</p>
+</footer>
+
+<script src="script.js" defer></script>
+</body>
+</html>

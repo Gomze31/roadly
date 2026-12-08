@@ -7,6 +7,7 @@ import fr.roadly.core.data.network.ApiClient
 import fr.roadly.core.data.network.OverpassGate
 import fr.roadly.core.model.ElectricScooterProfile
 import fr.roadly.core.model.GeoPoint
+import fr.roadly.core.model.LightVehicle
 import fr.roadly.core.model.Route
 import fr.roadly.core.model.RouteCosting
 import fr.roadly.core.model.RouteRequest
@@ -45,6 +46,8 @@ data class ScooterOptionInfo(
     val analysisError: AppError? = null,
     /** Un second calcul a contourné des portions interdites détectées sur le premier tracé. */
     val reroutedAroundForbidden: Boolean = false,
+    /** Vélo : [range] vaut alors [ScooterRouteOptionsUseCase.NO_RANGE] et n'est jamais affiché. */
+    val vehicle: LightVehicle = LightVehicle.ELECTRIC_SCOOTER,
 )
 
 /** Analyse des voies d'un itinéraire trottinette. */
@@ -85,7 +88,7 @@ class ValhallaScooterRouteAnalyzer @Inject constructor(
         }
         if (trace.edges.isEmpty()) return Outcome.Failure(AppError.NoResult)
         val tags = if (withOsmTags) wayTags(cfg.overpassBaseUrl, trace.edges.mapNotNull { it.wayId }) else null
-        return Outcome.Success(ScooterRouteAnalysisBuilder.build(route, trace, tags, request.profile))
+        return Outcome.Success(ScooterRouteAnalysisBuilder.build(route, trace, tags, request.profile, vehicle = request.vehicle))
     }
 
     /**
@@ -136,6 +139,8 @@ class ScooterRouteOptionsUseCase @Inject constructor(
         val calibration: RangeCalibration = RangeCalibration(),
         val withOsmTags: Boolean = true,
         val variants: Int = 3,
+        /** Vélo : [profile], [batteryPct], [temperatureC] et [calibration] sont ignorés (aucune autonomie calculée). */
+        val vehicle: LightVehicle = LightVehicle.ELECTRIC_SCOOTER,
     )
 
     private data class Computed(val goal: ScooterRouteGoal, val route: Route, val analysis: ScooterRouteAnalysis?, val error: AppError?, val rerouted: Boolean)
@@ -149,21 +154,22 @@ class ScooterRouteOptionsUseCase @Inject constructor(
             return Outcome.Failure(results.firstNotNullOfOrNull { (_, r) -> (r as? Outcome.Failure)?.error } ?: AppError.NoResult)
         }
         val badges = ScooterRouteRanking.labels(computed.map { RankInput(it.route.id, it.goal, it.route.distanceMeters, it.route.durationSeconds, it.analysis) })
-        val estimator = ScooterRangeEstimator(p.profile, p.calibration)
+        val estimator = if (p.vehicle == LightVehicle.BICYCLE) null else ScooterRangeEstimator(p.profile, p.calibration)
         return Outcome.Success(computed.map { c ->
+            val range = estimator?.estimate(energyLegs(c.route, c.analysis), p.batteryPct, p.temperatureC) ?: NO_RANGE
             RouteOption(
                 route = c.route,
                 label = goalLabel(c.goal),
                 arrivalEpochMs = p.departAtEpochMs + (c.route.durationSeconds * 1000).toLong(),
                 cost = null,
                 sameAsFastest = false,
-                scooter = ScooterOptionInfo(c.goal, c.analysis, estimator.estimate(energyLegs(c.route, c.analysis), p.batteryPct, p.temperatureC), badges[c.route.id].orEmpty(), c.error, c.rerouted),
+                scooter = ScooterOptionInfo(c.goal, c.analysis, range, badges[c.route.id].orEmpty(), c.error, c.rerouted, p.vehicle),
             )
         })
     }
 
     private suspend fun computeVariant(p: Params, goal: ScooterRouteGoal): Outcome<Computed> {
-        val req = ScooterRouteRequest(p.profile, p.preferences, goal)
+        val req = ScooterRouteRequest(p.profile, p.preferences, goal, p.vehicle)
         val first = when (val r = route(p, req, emptyList())) {
             is Outcome.Success -> r.value
             is Outcome.Failure -> return r
@@ -201,6 +207,9 @@ class ScooterRouteOptionsUseCase @Inject constructor(
     }
 
     companion object {
+        /** Vélo : pas de batterie, donc aucune estimation (ni énergie, ni autonomie, ni hypothèse). */
+        val NO_RANGE = RangeEstimate(fr.roadly.core.scooter.range.RangeRisk.UNKNOWN, 0.0, 0.0, null, null, null, null, null, RangeCalibration(), emptyList())
+
         fun goalLabel(g: ScooterRouteGoal) = when (g) {
             ScooterRouteGoal.FASTEST -> "Rapide"
             ScooterRouteGoal.SAFEST -> "Sécurisé"

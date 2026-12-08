@@ -70,6 +70,9 @@ sealed interface FreeDriveState {
         val distanceM: Double = 0.0,
         val gpsLost: Boolean = false,
         val lastFix: LocationFix? = null,
+        /** Ordinateur de bord depuis [tripSinceMs] (début de la session ou dernière remise à zéro). */
+        val trip: TripStats = TripStats(),
+        val tripSinceMs: Long = startedAtMs,
     ) : FreeDriveState
 
     data class Failed(val error: AppError) : FreeDriveState
@@ -218,6 +221,17 @@ class FreeDriveSession @Inject constructor(
     private val lock = Any()
     @Volatile private var generation = 0
     private var job: Job? = null
+    @Volatile private var drive: Drive? = null
+
+    /** Résumé « Votre trajet » de la dernière session arrêtée (mémoire seulement) ; null si trop courte ou remplacée par un guidage. */
+    private val _lastSummary = MutableStateFlow<TripSummary?>(null)
+    val lastSummary: StateFlow<TripSummary?> = _lastSummary.asStateFlow()
+
+    /** Remet à zéro l'ordinateur de bord affiché ; le trajet enregistré et son résumé final ne changent pas. */
+    fun resetTripComputer() {
+        val d = drive ?: return
+        scope.launch(confined) { d.resetMeter() }
+    }
 
     /** Démarre la conduite libre ; refusé (faux) pendant un guidage ou sans permission de localisation. */
     fun start(): Boolean {
@@ -230,13 +244,16 @@ class FreeDriveSession @Inject constructor(
         val now = clock.nowMs()
         // NAV-2 : l'âge des fixes et le silence du GPS se mesurent sur l'horloge monotone, pas sur l'heure du téléphone.
         val elapsedNow = clock.elapsedMs()
+        _lastSummary.value = null
         val gen = synchronized(lock) { (++generation).also { _state.value = FreeDriveState.Active(now) } }
         tripRecorder.begin(TRIP_LABEL, now)
         location.setGuidanceActive(true)
         serviceController.start()
+        val d = Drive(gen, now, elapsedNow)
+        drive = d
         job = scope.launch(confined) {
             try {
-                Drive(gen, now, elapsedNow).run()
+                d.run()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -251,8 +268,9 @@ class FreeDriveSession @Inject constructor(
      * La session passe en `Failed` et se clôt comme par un arrêt : GPS relâché, parole coupée, trajet enregistré.
      */
     private fun fail(gen: Int, e: Exception) {
+        val summary = tripRecorder.liveSummary(clock.nowMs())
         val mine = synchronized(lock) {
-            (gen == generation).also { if (it) { generation++; _state.value = FreeDriveState.Failed(AppError.Unknown(e.message)) } }
+            (gen == generation).also { if (it) { _lastSummary.value = summary; generation++; _state.value = FreeDriveState.Failed(AppError.Unknown(e.message)) } }
         }
         if (!mine) return
         location.setGuidanceActive(false)
@@ -263,6 +281,8 @@ class FreeDriveSession @Inject constructor(
 
     /** Arrête la conduite libre : GPS relâché, trajet enregistré s'il est assez long. */
     fun stop() {
+        // Avant le changement d'état : l'écran lit le résumé au moment où il voit la session s'arrêter.
+        if (_state.value is FreeDriveState.Active) _lastSummary.value = tripRecorder.liveSummary(clock.nowMs())
         if (!end()) return
         location.setGuidanceActive(false)
         speech.stop(VoiceChannel.GUIDANCE)
@@ -281,6 +301,7 @@ class FreeDriveSession @Inject constructor(
         }
         job?.cancel()
         job = null
+        drive = null
         return wasActive
     }
 
@@ -301,7 +322,15 @@ class FreeDriveSession @Inject constructor(
         /** Sans itinéraire : 3 observations consécutives avant d'ouvrir une zone (voir `RadarAlertConfig.confirmTicks`). */
         private val radarEngine = RadarAlertEngine()
         private var overSpeedAlerted = false
+        private var meter = TripComputer()
         private lateinit var runScope: CoroutineScope
+
+        /** Appelé sur le fil confiné de la session. */
+        fun resetMeter() {
+            meter = TripComputer()
+            current = current.copy(trip = TripStats(), tripSinceMs = clock.nowMs())
+            publish()
+        }
 
         suspend fun run() = coroutineScope {
             runScope = this
@@ -331,6 +360,7 @@ class FreeDriveSession @Inject constructor(
                 distanceM = current.distanceM + step,
                 gpsLost = false,
                 lastFix = fix,
+                trip = meter.update(fix),
                 // Après un virage, la limitation de l'ancienne route n'est plus sûre : « — » jusqu'à la prochaine réponse.
                 speedLimitKmh = if (turned) null else current.speedLimitKmh,
             )

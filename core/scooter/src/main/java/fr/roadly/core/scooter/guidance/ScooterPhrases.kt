@@ -1,5 +1,6 @@
 package fr.roadly.core.scooter.guidance
 
+import fr.roadly.core.model.LightVehicle
 import fr.roadly.core.model.Maneuver
 import fr.roadly.core.model.ManeuverType
 import fr.roadly.core.scooter.analysis.ScooterWarningKind
@@ -75,8 +76,15 @@ object ScooterPhrases {
         else "Attention, vous allez rejoindre une route partagée."
 
     /** Avertissement anticipé ; null pour les types non annoncés à la voix. */
-    fun warning(kind: ScooterWarningKind, distanceM: Double): String? {
+    fun warning(kind: ScooterWarningKind, distanceM: Double, vehicle: LightVehicle = LightVehicle.ELECTRIC_SCOOTER): String? {
         val d = distance(distanceM)
+        if (vehicle == LightVehicle.BICYCLE) when (kind) {
+            // Un vélo n'a pas de pente maximale annoncée : la forte montée est déjà signalée par STEEP_CLIMB.
+            ScooterWarningKind.GRADE_ABOVE_CAPACITY -> return null
+            ScooterWarningKind.FORBIDDEN -> return "Attention, passage interdit aux vélos dans $d d'après les données cartographiques."
+            ScooterWarningKind.NOT_RIDABLE -> return "Dans $d, descendez du vélo pour ce passage."
+            else -> Unit
+        }
         return when (kind) {
             ScooterWarningKind.STEEP_CLIMB -> "Forte montée dans $d."
             ScooterWarningKind.STEEP_DESCENT -> "Descente prononcée dans $d, modérez votre vitesse."

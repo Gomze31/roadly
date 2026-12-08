@@ -126,7 +126,18 @@ class FusedLocationRepository internal constructor(
         timestampMs = time,
         // NAV-2 : instant monotone du fix, seule base comparable à `SystemClock.elapsedRealtime()` (0 = non renseigné par la source).
         elapsedRealtimeMs = (elapsedRealtimeNanos / 1_000_000L).takeIf { it > 0L },
+        // Ordinateur de bord : altitude au-dessus du niveau de la mer si le téléphone la calcule (Android 14+), sinon WGS 84.
+        altitudeM = altitudeAndAccuracy().first,
+        verticalAccuracyM = altitudeAndAccuracy().second,
+        speedAccuracyMps = if (hasSpeedAccuracy()) speedAccuracyMetersPerSecond else null,
     )
+
+    private fun android.location.Location.altitudeAndAccuracy(): Pair<Double?, Float?> {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE && hasMslAltitude()) {
+            return mslAltitudeMeters to (if (hasMslAltitudeAccuracy()) mslAltitudeAccuracyMeters else null)
+        }
+        return (if (hasAltitude()) altitude else null) to (if (hasVerticalAccuracy()) verticalAccuracyMeters else null)
+    }
 }
 
 /** Mode réellement demandé au GPS : rien sans permission ; le guidage l'emporte sur l'écran ; la carte Android Auto garde au moins MAP. */

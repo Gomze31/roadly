@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.Traffic
+import androidx.compose.material.icons.filled.Train
 import androidx.compose.material.icons.filled.TurnRight
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
@@ -53,7 +54,7 @@ import fr.roadly.core.designsystem.theme.RoadlyTheme
 import kotlin.math.ln
 
 /** Catégories d'événements de l'Horizon ; la couleur et l'icône dépendent du thème. */
-enum class HorizonKind { MANEUVER, CURVE, SLOWDOWN, INCIDENT, ROADWORK, CLOSURE, VIGILANCE, SERVICE, SPEED_BUMP, TRAFFIC_LIGHT, TOLL, ARRIVAL }
+enum class HorizonKind { MANEUVER, CURVE, SLOWDOWN, INCIDENT, ROADWORK, CLOSURE, VIGILANCE, SERVICE, SPEED_BUMP, TRAFFIC_LIGHT, TOLL, ARRIVAL, LEVEL_CROSSING }
 
 /** Un événement à venir sur l'itinéraire : [distanceM] depuis la position courante, [label] court (ex. « 800 m »). */
 data class HorizonItem(val kind: HorizonKind, val distanceM: Double, val label: String, val contentDescription: String)
@@ -85,6 +86,7 @@ fun HorizonKind.icon(): ImageVector = when (this) {
     HorizonKind.TRAFFIC_LIGHT -> Icons.Default.Traffic
     HorizonKind.TOLL -> Icons.Default.Euro
     HorizonKind.ARRIVAL -> Icons.Default.Flag
+    HorizonKind.LEVEL_CROSSING -> Icons.Default.Train
 }
 
 @Composable
@@ -102,6 +104,7 @@ fun HorizonKind.color(): Color {
         HorizonKind.TRAFFIC_LIGHT -> c.success
         HorizonKind.TOLL -> c.warning
         HorizonKind.ARRIVAL -> c.brandBright
+        HorizonKind.LEVEL_CROSSING -> c.warning
     }
 }
 

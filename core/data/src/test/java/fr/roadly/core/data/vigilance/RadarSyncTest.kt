@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 /** Synchronisation de la base radar : incrémentale, contrôlée, sans perte de la version précédente. */
@@ -159,5 +160,15 @@ class RadarSyncTest {
         assertEquals(0.0, cams[0].approachDeg!!, 0.0)
         assertEquals(null, cams[1].approachDeg)
         assertEquals(fr.roadly.core.radar.RadarKind.RED_LIGHT, cams[1].kind)
+    }
+
+    @Test fun `a resource is followed only on data gouv fr over https`() {
+        assertTrue(RadarSync.isOfficialHost("https://static.data.gouv.fr/resources/x.csv"))
+        assertTrue(RadarSync.isOfficialHost("https://www.data.gouv.fr/x.csv"))
+        assertFalse(RadarSync.isOfficialHost("http://static.data.gouv.fr/x.csv"))
+        assertFalse(RadarSync.isOfficialHost("https://data.gouv.fr.evil.example/x.csv"))
+        assertFalse(RadarSync.isOfficialHost("https://evildata.gouv.fr.example.org/x.csv"))
+        assertFalse(RadarSync.isOfficialHost("https://old.csv"))
+        assertFalse(RadarSync.isOfficialHost("not a url"))
     }
 }

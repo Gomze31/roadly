@@ -85,4 +85,15 @@
     <string name="home_avoid_unpaved">Chemins non revêtus</string>
     <string name="home_map_aerial">Photos aériennes</string>
     <string name="home_map_plan">Plan</string>
+    <string name="home_travel_time">%1$s · %2$s</string>
+    <string name="home_travel_time_description">Trajet sans trafic : %1$s, %2$s</string>
+    <string name="home_reminder_title">Me prévenir</string>
+    <string name="home_reminder_default">Notification 10 min avant le départ pour %1$s.</string>
+    <string name="home_reminder_set">Notification à %1$s pour %2$s (départ à %3$s).</string>
+    <string name="home_reminder_set_estimated">Notification à %1$s pour %2$s (départ ≈ %3$s, durée estimée sans trafic).</string>
+    <string name="home_reminder_no_destination">Définissez Domicile ou Travail pour activer le rappel.</string>
+    <string name="home_reminder_notifications_off">Les notifications de Roadly sont désactivées : autorisez-les pour être prévenu.</string>
+    <string name="home_reminder_open_settings">Ouvrir les réglages</string>
+    <string name="home_reminder_duration_unknown">Durée du trajet vers %1$s inconnue pour l\'instant : l\'heure de départ ne peut pas être calculée.</string>
+    <string name="home_reminder_too_soon">Départ dans moins de 10 minutes : trop tard pour un rappel.</string>
 </resources>

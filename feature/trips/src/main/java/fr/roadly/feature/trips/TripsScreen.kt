@@ -1,5 +1,13 @@
 package fr.roadly.feature.trips
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.filled.FileOpen
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import fr.roadly.core.designsystem.component.GlassButton
+import fr.roadly.core.designsystem.component.GlassButtonStyle
+import fr.roadly.core.model.Place
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -57,6 +65,7 @@ import fr.roadly.core.designsystem.theme.RoadlySpacing
 import fr.roadly.core.model.Trip
 import fr.roadly.core.model.TravelMode
 import androidx.compose.material.icons.filled.ElectricScooter
+import androidx.compose.material.icons.filled.PedalBike
 import kotlin.math.roundToInt
 import fr.roadly.core.model.TripStats
 import java.text.DateFormat
@@ -65,13 +74,33 @@ import java.util.Locale
 
 /** Historique des trajets : bilan du mois, totaux, liste (touchez un trajet pour le rejouer). */
 @Composable
-fun TripsScreen(onBack: () -> Unit, onOpenTrip: (Long) -> Unit, vm: TripsViewModel = hiltViewModel()) {
+fun TripsScreen(onBack: () -> Unit, onOpenTrip: (Long) -> Unit, onFollowTrack: (Place) -> Unit = {}, vm: TripsViewModel = hiltViewModel()) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     val c = LocalRoadlyColors.current
     // Trajet dont on saisit le péage (boîte de dialogue), null sinon.
     var tollFor by remember { mutableStateOf<Trip?>(null) }
+    // Import GPX : sélecteur de documents du système (aucune permission de stockage), lecture bornée dans le ViewModel.
+    val gpxImport by vm.gpxImport.collectAsStateWithLifecycle()
+    val resolver = LocalContext.current.contentResolver
+    val labels = GpxImportLabels(stringResource(R.string.gpx_default_name), stringResource(R.string.gpx_track_start), stringResource(R.string.gpx_via).let { format -> { n: Int -> String.format(Locale.FRANCE, format, n) } })
+    var noPicker by remember { mutableStateOf(false) }
+    val openGpx = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.importGpx(labels) { resolver.openInputStream(uri) }
+    }
+    LaunchedEffect(gpxImport) {
+        (gpxImport as? GpxImportState.Ready)?.let { ready -> vm.gpxImportHandled(); onFollowTrack(ready.destination) }
+    }
     RoadlyScreen {
         RoadlyTopBar(stringResource(R.string.trips_title), onBack = onBack, backDescription = stringResource(R.string.trips_back))
+        GlassButton(
+            stringResource(if (gpxImport == GpxImportState.Working) R.string.gpx_import_working else R.string.gpx_import), icon = Icons.Default.FileOpen, style = GlassButtonStyle.Secondary,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = RoadlySpacing.m, vertical = RoadlySpacing.s), enabled = gpxImport != GpxImportState.Working,
+            onClick = { runCatching { openGpx.launch(GPX_MIME_TYPES) }.onFailure { noPicker = true } },
+        )
+        (gpxImport as? GpxImportState.Failed)?.let { failed ->
+            GpxNoticeSheet(stringResource(R.string.gpx_import_failed_title), stringResource(failed.error.message()), onDismiss = vm::gpxImportHandled)
+        }
+        if (noPicker) GpxNoticeSheet(stringResource(R.string.gpx_no_picker_title), stringResource(R.string.gpx_no_picker_body), onDismiss = { noPicker = false })
         if (state.trips.isEmpty()) {
             EmptyState(Icons.Default.History, stringResource(R.string.trips_empty_title), stringResource(R.string.trips_empty_subtitle))
             return@RoadlyScreen
@@ -94,6 +123,17 @@ fun TripsScreen(onBack: () -> Unit, onOpenTrip: (Long) -> Unit, vm: TripsViewMod
         }
     }
     tollFor?.let { t -> TollDialog(t, onSave = { text -> vm.setToll(t.id, text) }, onDismiss = { tollFor = null }) }
+}
+
+/** Types proposés au sélecteur : les GPX sont rarement déclarés comme tels, souvent comme XML ou fichier binaire. */
+private val GPX_MIME_TYPES = arrayOf("application/gpx+xml", "application/xml", "text/xml", "application/octet-stream")
+
+private fun GpxImportError.message(): Int = when (this) {
+    GpxImportError.TOO_LARGE -> R.string.gpx_import_too_large
+    GpxImportError.TOO_MANY_POINTS -> R.string.gpx_import_too_many_points
+    GpxImportError.INVALID -> R.string.gpx_import_invalid
+    GpxImportError.EMPTY -> R.string.gpx_import_empty
+    GpxImportError.UNREADABLE -> R.string.gpx_import_unreadable
 }
 
 /** Coût d'une période : carburant estimé + péages saisis ; « — » si rien n'est connu. */
@@ -164,11 +204,12 @@ private fun TripRow(t: Trip, onOpen: () -> Unit, onDelete: () -> Unit, onToll: (
     val cost = (t.totalCostEur?.let { " · " + Formatters.euros(it) } ?: "") +
         (t.tollEur?.let { " " + stringResource(R.string.trips_row_toll, Formatters.euros(it)) } ?: "")
     // Trottinette : vitesse moyenne et dénivelé (estimé d'après l'analyse de l'itinéraire) en plus.
-    val scooter = if (t.travelMode == TravelMode.ELECTRIC_SCOOTER) " · ${t.averageSpeedKmh.roundToInt()} km/h" + (t.ascentM?.let { " · D+ ${it.roundToInt()} m" } ?: "") else ""
+    val bicycle = t.travelMode == TravelMode.BICYCLE
+    val scooter = if (t.travelMode == TravelMode.ELECTRIC_SCOOTER || bicycle) " · ${t.averageSpeedKmh.roundToInt()} km/h" + (t.ascentM?.let { " · D+ ${it.roundToInt()} m" } ?: "") else ""
     ListRow(
-        title = (if (t.travelMode == TravelMode.ELECTRIC_SCOOTER) "Trottinette · " else "") + t.destinationName,
+        title = (if (t.travelMode == TravelMode.ELECTRIC_SCOOTER) "Trottinette · " else if (bicycle) "Vélo · " else "") + t.destinationName,
         subtitle = "$date · ${Formatters.distance(t.distanceM)} · ${Formatters.duration(t.durationS.toDouble())}$cost$scooter · " + stringResource(if (t.arrived) R.string.trips_arrived else R.string.trips_stopped),
-        icon = if (t.travelMode == TravelMode.ELECTRIC_SCOOTER) Icons.Default.ElectricScooter else if (t.arrived) Icons.Default.Flag else Icons.Default.Route,
+        icon = if (t.travelMode == TravelMode.ELECTRIC_SCOOTER) Icons.Default.ElectricScooter else if (bicycle) Icons.Default.PedalBike else if (t.arrived) Icons.Default.Flag else Icons.Default.Route,
         iconStyle = if (t.arrived) IconTileStyle.Brand else IconTileStyle.Neutral,
         onClick = onOpen, divider = divider,
         trailing = {

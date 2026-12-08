@@ -52,7 +52,7 @@ import java.util.Locale
 
 /** Profil : pseudonyme et points (serveur, si configuré), km / trajets / temps (local), trophées (local), classement (serveur). */
 @Composable
-fun ProfileScreen(onBack: () -> Unit, onOpenTrips: () -> Unit, vm: ProfileViewModel = hiltViewModel()) {
+fun ProfileScreen(onBack: () -> Unit, onOpenTrips: () -> Unit, onOpenLogbook: () -> Unit = {}, vm: ProfileViewModel = hiltViewModel()) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     val c = LocalRoadlyColors.current
     RoadlyScreen {
@@ -84,7 +84,8 @@ fun ProfileScreen(onBack: () -> Unit, onOpenTrips: () -> Unit, vm: ProfileViewMo
                         StatTile(state.all.trips.toString(), stringResource(R.string.trips_stat_trips))
                         StatTile(Formatters.duration(state.all.durationS.toDouble()), stringResource(R.string.trips_stat_time))
                     }
-                    ListRow(stringResource(R.string.profile_open_trips), icon = Icons.Default.History, iconStyle = IconTileStyle.Brand, onClick = onOpenTrips, divider = false)
+                    ListRow(stringResource(R.string.profile_open_trips), icon = Icons.Default.History, iconStyle = IconTileStyle.Brand, onClick = onOpenTrips)
+                    LogbookEntryRow(onClick = onOpenLogbook)
                 }
             }
             item {

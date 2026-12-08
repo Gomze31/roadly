@@ -198,5 +198,54 @@ class ScooterRouteViewModelTest {
         assertNull(mobility.batteryState.value)
     }
 
+    // ── Mode vélo ──
+
+    @Test fun `bicycle mode computes bicycle routes without profile, battery or range, and reaches the guidance`() = runTest {
+        mobility.batteryState.value = fr.roadly.core.data.repository.BatteryReading(76, 0L)
+        val vm = vm()
+        vm.uiState.test {
+            advanceUntilIdle()
+            requests.clear()
+            vm.setTravelMode(TravelMode.BICYCLE); advanceUntilIdle()
+            val s = expectMostRecentItem()
+            assertEquals(TravelMode.BICYCLE, s.travelMode)
+            val content = s.phase as RouteUiState.Content
+            val ui = content.scooter!!
+            assertTrue(ui.bicycle)
+            // Rien de la trottinette : ni fiche, ni batterie saisie, ni température.
+            assertEquals("", ui.profileName)
+            assertNull(ui.batteryPct); assertNull(ui.temperatureC)
+            assertTrue(requests.isNotEmpty() && requests.all { it.scooter?.vehicle == fr.roadly.core.model.LightVehicle.BICYCLE && it.vehicle == null })
+            assertTrue(content.options.all { it.cost == null && it.scooter!!.vehicle == fr.roadly.core.model.LightVehicle.BICYCLE && it.scooter!!.range.arrivalBatteryPct == null })
+            assertTrue(vm.startGuidance())
+            advanceUntilIdle()
+            val g = session.state.value as NavigationState.Guiding
+            assertNotNull(g.scooter)
+            assertNull(g.scooter!!.range)
+            assertTrue(session.scooterConfig!!.bicycle)
+            assertNull(session.scooterConfig!!.batteryPct)
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals(TravelMode.BICYCLE, mobility.modeState.value)
+    }
+
+    @Test fun `bicycle preferences are stored apart from scooter and car preferences`() = runTest {
+        mobility.modeState.value = TravelMode.BICYCLE
+        prefs.setRoutePreferences(RoutePreferences(avoidTolls = true))
+        val scooterBefore = mobility.prefsState.value
+        val vm = vm()
+        vm.uiState.test {
+            advanceUntilIdle()
+            vm.setScooterPreferences(mobility.bicyclePrefsState.value.copy(goal = ScooterRouteGoal.COMFORT, avoidSteepHills = true)); advanceUntilIdle()
+            expectMostRecentItem()
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals(scooterBefore, mobility.prefsState.value)
+        assertEquals(RoutePreferences(avoidTolls = true), prefs.routePreferencesValue())
+        assertEquals(ScooterRouteGoal.COMFORT, mobility.bicyclePrefsState.value.goal)
+        assertEquals(ScooterRouteGoal.COMFORT, requests.last().scooter!!.preferences.goal)
+        assertTrue(requests.last().scooter!!.preferences.avoidSteepHills)
+    }
+
     private suspend fun FakeUserPreferencesRepository.routePreferencesValue(): RoutePreferences = routePreferences.first()
 }

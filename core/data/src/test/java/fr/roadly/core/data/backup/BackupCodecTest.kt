@@ -149,6 +149,6 @@ class BackupCodecTest {
     @Test fun `the document carries no secret and no setting`() {
         val text = String(BackupCodec.encode(document)!!)
         listOf("token", "jeton", "github", "supabase", "apikey", "password").forEach { assertFalse(it, text.contains(it, ignoreCase = true)) }
-        assertEquals(setOf("format", "formatVersion", "exportedAtMs", "appVersion", "favorites", "trips"), BackupDocument.serializer().descriptor.let { d -> (0 until d.elementsCount).map(d::getElementName).toSet() })
+        assertEquals(setOf("format", "formatVersion", "exportedAtMs", "appVersion", "favorites", "trips", "logbook"), BackupDocument.serializer().descriptor.let { d -> (0 until d.elementsCount).map(d::getElementName).toSet() })
     }
 }

@@ -69,7 +69,14 @@ interface UpdateEntryPoint {
 
 /** Statut de la session d'installation : confirmation utilisateur à afficher, succès ou échec. */
 class UpdateInstallReceiver : BroadcastReceiver() {
-    companion object { const val EXTRA_FILE = "fr.roadly.update.FILE" }
+    companion object {
+        const val EXTRA_FILE = "fr.roadly.update.FILE"
+
+        private fun targetsSystem(context: Context, intent: Intent): Boolean {
+            val info = intent.resolveActivityInfo(context.packageManager, 0) ?: return false
+            return info.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0
+        }
+    }
 
     override fun onReceive(context: Context, intent: Intent) {
         val controller = EntryPointAccessors.fromApplication(context.applicationContext, UpdateEntryPoint::class.java).controller()
@@ -78,7 +85,8 @@ class UpdateInstallReceiver : BroadcastReceiver() {
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
-                if (confirm != null) context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                // L'écran de confirmation vient du système : un intent qui viserait une application tierce n'est pas lancé.
+                if (confirm != null && targetsSystem(context, confirm)) context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 else controller.onInstallResult(false, message)
             }
             PackageInstaller.STATUS_SUCCESS -> controller.onInstallResult(true, null)

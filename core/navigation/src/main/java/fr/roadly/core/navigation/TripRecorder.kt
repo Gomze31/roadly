@@ -37,10 +37,15 @@ interface TripRecorder {
     fun setExtras(extras: TripExtras) {}
     /** Dernier trajet enregistré (écran récapitulatif). */
     val lastSaved: StateFlow<Trip?> get() = NO_TRIP
+    /** Ordinateur de bord du trajet en cours, arrêté à [nowMs] ; null hors trajet ou sous [MIN_DISTANCE_M]. */
+    fun liveSummary(nowMs: Long): TripSummary? = null
+    /** Résumé de conduite du dernier trajet terminé, gardé en mémoire seulement ; null dès qu'un trajet commence. */
+    val lastSummary: StateFlow<TripSummary?> get() = NO_SUMMARY
 
     companion object {
         const val MIN_DISTANCE_M = 200.0; const val SAMPLE_M = 20.0
         val NO_TRIP: StateFlow<Trip?> = MutableStateFlow<Trip?>(null).asStateFlow()
+        val NO_SUMMARY: StateFlow<TripSummary?> = MutableStateFlow<TripSummary?>(null).asStateFlow()
     }
 }
 
@@ -122,6 +127,17 @@ class RoomTripRecorder @Inject constructor(
     private val _lastSaved = MutableStateFlow<Trip?>(null)
     override val lastSaved: StateFlow<Trip?> = _lastSaved.asStateFlow()
 
+    /** Ordinateur de bord du trajet entier (résumé « Votre trajet ») : en mémoire seulement, rien en base. */
+    private var computer = TripComputer()
+    private var stats = TripStats()
+    private val _lastSummary = MutableStateFlow<TripSummary?>(null)
+    override val lastSummary: StateFlow<TripSummary?> = _lastSummary.asStateFlow()
+
+    @Synchronized override fun liveSummary(nowMs: Long): TripSummary? = if (destination == null) null else summary(nowMs)
+
+    private fun summary(nowMs: Long): TripSummary? =
+        if (stats.distanceM < TripRecorder.MIN_DISTANCE_M) null else TripSummary(startedAt, nowMs, stats)
+
     // Après tous les champs : la récupération peut s'exécuter aussitôt, sur un autre fil.
     init {
         scope.launch { recoverLeftover() }
@@ -134,6 +150,7 @@ class RoomTripRecorder @Inject constructor(
         destination = destinationName; startedAt = startedAtMs
         points.clear(); distanceM = 0.0; maxSpeed = 0.0; last = null
         context = TripContext(); extras = null
+        computer = TripComputer(); stats = TripStats(); _lastSummary.value = null
         lastCheckpointAtMs = startedAtMs; lastCheckpointDistanceM = 0.0
         if (leftover != null) scope.launch { saveRecovered(leftover) }
     }
@@ -143,6 +160,7 @@ class RoomTripRecorder @Inject constructor(
 
     @Synchronized override fun onFix(fix: LocationFix, nowMs: Long) {
         if (destination == null) return
+        stats = computer.update(fix)
         val prev = last
         val d = prev?.distanceTo(fix.point) ?: Double.MAX_VALUE
         if (prev != null && d < TripRecorder.SAMPLE_M) return
@@ -162,6 +180,7 @@ class RoomTripRecorder @Inject constructor(
     override suspend fun end(arrived: Boolean, nowMs: Long) {
         val trip = synchronized(this) {
             val dest = destination ?: return
+            _lastSummary.value = summary(nowMs)
             destination = null
             if (distanceM < TripRecorder.MIN_DISTANCE_M) { checkpoint.delete(); return }
             saving = true

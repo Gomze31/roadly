@@ -48,4 +48,34 @@
     <string name="search_avoid_unpaved">Sans chemin non revêtu</string>
     <string name="search_remember">Mémoriser</string>
     <string name="search_trip_only">Pour ce trajet seulement. Touchez « Mémoriser » pour les garder.</string>
+    <string name="search_cat_supermarkets">Supermarchés</string>
+    <string name="search_cat_bakeries">Boulangeries</string>
+    <string name="search_cat_pharmacies">Pharmacies</string>
+    <string name="search_cat_toilets">Toilettes</string>
+    <string name="search_cat_atms">Distributeurs de billets</string>
+    <string name="search_cat_hotels">Hôtels</string>
+    <string name="search_cat_car_repair">Garages</string>
+    <string name="search_cat_car_wash">Lavage auto</string>
+    <string name="search_cat_hospitals">Hôpitaux, urgences</string>
+    <string name="search_cat_cafes">Cafés</string>
+    <string name="search_along_route">Sur mon trajet</string>
+    <string name="search_along_header">%1$s sur mon trajet</string>
+    <string name="search_along_footer">Lieux OpenStreetMap à moins de 1,5 km du trajet, sur les %1$d prochains km, dans l\'ordre du trajet. Détour estimé à vol d\'oiseau.</string>
+    <string name="search_along_fuel_footer">Stations à moins de 1,5 km du trajet, sur les %1$d prochains km. Prix publiés par les stations (ministère de l\'Économie, Licence Ouverte). « — » = prix non publié. Détour estimé à vol d\'oiseau.</string>
+    <string name="search_along_empty_subtitle">Rien de référencé à moins de 1,5 km du trajet sur les %1$d prochains km.</string>
+    <string name="search_along_where">à %1$s · détour ≈ %2$s</string>
+    <string name="search_add_stop">Ajouter un arrêt</string>
+    <string name="search_adding_stop">Ajout de l\'arrêt…</string>
+    <string name="search_add_stop_failed">L\'arrêt n\'a pas pu être ajouté. Réessayez.</string>
+    <string name="place_hours_always">Ouvert 24 h/24</string>
+    <string name="place_hours_open_until">Ouvert · ferme à %1$s</string>
+    <string name="place_hours_open_until_day">Ouvert · ferme %2$s à %1$s</string>
+    <string name="place_hours_closed_until">Fermé · ouvre à %1$s</string>
+    <string name="place_hours_closed_until_tomorrow">Fermé · ouvre à %1$s demain</string>
+    <string name="place_hours_closed_until_day">Fermé · ouvre %2$s à %1$s</string>
+    <string name="place_hours_closed">Fermé</string>
+    <string name="place_hours_raw">Horaires : %1$s</string>
+    <string name="place_hours_source">Horaires OpenStreetMap, hors jours fériés et fermetures exceptionnelles.</string>
+    <string name="place_call">Appeler le %1$s</string>
+    <string name="place_website">Site web</string>
 </resources>

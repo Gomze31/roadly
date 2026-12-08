@@ -49,7 +49,9 @@ import fr.roadly.core.designsystem.component.icon
 import fr.roadly.core.designsystem.theme.LocalRoadlyColors
 import fr.roadly.core.designsystem.theme.RoadlySpacing
 import fr.roadly.core.map.OfflineDownloadState
+import fr.roadly.core.model.LightVehicle
 import fr.roadly.core.model.ScooterRouteGoal
+import fr.roadly.core.scooter.routing.BicycleRoutingProfile
 import fr.roadly.core.model.ScooterRoutePreferences
 import fr.roadly.core.routing.RouteOption
 import fr.roadly.core.routing.ScooterOptionInfo
@@ -88,12 +90,13 @@ internal fun ScooterChoicePanel(
     var batteryDialog by remember { mutableStateOf(false) }
     GlassPanel(Modifier.fillMaxWidth(), contentPadding = 0.dp) {
         Column(Modifier.padding(RoadlySpacing.m), verticalArrangement = Arrangement.spacedBy(RoadlySpacing.s)) {
-            OverlineText("Trottinette · ${sc.profileName}")
+            OverlineText(if (sc.bicycle) "Vélo" else "Trottinette · ${sc.profileName}")
             RouteHeadline(
                 duration = Formatters.duration(active.route.durationSeconds),
                 arrival = Formatters.clockTime(active.arrivalEpochMs, ZoneId.systemDefault()), arrivalLabel = "Arrivée",
                 distance = Formatters.distance(active.route.distanceMeters), distanceLabel = "Distance",
-                chips = {
+                // Vélo : ni batterie, ni température (elle ne sert qu'à l'autonomie), ni assistant (ses réponses portent sur la trottinette).
+                chips = if (sc.bicycle) null else ({
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(RoadlySpacing.s)) {
                         val b = sc.batteryPct
                         GlassChip(
@@ -103,9 +106,10 @@ internal fun ScooterChoicePanel(
                         sc.temperatureC?.let { GlassChip(String.format(Locale.FRANCE, "%.0f °C", it), onClick = {}, icon = Icons.Default.Thermostat, compact = true, enabled = false) }
                         GlassChip("Question vocale", onClick = onAssistant, icon = Icons.Default.Mic, compact = true)
                     }
-                },
+                }),
             )
-            // Objectif + préférences : propres au mode trottinette, jamais partagées avec la voiture / moto.
+            if (sc.bicycle) Text("Durée calculée pour ≈ ${BicycleRoutingProfile.CYCLING_SPEED_KMH.roundToInt()} km/h sur le plat",style = MaterialTheme.typography.labelSmall, color = c.textTertiary)
+            // Objectif + préférences : propres au mode trottinette (ou vélo), jamais partagées avec la voiture / moto.
             SegmentedControl(ScooterRouteGoal.entries, sc.preferences.goal, { onPreferences(sc.preferences.copy(goal = it)) }, ::goalLabel)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(RoadlySpacing.s)) {
                 val p = sc.preferences
@@ -177,7 +181,7 @@ private fun ScooterOptionRow(o: RouteOption, selected: Boolean, onClick: () -> U
             } else {
                 Text("Analyse des voies indisponible : types de voie, accès et revêtement non vérifiés", style = MaterialTheme.typography.labelSmall, color = c.warning)
             }
-            RangeLine(info)
+            if (info.vehicle != LightVehicle.BICYCLE) RangeLine(info)
         }
     }
 }
@@ -230,7 +234,7 @@ private fun ScooterDetails(info: ScooterOptionInfo) {
             Text("${a.regulationName} : « autorisé » signifie conforme aux données disponibles, pas une garantie légale. Respectez la signalisation sur place.", style = MaterialTheme.typography.labelSmall, color = c.textTertiary)
             if (!a.osmTagsAvailable) Text("Tags OSM non chargés : agglomération, éclairage et restrictions locales inconnus.", style = MaterialTheme.typography.labelSmall, color = c.warning)
         }
-        if (info.range.assumptions.isNotEmpty()) Text("Autonomie : " + info.range.assumptions.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = c.textTertiary)
+        if (info.vehicle != LightVehicle.BICYCLE && info.range.assumptions.isNotEmpty()) Text("Autonomie : " + info.range.assumptions.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = c.textTertiary)
     }
 }
 

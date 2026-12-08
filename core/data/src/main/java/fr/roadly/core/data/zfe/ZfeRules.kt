@@ -1,8 +1,8 @@
 package fr.roadly.core.data.zfe
 
 import fr.roadly.core.model.CritAir
+import fr.roadly.core.data.hours.OpeningHoursSyntax
 import fr.roadly.core.model.GeoPoint
-import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.LocalTime
 
@@ -82,8 +82,6 @@ object ZfeRules {
      * « May 1 off ») sont ignorées. Valeur absente ou non comprise → null (le verdict reste « interdit », par prudence).
      */
     object Hours {
-        private val days = listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su")
-
         /** true = restriction en vigueur à [at] ; false = hors horaires ; null = horaires inconnus ou non interprétés. */
         fun applies(hours: String?, at: LocalDateTime): Boolean? {
             val h = hours?.trim()?.ifEmpty { null } ?: return null
@@ -102,36 +100,8 @@ object ZfeRules {
             return if (understood) false else null
         }
 
-        private fun parseRule(rule: String): Pair<Set<DayOfWeek>, List<Pair<LocalTime, LocalTime?>>>? {
-            val cleaned = rule.replace(" : ", " ").replace(Regex("\\s+"), " ").trim()
-            val space = cleaned.indexOf(' ')
-            val (dayPart, timePart) = if (space > 0 && cleaned[0].isLetter()) cleaned.substring(0, space) to cleaned.substring(space + 1) else "Mo-Su" to cleaned
-            val dayset = parseDays(dayPart) ?: return null
-            val ranges = timePart.split(',').map { it.trim() }.map { r ->
-                val (a, b) = r.split('-').takeIf { it.size == 2 } ?: return null
-                val from = time(a) ?: return null
-                val to = if (b.trim() == "24:00") null else (time(b) ?: return null)
-                from to to
-            }
-            return dayset to ranges
-        }
-
-        private fun parseDays(s: String): Set<DayOfWeek>? {
-            val out = LinkedHashSet<DayOfWeek>()
-            for (part in s.split(',')) {
-                val ends = part.split('-')
-                val a = days.indexOf(ends[0].trim()).takeIf { it >= 0 } ?: return null
-                val b = if (ends.size == 2) days.indexOf(ends[1].trim()).takeIf { it >= 0 } ?: return null else a
-                var i = a
-                while (true) { out += DayOfWeek.of(i + 1); if (i == b) break; i = (i + 1) % 7 }
-            }
-            return out
-        }
-
-        private fun time(s: String): LocalTime? {
-            val (h, m) = s.trim().split(':').takeIf { it.size == 2 } ?: return null
-            return runCatching { LocalTime.of(h.toInt() % 24, m.toInt()) }.getOrNull()
-        }
+        /** Lecture d'une règle : fonction partagée avec les horaires des lieux ([OpeningHoursSyntax]). */
+        private fun parseRule(rule: String): OpeningHoursSyntax.Rule? = OpeningHoursSyntax.parseRule(rule)
 
         /** [to] null = jusqu'à minuit ; une plage « 00:00-00:00 » couvre toute la journée. */
         private fun inRange(t: LocalTime, from: LocalTime, to: LocalTime?): Boolean = when {

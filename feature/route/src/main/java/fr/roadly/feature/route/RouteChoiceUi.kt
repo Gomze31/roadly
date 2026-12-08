@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CarCrash
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Co2
 import androidx.compose.material.icons.filled.DirectionsBoat
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Eco
@@ -175,6 +176,15 @@ internal fun RouteChoicePanel(
     onChargers: () -> Unit = {},
     offline: fr.roadly.core.map.OfflineDownloadState = fr.roadly.core.map.OfflineDownloadState.Idle,
     onDownload: () -> Unit = {},
+    onWeather: () -> Unit = {},
+    /** « Parkings à l'arrivée » ; null = action absente. [parkingChosen] : un parking est déjà l'arrivée du trajet. */
+    onParkings: (() -> Unit)? = null,
+    parkingChosen: Boolean = false,
+    /** Carte « Plan de recharge » : ajout de tous les arrêts, et détail du plan. */
+    onAddChargePlan: () -> Unit = {},
+    onChargePlan: () -> Unit = {},
+    /** Pastille « Pause conseillée » : ouvre la feuille des aires. */
+    onBreak: () -> Unit = {},
 ) {
     val c = LocalRoadlyColors.current
     val active = s.options.firstOrNull { it.route.id == s.activeId } ?: s.options.first()
@@ -203,6 +213,8 @@ internal fun RouteChoicePanel(
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Météo à l'heure de passage, juste sous la durée ; absente tant qu'elle est inconnue (requête en cours, échec, hors horizon).
+                    s.weather[active.route.id]?.let { report -> WeatherPill(report, zone, onClick = onWeather) }
                     // Véhicule électrique, en tête : charge estimée à l'arrivée ; sous 10 %, la pastille propose les bornes rapides du trajet.
                     s.ev?.let { ev ->
                         val arrival = ev.arrivals[active.route.id]
@@ -218,6 +230,8 @@ internal fun RouteChoicePanel(
                             )
                         }
                     }
+                    // Trajet de plus de deux heures : aire la plus proche des deux heures de conduite ; absente si aucune n'est connue.
+                    s.restBreak[active.route.id]?.let { b -> BreakPill(b, zone, onClick = onBreak) }
                     // Incidents officiels en premier (comme « Incident détecté » de la référence), puis la ZFE.
                     s.traffic[active.route.id]?.filter { it.event.kind.notable }?.takeIf { it.isNotEmpty() }?.let { hits ->
                         StatusPill(
@@ -263,6 +277,12 @@ internal fun RouteChoicePanel(
                     val cost = active.cost
                     if (cost != null) StatusPill(stringResource(R.string.route_cost_chip, Formatters.euros(cost.fuelEur)), Icons.Default.LocalGasStation, c.brandBright, onClick = onOpenSettings)
                     else StatusPill(stringResource(R.string.route_vehicle_cta), Icons.Default.DirectionsCar, c.textSecondary, onClick = onOpenSettings)
+                    // CO₂ de la variante choisie, à côté du coût : seulement quand les litres sont connus et le carburant couvert.
+                    s.co2Kg[active.route.id]?.let { kg -> StatusPill(fr.roadly.core.routing.TripCo2.format(kg), Icons.Default.Co2, c.textSecondary) }
+                }
+                // Véhicule électrique, arrivée sous la réserve : plan de recharge, sous les pastilles (une ligne ; le détail est dans la feuille).
+                s.chargePlan[active.route.id]?.let { plan ->
+                    ChargePlanCard(plan, s.stops, onAdd = onAddChargePlan, onDetails = onChargePlan, modifier = Modifier.padding(top = 10.dp))
                 }
                 // Options d'évitement toujours visibles : « avec ou sans péage » se choisit sans ouvrir les détails.
                 Row(Modifier.padding(top = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(RoadlySpacing.s)) {
@@ -295,6 +315,10 @@ internal fun RouteChoicePanel(
             // panneau sur les modes de transport (constaté deux fois sur le HONOR). Le résultat est dit par un message bref.
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 AddStopButton(enabled = s.stops.size < fr.roadly.core.routing.StopOrdering.MAX_STOPS, onClick = onAddStop, modifier = Modifier.weight(1f))
+                if (onParkings != null) {
+                    Spacer(Modifier.width(10.dp))
+                    ParkingButton(onParkings, chosen = parkingChosen)
+                }
                 Spacer(Modifier.width(10.dp))
                 OfflineMapButton(offline, onDownload)
             }

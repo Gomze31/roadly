@@ -28,9 +28,12 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.activity.compose)
     implementation(libs.serialization.json)
     testImplementation(project(":core:location"))
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.turbine)
+    // Analyseur XML réel d'Android (XmlPullParser) pour les tests de lecture GPX.
+    testImplementation(libs.robolectric)
 }

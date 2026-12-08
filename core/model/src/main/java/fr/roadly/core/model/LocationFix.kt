@@ -12,6 +12,12 @@ data class LocationFix(
      * d'un fix et l'écart entre deux fixes. Null quand la source ne le fournit pas (rejeu, doublures de test).
      */
     val elapsedRealtimeMs: Long? = null,
+    /** Altitude (m) : au-dessus du niveau de la mer quand la source la donne, sinon de l'ellipsoïde WGS 84. Null = non fournie. */
+    val altitudeM: Double? = null,
+    /** Précision verticale (m, 68 %) ; null = non fournie. */
+    val verticalAccuracyM: Float? = null,
+    /** Précision de la vitesse (m/s, 68 %) ; null = non fournie. */
+    val speedAccuracyMps: Float? = null,
 ) {
     /** Instant du fix pour un calcul de durée : monotone s'il est connu, sinon [timestampMs]. */
     val durationBaseMs: Long get() = elapsedRealtimeMs ?: timestampMs

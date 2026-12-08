@@ -1,5 +1,7 @@
 package fr.roadly.core.data.backup
 
+import fr.roadly.core.data.logbook.Logbook
+import fr.roadly.core.data.logbook.VehicleLogbook
 import fr.roadly.core.model.PlaceKind
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
@@ -28,6 +30,8 @@ data class BackupDocument(
     val appVersion: String? = null,
     val favorites: List<BackupFavorite> = emptyList(),
     val trips: List<BackupTrip> = emptyList(),
+    /** Carnet du véhicule (entretien, pleins) ; absent des sauvegardes plus anciennes, ignoré par les versions qui ne le connaissent pas. */
+    val logbook: VehicleLogbook? = null,
 )
 
 /** Un favori, tel qu'il est enregistré (`favorite_places`). */
@@ -105,8 +109,8 @@ object BackupCodec {
     const val MAX_KEY_CHARS = 200
 
     /** Document de la version courante du format. */
-    fun document(exportedAtMs: Long, appVersion: String?, favorites: List<BackupFavorite>, trips: List<BackupTrip>) =
-        BackupDocument(FORMAT, FORMAT_VERSION, exportedAtMs, appVersion, favorites, trips)
+    fun document(exportedAtMs: Long, appVersion: String?, favorites: List<BackupFavorite>, trips: List<BackupTrip>, logbook: VehicleLogbook? = null) =
+        BackupDocument(FORMAT, FORMAT_VERSION, exportedAtMs, appVersion, favorites, trips, logbook)
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = false }
 
@@ -146,8 +150,13 @@ object BackupCodec {
         if (document.favorites.size > MAX_FAVORITES || document.trips.size > MAX_TRIPS) return BackupResult.Failed(BackupError.TOO_LARGE)
         val favorites = document.favorites.filter(::isValid)
         val trips = document.trips.filter(::isValid)
-        val rejected = document.favorites.size - favorites.size + document.trips.size - trips.size
-        return BackupResult.Done(DecodedBackup(document.copy(favorites = favorites, trips = trips), rejected))
+        // Carnet : mêmes règles que la saisie (plafonds, bornes) ; une ligne invalide est écartée et comptée.
+        if (document.logbook != null && (document.logbook.maintenance.size > Logbook.MAX_MAINTENANCE || document.logbook.fills.size > Logbook.MAX_FILLS)) {
+            return BackupResult.Failed(BackupError.TOO_LARGE)
+        }
+        val logbook = document.logbook?.let(Logbook::sanitize)
+        val rejected = document.favorites.size - favorites.size + document.trips.size - trips.size + (document.logbook?.let(Logbook::rejectedRows) ?: 0)
+        return BackupResult.Done(DecodedBackup(document.copy(favorites = favorites, trips = trips, logbook = logbook), rejected))
     }
 
     /** Favori utilisable : champs bornés, coordonnées réelles, catégorie connue de cette version. */

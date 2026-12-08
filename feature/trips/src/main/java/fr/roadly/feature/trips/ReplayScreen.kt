@@ -1,5 +1,13 @@
 package fr.roadly.feature.trips
 
+import android.provider.DocumentsContract
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,6 +75,13 @@ fun ReplayScreen(isDark: Boolean, onBack: () -> Unit, onNavigateTo: (Place) -> U
     val density = LocalDensity.current
     LaunchedEffect(isDark) { vm.setDarkTheme(isDark) }
     LaunchedEffect(c.routeActive, c.routeInactive, c.routeCasing) { map.setRouteColors(c.routeActive.toHex(), c.routeInactive.toHex(), c.routeCasing.toHex()) }
+    val gpxExport by vm.gpxExport.collectAsStateWithLifecycle()
+    val resolver = LocalContext.current.contentResolver
+    // Aucun sélecteur de documents sur l'appareil : on le dit au lieu de ne rien faire.
+    var noPicker by remember { mutableStateOf(false) }
+    val createGpx = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gpx+xml")) { uri ->
+        if (uri != null) vm.exportGpx(open = { resolver.openOutputStream(uri, "wt") }, discard = { DocumentsContract.deleteDocument(resolver, uri) })
+    }
     val trip = state.trip
     LaunchedEffect(trip?.id) {
         if (trip != null && trip.points.size >= 2) {
@@ -117,10 +132,21 @@ fun ReplayScreen(isDark: Boolean, onBack: () -> Unit, onNavigateTo: (Place) -> U
                         stringResource(R.string.replay_return), icon = Icons.Default.Navigation, style = GlassButtonStyle.Primary, modifier = Modifier.fillMaxWidth(),
                         onClick = { trip.points.lastOrNull()?.let { onNavigateTo(Place("replay-${trip.id}", trip.destinationName, null, it.point, PlaceKind.POI, "local")) } },
                     )
+                    // Export : l'utilisateur choisit l'emplacement dans le sélecteur de documents du système.
+                    if (trip.points.isNotEmpty()) GlassButton(
+                        stringResource(R.string.gpx_export), icon = Icons.Default.FileDownload, style = GlassButtonStyle.Secondary, modifier = Modifier.fillMaxWidth(),
+                        enabled = gpxExport != GpxExportState.WORKING,
+                        onClick = { vm.gpxFileName()?.let { name -> runCatching { createGpx.launch(name) }.onFailure { noPicker = true } } },
+                    )
                 }
             }
             Spacer(Modifier.height(0.dp))
         }
+    }
+    when {
+        gpxExport == GpxExportState.DONE -> GpxNoticeSheet(stringResource(R.string.gpx_export_done_title), stringResource(R.string.gpx_export_done_body), onDismiss = vm::gpxExportHandled)
+        gpxExport == GpxExportState.FAILED -> GpxNoticeSheet(stringResource(R.string.gpx_export_failed_title), stringResource(R.string.gpx_export_failed_body), onDismiss = vm::gpxExportHandled)
+        noPicker -> GpxNoticeSheet(stringResource(R.string.gpx_no_picker_title), stringResource(R.string.gpx_no_picker_body), onDismiss = { noPicker = false })
     }
 }
 

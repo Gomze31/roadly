@@ -50,6 +50,8 @@ data class RouteAttributes(
     val trafficSignals: List<Double> = emptyList(),
     /** Voies OSM parcourues (dans l'ordre, sans doublon) dont la limitation est inconnue ou ≤ 70 km/h : là où sont les ralentisseurs. */
     val slowWayIds: List<Long> = emptyList(),
+    /** Les autres voies OSM parcourues (limitation > 70 km/h), dans l'ordre et sans doublon : pas de ralentisseur, mais des passages à niveau. */
+    val fastWayIds: List<Long> = emptyList(),
 ) {
     /** Part du tracé (0..1) dont la limitation est connue. */
     val coverage: Double get() = if (totalM <= 0.0) 0.0 else (speedLimits.sumOf { it.endAlongM - it.startAlongM } / totalM).coerceIn(0.0, 1.0)
@@ -123,6 +125,7 @@ object RouteAttributesBuilder {
         val booths = ArrayList<Double>()
         val signals = ArrayList<Double>()
         val slowWays = LinkedHashSet<Long>()
+        val allWays = LinkedHashSet<Long>()
         var at = 0.0
         for (e in edges) {
             val start = at * scale
@@ -139,8 +142,9 @@ object RouteAttributesBuilder {
             if (e.endNodeType == "toll_booth") booths.addMerged(end, TOLL_PLAZA_MERGE_M)
             if (e.endTrafficSignal) signals.addMerged(end, SIGNAL_MERGE_M)
             if (e.wayId != null && (e.speedLimitKmh == null || e.speedLimitKmh <= SLOW_WAY_MAX_KMH)) slowWays += e.wayId
+            if (e.wayId != null) allWays += e.wayId
         }
-        return RouteAttributes(routeId, geometryTotalM, spans, gantries, booths, signals, slowWays.toList())
+        return RouteAttributes(routeId, geometryTotalM, spans, gantries, booths, signals, slowWays.toList(), allWays.filterNot { it in slowWays })
     }
 }
 

@@ -9,8 +9,10 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import fr.roadly.core.model.ScooterRouteGoal
 import fr.roadly.core.model.ScooterRoutePreferences
+import fr.roadly.core.model.ScooterRouteRequest
 import fr.roadly.core.model.TravelMode
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -35,6 +37,9 @@ interface MobilityPreferencesRepository {
     /** Enrichissement de l'analyse par les tags OSM (Overpass, une requête par itinéraire). */
     val scooterOsmEnrichment: Flow<Boolean>
     suspend fun setScooterOsmEnrichment(value: Boolean)
+    /** Préférences d'itinéraire du mode vélo, stockées à part de celles de la trottinette (clés `bicycle.`). */
+    val bicycleRoutePreferences: Flow<ScooterRoutePreferences> get() = flowOf(ScooterRouteRequest.BICYCLE_DEFAULT_PREFERENCES)
+    suspend fun setBicycleRoutePreferences(value: ScooterRoutePreferences) = Unit
 }
 
 @Singleton
@@ -88,4 +93,29 @@ class DataStoreMobilityPreferencesRepository @Inject constructor(private val sto
 
     override val scooterOsmEnrichment: Flow<Boolean> = store.data.map { it[kOsm] ?: true }
     override suspend fun setScooterOsmEnrichment(value: Boolean) { store.edit { it[kOsm] = value } }
+
+    private val kBikeGoal = stringPreferencesKey("bicycle.route.goal")
+    private val kBikeCycleways = booleanPreferencesKey("bicycle.route.prefer.cycleways")
+    private val kBikeBusy = booleanPreferencesKey("bicycle.route.avoid.busy")
+    private val kBikeUnpaved = booleanPreferencesKey("bicycle.route.avoid.unpaved")
+    private val kBikeHills = booleanPreferencesKey("bicycle.route.avoid.hills")
+    private val kBikeRough = booleanPreferencesKey("bicycle.route.avoid.rough")
+
+    override val bicycleRoutePreferences: Flow<ScooterRoutePreferences> = store.data.map { p ->
+        val d = ScooterRouteRequest.BICYCLE_DEFAULT_PREFERENCES
+        ScooterRoutePreferences(
+            goal = p[kBikeGoal]?.let { runCatching { ScooterRouteGoal.valueOf(it) }.getOrNull() } ?: d.goal,
+            preferCycleways = p[kBikeCycleways] ?: d.preferCycleways,
+            avoidBusyRoads = p[kBikeBusy] ?: d.avoidBusyRoads,
+            avoidUnpaved = p[kBikeUnpaved] ?: d.avoidUnpaved,
+            avoidSteepHills = p[kBikeHills] ?: d.avoidSteepHills,
+            avoidRoughSurfaces = p[kBikeRough] ?: d.avoidRoughSurfaces,
+        )
+    }
+    override suspend fun setBicycleRoutePreferences(value: ScooterRoutePreferences) {
+        store.edit {
+            it[kBikeGoal] = value.goal.name; it[kBikeCycleways] = value.preferCycleways; it[kBikeBusy] = value.avoidBusyRoads
+            it[kBikeUnpaved] = value.avoidUnpaved; it[kBikeHills] = value.avoidSteepHills; it[kBikeRough] = value.avoidRoughSurfaces
+        }
+    }
 }

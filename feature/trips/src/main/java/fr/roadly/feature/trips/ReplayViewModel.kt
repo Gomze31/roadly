@@ -14,9 +14,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.OutputStream
 import javax.inject.Inject
 
 /** Position rejouée : point interpolé, cap approximatif, vitesse enregistrée. */
@@ -30,6 +34,8 @@ data class ReplayUiState(
     val speed: Int = 1,
     val frame: ReplayFrame? = null,
 )
+
+enum class GpxExportState { IDLE, WORKING, DONE, FAILED }
 
 /** Rejoue un trajet enregistré : timeline (ms écoulées), lecture ×1/×2/×4/×8, position interpolée entre deux points. */
 @HiltViewModel
@@ -52,6 +58,35 @@ class ReplayViewModel @Inject constructor(savedStateHandle: SavedStateHandle, pr
     fun seek(ms: Long) { elapsed.value = ms.coerceIn(0L, durationMs()) }
     fun setSpeed(x: Int) { speed.value = x.coerceIn(1, 8) }
     fun togglePlay() { if (playing.value) pause() else play() }
+
+    private val _gpxExport = MutableStateFlow(GpxExportState.IDLE)
+    /** Export GPX du trajet affiché : en cours, écrit, ou échec. */
+    val gpxExport: StateFlow<GpxExportState> = _gpxExport.asStateFlow()
+
+    /** Nom de fichier proposé au sélecteur de documents ; null tant que le trajet n'est pas chargé ou s'il n'a aucun point. */
+    fun gpxFileName(): String? = trip.value?.takeIf { it.points.isNotEmpty() }?.let { GpxWriter.fileName(it) }
+
+    /**
+     * Écrit le trajet en GPX dans le document créé par l'utilisateur ([open] = `ContentResolver.openOutputStream`). En cas d'échec,
+     * [discard] retire le document resté vide ou incomplet.
+     */
+    fun exportGpx(open: () -> OutputStream?, discard: () -> Unit) {
+        val t = trip.value ?: return
+        if (_gpxExport.value == GpxExportState.WORKING) return
+        _gpxExport.value = GpxExportState.WORKING
+        viewModelScope.launch {
+            _gpxExport.value = withContext(Dispatchers.IO) {
+                val written = runCatching {
+                    val stream = open() ?: return@runCatching false
+                    stream.bufferedWriter(Charsets.UTF_8).use { GpxWriter.write(t, it) }
+                    true
+                }.getOrDefault(false)
+                if (written) GpxExportState.DONE else { runCatching(discard); GpxExportState.FAILED }
+            }
+        }
+    }
+
+    fun gpxExportHandled() { _gpxExport.value = GpxExportState.IDLE }
 
     private fun durationMs(): Long = trip.value?.points?.lastOrNull()?.tMs ?: 0L
 

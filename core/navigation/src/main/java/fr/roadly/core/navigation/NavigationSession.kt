@@ -228,7 +228,11 @@ class NavigationSession @Inject constructor(
         // changement d'itinéraire effaçait le parcours déjà fait.
         if (!(alreadyGuiding && sameDestination)) tripRecorder.begin(name ?: option.label, clock.nowMs())
         if (scooter != null) {
-            tripRecorder.setContext(TripContext(TravelMode.ELECTRIC_SCOOTER, scooter.request.profile.id.takeIf { it != 0L }, scooter.batteryPct?.roundToInt()))
+            // Vélo : ni fiche ni batterie à rattacher au trajet.
+            tripRecorder.setContext(
+                if (scooter.bicycle) TripContext(TravelMode.BICYCLE)
+                else TripContext(TravelMode.ELECTRIC_SCOOTER, scooter.request.profile.id.takeIf { it != 0L }, scooter.batteryPct?.roundToInt()),
+            )
         }
         location.setGuidanceActive(true)
         serviceController.start()
@@ -311,7 +315,8 @@ class NavigationSession @Inject constructor(
         val scooter: ScooterGuidanceConfig?,
         initialAnalysis: ScooterRouteAnalysis?,
     ) {
-        private val estimator = scooter?.let { ScooterRangeEstimator(it.request.profile, it.calibration) }
+        /** Modèle d'autonomie : trottinette seulement (un vélo n'a pas de batterie à suivre). */
+        private val estimator = scooter?.takeIf { !it.bicycle }?.let { ScooterRangeEstimator(it.request.profile, it.calibration) }
         /** Coordinateur trottinette du tracé courant (remplacé après un recalcul). */
         private var coordinator: ScooterNavigationCoordinator? = scooter?.let { newCoordinator(route, initialAnalysis, it.batteryPct, null) }
         private var scooterUi: ScooterNavigationUiState? = null
@@ -344,6 +349,9 @@ class NavigationSession @Inject constructor(
         private val announcedCurves = HashSet<Double>()
         private var bumpsAlong: List<Double> = emptyList()
         private val announcedBumps = HashSet<Double>()
+        /** Passages à niveau du tracé courant (abscisses) ; ceux déjà annoncés. */
+        private var crossingsAlong: List<Double> = emptyList()
+        private val announcedCrossings = HashSet<Double>()
         /** Heure de départ (heure du téléphone) : ne sert qu'à l'heure d'arrivée du premier état publié. */
         val startedAtMs = clock.nowMs()
         /**
@@ -662,10 +670,15 @@ class NavigationSession @Inject constructor(
             lightManeuvers = TrafficLightCues.indexes(r, a.trafficSignals)
             announcedBumps.clear()
             bumpsAlong = emptyList()
+            announcedCrossings.clear()
+            crossingsAlong = emptyList()
             rebuildProfileHazards(a)
             if (scooter == null) runScope.launch {
-                val bumps = try { (speedBumps.bumps(r, a) as? Outcome.Success)?.value } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
-                if (bumps != null && r.id == route.id && attributes === a) { bumpsAlong = bumps; rebuildProfileHazards(a) }
+                // Une seule requête pour les ralentisseurs et les passages à niveau ; en cas d'échec, rien n'est affiché ni annoncé.
+                val points = try { (speedBumps.points(r, a) as? Outcome.Success)?.value } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+                if (points != null && r.id == route.id && attributes === a) {
+                    bumpsAlong = points.bumps; crossingsAlong = points.levelCrossings; rebuildProfileHazards(a)
+                }
             }
 
         }
@@ -696,7 +709,22 @@ class NavigationSession @Inject constructor(
         private fun rebuildProfileHazards(a: RouteAttributes) {
             profileHazards = a.tollBooths.map { RouteHazard(HazardKind.TOLL_BOOTH, it, it) } +
                 a.trafficSignals.map { RouteHazard(HazardKind.TRAFFIC_LIGHT, it, it) } +
-                bumpsAlong.map { RouteHazard(HazardKind.SPEED_BUMP, it, it) }
+                bumpsAlong.map { RouteHazard(HazardKind.SPEED_BUMP, it, it) } +
+                crossingsAlong.map { RouteHazard(HazardKind.LEVEL_CROSSING, it, it) }
+        }
+
+        /**
+         * Passage à niveau annoncé une fois avec sa distance, ~[CROSSING_LEAD_S] s avant (entre [CROSSING_LEAD_MIN_M] et
+         * [CROSSING_LEAD_MAX_M]), au-dessus de [CROSSING_MIN_SPEED_KMH]. Message de sécurité : gardé en voix « moins bavarde ».
+         */
+        private suspend fun announceLevelCrossing(progress: RouteProgress) {
+            val speed = speedKmh ?: return
+            if (speed <= CROSSING_MIN_SPEED_KMH || crossingsAlong.isEmpty() || tracker.isOffRoute) return
+            val lead = (speed / 3.6 * CROSSING_LEAD_S).coerceIn(CROSSING_LEAD_MIN_M, CROSSING_LEAD_MAX_M)
+            val crossing = crossingsAlong.firstOrNull { it - progress.distanceAlongM in CROSSING_MIN_AHEAD_M..lead } ?: return
+            if (!announcedCrossings.add(crossing)) return
+            if (!prefs.roadHazardVoice.first()) return
+            say(SpokenPhrases.levelCrossing(crossing - progress.distanceAlongM), routeId = progress.routeId, priority = SpeechPriority.LOW)
         }
 
         /**
@@ -782,6 +810,7 @@ class NavigationSession @Inject constructor(
                 progress, route.maneuvers, speedKmh, announced,
                 scooter = scooter != null, textOverride = override, sincePreviousManeuverMs = indexChangedAtMs?.let { now - it },
                 roundaboutExitGate = route.maneuvers.getOrNull(progress.nextManeuverIndex)?.let { RoundaboutVoice.exitGate(it.type, roundaboutLive) },
+                timing = prefs.announcementTiming.first(),
             )
             if (a != null) {
                 announced += a.maneuverIndex to a.tier
@@ -792,7 +821,7 @@ class NavigationSession @Inject constructor(
             } else if (scooter == null && !tracker.isOffRoute) {
                 progressiveVoice(progress, now)
             }
-            if (c != null) scooterTick(c, progress) else { announceCurve(progress); announceBump(progress) }
+            if (c != null) scooterTick(c, progress) else { announceCurve(progress); announceBump(progress); announceLevelCrossing(progress) }
         }
 
         /**
@@ -845,6 +874,7 @@ class NavigationSession @Inject constructor(
                 carriedEnergyWh = previous?.energyUsedWh ?: 0.0,
                 carriedModelEnergyWh = previous?.modelEnergyUsedWh ?: 0.0,
                 carriedAscentM = previous?.ascentDone ?: 0.0,
+                vehicle = cfg.request.vehicle,
             )
         }
 
@@ -948,7 +978,7 @@ class NavigationSession @Inject constructor(
                     // Nouveau tracé : nouvelles abscisses, virages et zones à recalculer.
                     // Nouvelles abscisses : les zones déjà annoncées gardent leur clé (équipement), donc pas de seconde annonce.
                     hazards = emptyList(); activeZone = null; radarActive = null; radarNext = null
-                    attributes = null; routeLimitKmh = null; nextLimit = null; profileHazards = emptyList(); lightManeuvers = emptySet(); announcedCurves.clear(); bumpsAlong = emptyList()
+                    attributes = null; routeLimitKmh = null; nextLimit = null; profileHazards = emptyList(); lightManeuvers = emptySet(); announcedCurves.clear(); bumpsAlong = emptyList(); crossingsAlong = emptyList()
                     refreshScooterAfterReroute(fresh)
                     runScope.launch { loadAttributes(fresh) }
                     loadHazards()
@@ -1133,6 +1163,12 @@ class NavigationSession @Inject constructor(
         const val BUMP_LEAD_MAX_M = 150.0
         const val BUMP_MIN_AHEAD_M = 20.0
         const val BUMP_SERIES_M = 250.0
+        const val CROSSING_MIN_SPEED_KMH = 20.0
+        const val CROSSING_LEAD_S = 8.0
+        const val CROSSING_LEAD_MIN_M = 150.0
+        const val CROSSING_LEAD_MAX_M = 400.0
+        /** Plus près, l'annonce arriverait après le passage. */
+        const val CROSSING_MIN_AHEAD_M = 30.0
         const val TOPOLOGY_MAX_ATTEMPTS = 3
         const val TOPOLOGY_RETRY_MS = 5_000L
         const val LIMIT_HORIZON_MIN_M = 250.0
@@ -1160,7 +1196,18 @@ data class ScooterGuidanceConfig(
     val temperatureC: Double?,
     val calibration: fr.roadly.core.scooter.range.RangeCalibration,
     val withOsmTags: Boolean,
-)
+) {
+    /** Course à vélo : même guidage par type de voie, sans batterie, autonomie ni fiche. */
+    val bicycle: Boolean get() = request.vehicle == fr.roadly.core.model.LightVehicle.BICYCLE
+
+    companion object {
+        /** Course à vélo : rien de la trottinette (batterie, température, calibration) n'est repris. */
+        fun bicycle(preferences: fr.roadly.core.model.ScooterRoutePreferences, withOsmTags: Boolean) = ScooterGuidanceConfig(
+            fr.roadly.core.model.ScooterRouteRequest.bicycle(preferences), batteryPct = null, temperatureC = null,
+            calibration = fr.roadly.core.scooter.range.RangeCalibration(), withOsmTags = withOsmTags,
+        )
+    }
+}
 
 internal fun Tier.toStage(): AnnouncementStage = when (this) {
     Tier.FAR -> AnnouncementStage.FAR

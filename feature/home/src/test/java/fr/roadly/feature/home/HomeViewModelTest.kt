@@ -287,6 +287,142 @@ class HomeViewModelTest {
         }
         assertTrue(requests.isEmpty())
     }
+
+    // ── Temps de trajet vers Domicile / Travail ──
+
+    private val homePlace = Place("home", "Maison", "1 rue A", GeoPoint(48.90, 2.35), PlaceKind.ADDRESS, "fake")
+    private val workPlace = Place("work", "Bureau", "2 rue B", GeoPoint(48.80, 2.35), PlaceKind.ADDRESS, "fake")
+    private fun favoritesWith(home: Place?, work: Place?) = object : FavoritesRepository by favorites {
+        override fun observeHome() = flowOf(home)
+        override fun observeWork() = flowOf(work)
+    }
+    private fun TestScope.travelVm(home: Place? = homePlace, work: Place? = null, planner: fr.roadly.core.data.repository.DeparturePlanner? = null, reminders: fr.roadly.core.data.repository.DepartureReminders? = null) =
+        HomeViewModel(
+            location, favoritesWith(home, work), geocoder, connectivity, config, PermissionEvents(), session(), NoopCommunity, prefs, RouteAlternativesUseCase(routing), vehicles,
+            fr.roadly.core.data.testing.FakeDriveMemoryRepository(), routing = routing, departurePlanner = planner, reminders = reminders,
+        )
+    private fun trip(seconds: Double = 1_080.0, meters: Double = 12_000.0) =
+        Route("t", fr.roadly.core.model.RouteCosting.FASTEST, meters, seconds, listOf(GeoPoint(48.85, 2.35), homePlace.point), emptyList(), false, "fake")
+
+    @Test fun `travel time to home is requested once and shown, work undefined asks nothing`() = runTest {
+        routeResult = Outcome.Success(listOf(trip()))
+        val vm = travelVm()
+        backgroundScope.launch { vm.travelTimes.collect {} }
+        location.emit(fix(48.85, 2.35)); runCurrent()
+        assertEquals(1, requests.size)
+        assertEquals(homePlace.point, requests.single().destination)
+        assertEquals(RoutePreferences(), requests.single().preferences)
+        assertEquals(TravelTimes(home = TravelTime(1_080.0, 12_000.0)), vm.travelTimes.value)
+        // 700 m plus loin, quelques secondes après : moins de dix minutes, aucune nouvelle demande.
+        location.emit(fix(48.8563, 2.35)); runCurrent()
+        assertEquals(1, requests.size)
+        assertEquals(TravelTime(1_080.0, 12_000.0), vm.travelTimes.value.home)
+    }
+
+    @Test fun `home and work are asked one after the other, never together`() = runTest {
+        routeResult = Outcome.Success(listOf(trip()))
+        routeGate = CompletableDeferred()
+        val vm = travelVm(work = workPlace)
+        backgroundScope.launch { vm.travelTimes.collect {} }
+        location.emit(fix(48.85, 2.35)); runCurrent()
+        assertEquals("une seule demande en vol", 1, requests.size)
+        routeGate!!.complete(Unit); runCurrent()
+        assertEquals(listOf(homePlace.point, workPlace.point), requests.map { it.destination })
+        assertEquals(TravelTime(1_080.0, 12_000.0), vm.travelTimes.value.work)
+    }
+
+    @Test fun `a failed travel time shows nothing and is not retried at once`() = runTest {
+        val vm = travelVm()
+        backgroundScope.launch { vm.travelTimes.collect {} }
+        location.emit(fix(48.85, 2.35)); runCurrent()
+        location.emit(fix(48.8563, 2.35)); runCurrent()
+        assertEquals(1, requests.size)
+        assertEquals(TravelTimes(), vm.travelTimes.value)
+    }
+
+    @Test fun `a place closer than 500 m asks nothing`() = runTest {
+        routeResult = Outcome.Success(listOf(trip()))
+        val vm = travelVm()
+        backgroundScope.launch { vm.travelTimes.collect {} }
+        location.emit(fix(48.8975, 2.35)); runCurrent() // ≈ 280 m du domicile
+        assertTrue(requests.isEmpty())
+        assertEquals(TravelTimes(), vm.travelTimes.value)
+    }
+
+    @Test fun `leaving the screen cancels the request in flight and it still counts in the budget`() = runTest {
+        routeResult = Outcome.Success(listOf(trip()))
+        routeGate = CompletableDeferred()
+        val vm = travelVm()
+        val screen = backgroundScope.launch { vm.travelTimes.collect {} }
+        location.emit(fix(48.85, 2.35)); runCurrent()
+        assertEquals(1, requests.size)
+        screen.cancel(); runCurrent()
+        routeGate!!.complete(Unit); runCurrent()
+        backgroundScope.launch { vm.travelTimes.collect {} }; runCurrent()
+        assertEquals(1, requests.size)
+        assertNull(vm.travelTimes.value.home)
+    }
+
+    // ── Rappel « Il est temps de partir » ──
+
+    private class MemoryReminderStore : fr.roadly.core.data.repository.DepartureReminderStore {
+        val state = MutableStateFlow<fr.roadly.core.data.repository.DepartureReminder?>(null)
+        override val reminder = state
+        override suspend fun save(reminder: fr.roadly.core.data.repository.DepartureReminder) { state.value = reminder }
+        override suspend fun clear() { state.value = null }
+    }
+    private object NoScheduler : fr.roadly.core.data.repository.DepartureReminderScheduler {
+        override fun schedule(reminder: fr.roadly.core.data.repository.DepartureReminder) = Unit
+        override fun cancel() = Unit
+    }
+
+    @Test fun `arrive-by reminder needs the travel time, then departs one travel time before`() = runTest {
+        val planner = fr.roadly.core.data.repository.DeparturePlanner()
+        val store = MemoryReminderStore()
+        val reminders = fr.roadly.core.data.repository.DepartureReminders(store, NoScheduler, planner, backgroundScope)
+        val vm = travelVm(planner = planner, reminders = reminders)
+        backgroundScope.launch { vm.travelTimes.collect {} }
+        val arriveAt = System.currentTimeMillis() + 3 * 3_600_000L
+        vm.setDeparturePlan(fr.roadly.core.data.repository.DeparturePlan(arriveAt, arrive = true))
+        location.emit(fix(48.85, 2.35)); runCurrent() // échec du calcul : durée inconnue
+        vm.enableDepartureReminder(Shortcut.HOME, "Domicile"); runCurrent()
+        assertEquals(ReminderProblem.DURATION_UNKNOWN, vm.departureReminderProblem.value)
+        assertNull(store.state.value)
+    }
+
+    @Test fun `reminder is armed from the shown travel time and cancelled when the plan changes`() = runTest {
+        routeResult = Outcome.Success(listOf(trip(seconds = 1_800.0)))
+        val planner = fr.roadly.core.data.repository.DeparturePlanner()
+        val store = MemoryReminderStore()
+        val reminders = fr.roadly.core.data.repository.DepartureReminders(store, NoScheduler, planner, backgroundScope)
+        val vm = travelVm(planner = planner, reminders = reminders)
+        backgroundScope.launch { vm.travelTimes.collect {} }
+        val arriveAt = System.currentTimeMillis() + 3 * 3_600_000L
+        vm.setDeparturePlan(fr.roadly.core.data.repository.DeparturePlan(arriveAt, arrive = true))
+        location.emit(fix(48.85, 2.35)); runCurrent()
+        vm.enableDepartureReminder(Shortcut.HOME, "Domicile"); runCurrent()
+        val r = store.state.value!!
+        assertNull(vm.departureReminderProblem.value)
+        assertEquals("Domicile", r.destinationName)
+        assertEquals(homePlace.point, r.destination)
+        assertEquals(arriveAt - 1_800_000L, r.departAtEpochMs)
+        assertEquals(arriveAt - 1_800_000L - 600_000L, r.notifyAtEpochMs)
+        vm.setDeparturePlan(null); runCurrent()
+        assertNull(store.state.value)
+    }
+
+    @Test fun `a departure in less than ten minutes is explained, nothing is armed`() = runTest {
+        val planner = fr.roadly.core.data.repository.DeparturePlanner()
+        val store = MemoryReminderStore()
+        val reminders = fr.roadly.core.data.repository.DepartureReminders(store, NoScheduler, planner, backgroundScope)
+        val vm = travelVm(planner = planner, reminders = reminders)
+        backgroundScope.launch { vm.travelTimes.collect {} }
+        vm.setDeparturePlan(fr.roadly.core.data.repository.DeparturePlan(System.currentTimeMillis() + 5 * 60_000L, arrive = false))
+        location.emit(fix(48.85, 2.35)); runCurrent()
+        vm.enableDepartureReminder(Shortcut.HOME, "Domicile"); runCurrent()
+        assertEquals(ReminderProblem.TOO_SOON, vm.departureReminderProblem.value)
+        assertNull(store.state.value)
+    }
 }
 
 /** Service communautaire non configuré : aucun appel. */

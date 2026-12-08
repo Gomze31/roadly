@@ -410,7 +410,7 @@ internal fun PortraitOverlay(
 private fun ScooterExtras(state: NavigationUiState, vm: NavigationViewModel) {
     val scooter = state.scooter ?: return
     var batteryDialog by remember { mutableStateOf(false) }
-    ScooterGuidancePanel(scooter, onBatteryClick = { batteryDialog = true })
+    ScooterGuidancePanel(scooter, onBatteryClick = { batteryDialog = true }, showBattery = !vm.bicycleMode)
     val reply by vm.assistantReply.collectAsStateWithLifecycle()
     reply?.let { AssistantReplyPill(it) }
     if (batteryDialog) BatteryDialog(scooter.range?.batteryNowPct?.roundToInt(), onDismiss = { batteryDialog = false }, onSave = { vm.setBattery(it); batteryDialog = false })
@@ -419,6 +419,8 @@ private fun ScooterExtras(state: NavigationUiState, vm: NavigationViewModel) {
 /** Actions trottinette : l'assistant vocal (voix), stationnement près de l'arrivée, recharge à proximité. */
 @Composable
 private fun ScooterActions(vm: NavigationViewModel) {
+    // Vélo : l'assistant (batterie, autonomie), les parkings à trottinettes et la recharge ne le concernent pas.
+    if (vm.bicycleMode) return
     val listen = rememberVoiceInput("Votre question", onText = vm::onAssistantText)
     RoundIconButton(Icons.Default.Mic, "Question vocale", onClick = listen)
     RoundIconButton(Icons.Default.LocalParking, "Stationnement trottinettes", onClick = { vm.searchPois(ScooterPoiKind.PARKING) })
@@ -575,8 +577,8 @@ private fun BottomBlock(state: NavigationUiState, vm: NavigationViewModel, onCha
         NavigationPhase.ARRIVED -> Box(measured) {
             if (vm.scooterMode) {
                 val trip by vm.lastTrip.collectAsStateWithLifecycle()
-                ScooterRecapPanel(trip, onArrivalBattery = vm::setArrivalBattery, onFinish = vm::stop)
-            } else ArrivedPanel(state.freeFlowToll, onFinish = vm::stop)
+                ScooterRecapPanel(trip, onArrivalBattery = vm::setArrivalBattery, onFinish = vm::stop, bicycle = vm.bicycleMode)
+            } else ArrivedPanel(state.freeFlowToll, vm.tripSummary.collectAsStateWithLifecycle().value, onFinish = vm::stop)
         }
         NavigationPhase.FAILED -> Box(measured) { FailedPanel(state.error, onRetry = vm::retry, onStop = vm::stop) }
         NavigationPhase.LOADING, NavigationPhase.IDLE -> GlassPanel(measured) { LoadingRow(stringResource(R.string.nav_loading)) }
@@ -615,6 +617,10 @@ private fun horizonItems(state: NavigationUiState): List<HorizonItem> {
         (it.kind != HazardKind.TRAFFIC_LIGHT || it === firstLight) && (it.kind != HazardKind.SPEED_BUMP || it === firstBump)
     }.map { h ->
         when (h.kind) {
+            HazardKind.LEVEL_CROSSING -> {
+                val what = stringResource(R.string.nav_horizon_level_crossing)
+                HorizonItem(HorizonKind.LEVEL_CROSSING, h.distanceM, "${h.distanceText} · $what", "$what dans ${h.distanceText}")
+            }
             HazardKind.SPEED_BUMP -> {
                 val what = stringResource(R.string.nav_horizon_bump)
                 HorizonItem(HorizonKind.SPEED_BUMP, h.distanceM, "${h.distanceText} · $what", "$what dans ${h.distanceText}")
@@ -745,7 +751,7 @@ private fun GpsUncertainPill() {
 }
 
 @Composable
-private fun ArrivedPanel(toll: FreeFlowTollUi?, onFinish: () -> Unit) {
+private fun ArrivedPanel(toll: FreeFlowTollUi?, tripSummary: fr.roadly.core.navigation.TripSummary?, onFinish: () -> Unit) {
     val c = LocalRoadlyColors.current
     GlassPanel(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm)) {
@@ -773,6 +779,8 @@ private fun ArrivedPanel(toll: FreeFlowTollUi?, onFinish: () -> Unit) {
                     }
                 }
             }
+            // « Votre trajet » : ordinateur de bord du guidage qui vient de finir (absent tant que le trajet n'est pas clos).
+            tripSummary?.let { TripSummaryContent(it) }
             GlassButton(stringResource(R.string.nav_finish), onClick = onFinish, style = GlassButtonStyle.Brand, modifier = Modifier.fillMaxWidth())
         }
     }

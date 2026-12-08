@@ -3,10 +3,10 @@ package fr.roadly.core.model
 /**
  * Mode de déplacement actif (sélecteur de véhicules). Chaque mode a son propre profil et ses propres préférences :
  * [CAR] et [MOTORCYCLE] utilisent le [VehicleProfile] existant, [ELECTRIC_SCOOTER] un [ElectricScooterProfile].
- * [BICYCLE] est prévu par l'architecture (même costing Valhalla que la trottinette) mais pas encore proposé.
+ * [BICYCLE] n'a ni fiche ni batterie : costing Valhalla `bicycle` avec ses propres préférences ([LightVehicle.BICYCLE]).
  */
 enum class TravelMode(val available: Boolean = true) {
-    CAR, MOTORCYCLE, ELECTRIC_SCOOTER, BICYCLE(available = false);
+    CAR, MOTORCYCLE, ELECTRIC_SCOOTER, BICYCLE;
 
     companion object {
         /** Mode par défaut quand aucun choix n'a été mémorisé : déduit du profil véhicule existant (aucune régression). */
@@ -78,9 +78,30 @@ data class ScooterRoutePreferences(
     val avoidRoughSurfaces: Boolean = true,
 )
 
-/** Demande d'itinéraire trottinette portée par [RouteRequest.scooter] ; [goal] = variante calculée. */
+/**
+ * Véhicule léger d'un itinéraire sur infrastructure cyclable. Les deux partagent l'analyse des voies, la part de pistes,
+ * le dénivelé et les paliers d'annonce ; batterie, autonomie, fiche et règle R412-43-1 ne concernent que la trottinette.
+ */
+enum class LightVehicle { ELECTRIC_SCOOTER, BICYCLE }
+
+/**
+ * Demande d'itinéraire trottinette ou vélo portée par [RouteRequest.scooter] ; [goal] = variante calculée.
+ * À vélo ([vehicle] = [LightVehicle.BICYCLE]), [profile] est une fiche vide jamais lue pour le routage ni affichée : voir [bicycle].
+ */
 data class ScooterRouteRequest(
     val profile: ElectricScooterProfile,
     val preferences: ScooterRoutePreferences,
     val goal: ScooterRouteGoal = preferences.goal,
-)
+    val vehicle: LightVehicle = LightVehicle.ELECTRIC_SCOOTER,
+) {
+    companion object {
+        /** Préférences vélo par défaut : pistes privilégiées, grands axes évités, chemins et pavés tolérés (vélo polyvalent). */
+        val BICYCLE_DEFAULT_PREFERENCES = ScooterRoutePreferences(avoidUnpaved = false, avoidRoughSurfaces = false)
+
+        /** Fiche sans aucune caractéristique : un vélo n'a ni batterie ni vitesse bridée à déclarer. */
+        private val NO_PROFILE = ElectricScooterProfile(name = "Vélo")
+
+        fun bicycle(preferences: ScooterRoutePreferences, goal: ScooterRouteGoal = preferences.goal) =
+            ScooterRouteRequest(NO_PROFILE, preferences, goal, LightVehicle.BICYCLE)
+    }
+}

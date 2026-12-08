@@ -42,6 +42,14 @@ sealed interface RouteUiState {
         val traffic: Map<String, List<fr.roadly.core.data.traffic.TrafficHit>> = emptyMap(),
         /** Véhicule électrique : batterie saisie et charge estimée à l'arrivée par itinéraire ; null = véhicule thermique ou sans profil. */
         val ev: EvRouteUi? = null,
+        /** CO₂ estimé (kg, du puits à la roue) par itinéraire ; absent = litres inconnus ou carburant sans facteur retenu. */
+        val co2Kg: Map<String, Double> = emptyMap(),
+        /** Météo prévue le long de l'itinéraire choisi, par identifiant de tracé ; absent = en cours, échec ou hors horizon. */
+        val weather: Map<String, fr.roadly.core.navigation.RouteWeatherReport> = emptyMap(),
+        /** Plan de recharge de l'itinéraire choisi (électrique, arrivée sous la réserve) ; absent = inutile, en cours ou source en échec. */
+        val chargePlan: Map<String, ChargePlanUi> = emptyMap(),
+        /** Pause conseillée sur l'itinéraire choisi (plus de deux heures) ; absent = trajet court, aucune aire connue, en cours ou échec. */
+        val restBreak: Map<String, BreakSuggestion> = emptyMap(),
     ) : RouteUiState
 }
 
@@ -54,6 +62,8 @@ data class ScooterRouteUi(
     val batteryAgeMin: Long?,
     val temperatureC: Double?,
     val osmEnrichment: Boolean,
+    /** Mode vélo : même panneau (objectif, préférences, types de voie), sans fiche, batterie, température ni autonomie. */
+    val bicycle: Boolean = false,
 )
 
 /** État exposé à l'écran : la carte est affichée dès que [styleUrl] est connu, quelle que soit la [phase]. */

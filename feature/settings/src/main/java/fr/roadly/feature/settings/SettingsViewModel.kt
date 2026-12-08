@@ -195,6 +195,10 @@ class SettingsViewModel @Inject constructor(
     /** Voix « moins bavarde ». */
     val voiceBrief: StateFlow<Boolean> = prefs.voiceBrief.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     fun setVoiceBrief(value: Boolean) { viewModelScope.launch { prefs.setVoiceBrief(value) } }
+    /** « Moment des annonces » : lu en direct par le guidage. */
+    val announcementTiming: StateFlow<fr.roadly.core.data.repository.AnnouncementTiming> =
+        prefs.announcementTiming.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), fr.roadly.core.data.repository.AnnouncementTiming.NORMAL)
+    fun setAnnouncementTiming(value: fr.roadly.core.data.repository.AnnouncementTiming) { viewModelScope.launch { prefs.setAnnouncementTiming(value) } }
 
     /** Fond de carte en photos aériennes IGN. */
     val mapAerial: StateFlow<Boolean> = prefs.mapAerial.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)

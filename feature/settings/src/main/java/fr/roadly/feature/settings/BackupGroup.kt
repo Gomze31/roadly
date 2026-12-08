@@ -62,11 +62,13 @@ private fun backupStatus(ui: BackupUi): String? = when (ui) {
     BackupUi.Working -> stringResource(R.string.settings_backup_working)
     is BackupUi.Exported -> listOfNotNull(
         stringResource(R.string.settings_backup_exported, ui.summary.favorites, ui.summary.trips),
+        ui.summary.takeIf { it.maintenance > 0 || it.fills > 0 }?.let { stringResource(R.string.settings_backup_exported_logbook, it.maintenance, it.fills) },
         ui.summary.tripsWithoutTrack.takeIf { it > 0 }?.let { stringResource(R.string.settings_backup_exported_no_track, it) },
         ui.summary.omitted.takeIf { it > 0 }?.let { stringResource(R.string.settings_backup_rows_ignored, it) },
     ).joinToString(" ")
     is BackupUi.Imported -> listOfNotNull(
         stringResource(R.string.settings_backup_imported, ui.summary.favorites, ui.summary.tripsAdded, ui.summary.tripsAlreadyPresent),
+        ui.summary.takeIf { it.maintenance > 0 || it.fills > 0 }?.let { stringResource(R.string.settings_backup_imported_logbook, it.maintenance, it.fills) },
         ui.summary.rejectedRows.takeIf { it > 0 }?.let { stringResource(R.string.settings_backup_rows_ignored, it) },
     ).joinToString(" ")
     is BackupUi.ExportFailed -> stringResource(R.string.settings_backup_export_failed, backupError(ui.error, export = true))

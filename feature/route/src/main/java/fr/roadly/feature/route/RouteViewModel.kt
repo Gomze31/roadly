@@ -48,6 +48,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -83,15 +84,24 @@ class RouteViewModel @Inject constructor(
     private val tripPreferences: fr.roadly.core.data.repository.TripPreferences? = null,
     /** Bornes rapides IRVE le long du tracé ; null (tests existants) = fonction absente. */
     private val chargersAlong: fr.roadly.core.navigation.ChargersAlongRoute? = null,
+    /** Météo prévue le long de la variante choisie ; null (tests existants) = pas de pastille météo. */
+    private val routeWeather: fr.roadly.core.navigation.RouteWeatherProvider? = null,
+    /** Lieux à proximité (parkings autour de la destination) ; null (tests existants) = action absente. */
+    private val nearbyPoi: fr.roadly.core.geocoding.NearbyPoiProvider? = null,
 ) : ViewModel() {
 
     // Arguments lus par nom de champ de RouteRoute : c'est ce que fait toRoute(), mais sans
     // passer par Bundle (indisponible en test unitaire JVM sans Robolectric).
-    private val destName: String = savedStateHandle.get<String>("destName").orEmpty()
-    private val destination = GeoPoint(
+    /** Destination demandée à l'ouverture : elle reste connue quand un parking proche devient l'arrivée du trajet. */
+    private val originalDestName: String = savedStateHandle.get<String>("destName").orEmpty()
+    private val originalDestination = GeoPoint(
         requireNotNull(savedStateHandle.get<Double>("destLat")) { "destLat manquant" },
         requireNotNull(savedStateHandle.get<Double>("destLon")) { "destLon manquant" },
     )
+    /** Parking choisi dans « Parkings à l'arrivée » : arrivée du trajet à la place de la destination demandée ; null = aucun. */
+    private val parking = MutableStateFlow<Place?>(null)
+    private val destName: String get() = parking.value?.let { ArrivalParking.tripName(it, originalDestName) } ?: originalDestName
+    private val destination: GeoPoint get() = parking.value?.point ?: originalDestination
     /** Départ choisi par l'inversion ; null = position actuelle. */
     private val fixedOrigin: GeoPoint? = savedStateHandle.get<Double>("fromLat")?.let { lat -> savedStateHandle.get<Double>("fromLon")?.let { lon -> GeoPoint(lat, lon) } }
     /** Nom du départ affiché (« Partir de … ») ; null = « Ma position ». */
@@ -102,7 +112,8 @@ class RouteViewModel @Inject constructor(
     private val departAt = MutableStateFlow(plannedAtOpen?.takeIf { !it.arrive }?.epochMs ?: System.currentTimeMillis())
     /** Heure d'arrivée souhaitée ; null = mode « Partir à ». */
     private val arriveAt = MutableStateFlow<Long?>(plannedAtOpen?.takeIf { it.arrive }?.epochMs)
-    private val stops = MutableStateFlow<List<Place>>(emptyList())
+    /** Arrêts : vides, sauf ceux préparés pour cette destination par l'import d'une trace GPX (« Mes trajets »). */
+    private val stops = MutableStateFlow<List<Place>>(tripPreferences?.takePendingStops(destination).orEmpty().take(StopOrdering.MAX_STOPS))
     private val optimizing = MutableStateFlow(false)
     private val activeId = MutableStateFlow<String?>(null)
     private val isDark = MutableStateFlow(true)
@@ -117,14 +128,18 @@ class RouteViewModel @Inject constructor(
 
     /** Mode actif : choix mémorisé, sinon déduit du profil véhicule (aucun changement pour les profils existants). */
     private val travelMode: StateFlow<TravelMode> = combine(scooter?.mobility?.travelMode ?: flowOf(null), vehicleRepo.profile) { saved, profile ->
-        saved?.takeIf { it.available && (scooter != null || it != TravelMode.ELECTRIC_SCOOTER) } ?: TravelMode.derivedFrom(profile)
+        saved?.takeIf { it.available && (scooter != null || (it != TravelMode.ELECTRIC_SCOOTER && it != TravelMode.BICYCLE)) } ?: TravelMode.derivedFrom(profile)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, TravelMode.CAR)
 
     private data class ScooterInputs(
         val profile: ElectricScooterProfile?, val preferences: ScooterRoutePreferences, val battery: BatteryReading?, val osm: Boolean,
+        /** Préférences du mode vélo, stockées à part de celles de la trottinette. */
+        val bicyclePreferences: ScooterRoutePreferences = ScooterRouteRequest.BICYCLE_DEFAULT_PREFERENCES,
     )
     private val scooterInputs = scooter?.let { sc ->
-        combine(sc.activeProfile, sc.mobility.scooterRoutePreferences, sc.mobility.scooterBattery, sc.mobility.scooterOsmEnrichment) { p, prefs, b, osm -> ScooterInputs(p, prefs, b, osm) }
+        combine(sc.activeProfile, sc.mobility.scooterRoutePreferences, sc.mobility.scooterBattery, sc.mobility.scooterOsmEnrichment, sc.mobility.bicycleRoutePreferences) { p, prefs, b, osm, bike ->
+            ScooterInputs(p, prefs, b, osm, bike)
+        }
     } ?: flowOf(null)
 
     private data class Params(val origin: GeoPoint?, val departAt: Long, val arriveAt: Long?, val vehicle: VehicleProfile?, val preferences: RoutePreferences, val stops: List<Place>)
@@ -140,7 +155,8 @@ class RouteViewModel @Inject constructor(
         scooter?.let { sc -> viewModelScope.launch { sc.ensureProfile() } }
         viewModelScope.launch {
             val routePrefs = tripPreferences?.effective(prefs.routePreferences) ?: prefs.routePreferences
-            val base = combine(origin, departAt, arriveAt, vehicleRepo.profile, routePrefs, stops, reload) { values ->
+            // `parking` : un parking choisi (ou retiré) change l'arrivée, les variantes sont recalculées.
+            val base = combine(origin, departAt, arriveAt, vehicleRepo.profile, routePrefs, stops, reload, parking) { values ->
                 @Suppress("UNCHECKED_CAST")
                 Params(values[0] as GeoPoint?, values[1] as Long, values[2] as Long?, values[3] as VehicleProfile?, values[4] as RoutePreferences, values[5] as List<Place>)
             }
@@ -152,6 +168,10 @@ class RouteViewModel @Inject constructor(
                     computeScooter(o, d, a, s, sIn)
                     return@collect
                 }
+                if (mode == TravelMode.BICYCLE && scooter != null) {
+                    computeBicycle(o, d, a, s, sIn)
+                    return@collect
+                }
                 computedScooter = null
                 val v = mode.motorVehicle(saved)
                 when (val r = alternatives(o, destination, v, d, p, s.map { it.point })) {
@@ -161,7 +181,9 @@ class RouteViewModel @Inject constructor(
                         if (activeId.value == null || options.none { it.route.id == activeId.value }) activeId.value = options.first().route.id
                         computedWith = p
                         computedVehicle = v
-                        computed.value = RouteUiState.Content(o, destName, options, activeId.value!!, saved != null, effectiveDepart, a, p, s)
+                        // CO₂ : seulement quand les litres sont connus (consommation saisie) et qu'un facteur existe pour le carburant.
+                        val co2 = options.mapNotNull { opt -> fr.roadly.core.routing.TripCo2.kg(opt.route, v)?.let { opt.route.id to it } }.toMap()
+                        computed.value = RouteUiState.Content(o, destName, options, activeId.value!!, saved != null, effectiveDepart, a, p, s, co2Kg = co2)
                     }
                     is Outcome.Failure -> computed.value = RouteUiState.Error(r.error)
                 }
@@ -193,6 +215,34 @@ class RouteViewModel @Inject constructor(
                 computed.value = RouteUiState.Content(
                     o, destName, options, activeId.value!!, hasVehicleProfile = true, departAtEpochMs = effectiveDepart, arriveAtEpochMs = arriveAtMs,
                     stops = stopsNow, scooter = ScooterRouteUi(profile.name, prefsNow, battery?.pct, ageMin, temperature, inp.osm),
+                )
+            }
+            is Outcome.Failure -> computed.value = RouteUiState.Error(r.error)
+        }
+    }
+
+    /**
+     * Variantes vélo : costing `bicycle` et préférences vélo. Rien de la trottinette n'est lu (fiche, batterie, température,
+     * calibration) : aucune autonomie n'est calculée ni affichée.
+     */
+    private suspend fun computeBicycle(o: GeoPoint, departAtMs: Long, arriveAtMs: Long?, stopsNow: List<Place>, inputs: ScooterInputs?) {
+        val sc = scooter ?: return
+        val inp = inputs ?: run { computed.value = RouteUiState.Error(AppError.NoResult); return }
+        val prefsNow = inp.bicyclePreferences
+        val request = ScooterRouteRequest.bicycle(prefsNow)
+        val params = ScooterRouteOptionsUseCase.Params(
+            o, destination, request.profile, prefsNow, departAtMs, stopsNow.map { it.point }, withOsmTags = inp.osm, vehicle = request.vehicle,
+        )
+        when (val r = sc.options(params)) {
+            is Outcome.Success -> {
+                val (options, effectiveDepart) = if (arriveAtMs != null) shiftToArrival(r.value, arriveAtMs) else r.value to departAtMs
+                if (activeId.value == null || options.none { it.route.id == activeId.value }) activeId.value = options.first().route.id
+                computedWith = RoutePreferences()
+                computedVehicle = null
+                computedScooter = ScooterGuidanceConfig.bicycle(prefsNow, inp.osm)
+                computed.value = RouteUiState.Content(
+                    o, destName, options, activeId.value!!, hasVehicleProfile = true, departAtEpochMs = effectiveDepart, arriveAtEpochMs = arriveAtMs,
+                    stops = stopsNow, scooter = ScooterRouteUi("", prefsNow, batteryPct = null, batteryAgeMin = null, temperatureC = null, osmEnrichment = inp.osm, bicycle = true),
                 )
             }
             is Outcome.Failure -> computed.value = RouteUiState.Error(r.error)
@@ -328,12 +378,172 @@ class RouteViewModel @Inject constructor(
         addStop(c.station.toPlace())
     }
 
+    /**
+     * Plan de recharge de la variante choisie, quand la charge estimée à l'arrivée passe sous la réserve : bornes rapides de tout
+     * le tracé, puis [fr.roadly.core.routing.ChargePlanner]. Vide pendant la recherche, si la source ne répond pas entièrement
+     * (un plan ne se calcule pas sur une liste partielle) ou si le plan est inutile : rien d'affiché.
+     */
+    private val chargePlans = MutableStateFlow<Map<String, ChargePlanUi>>(emptyMap())
+    private data class PlanInput(val route: fr.roadly.core.model.Route, val consumptionKwhPer100: Double, val batteryKwh: Double, val chargePct: Int, val stopIds: Set<String>)
+
+    init {
+        val finder = chargersAlong
+        if (finder != null) viewModelScope.launch {
+            combine(computed, activeId, vehicleRepo.profile, prefs.evBatteryKwh, prefs.evChargePct) { s, id, profile, kwh, pct ->
+                val content = (s as? RouteUiState.Content)?.takeIf { it.scooter == null }
+                val route = content?.options?.firstOrNull { it.route.id == (id ?: content.activeId) }?.route
+                if (route == null || profile?.fuel != fr.roadly.core.model.FuelType.ELECTRIC || kwh == null || pct == null) null
+                else PlanInput(route, profile.consumptionPer100, kwh, pct, content.stops.mapTo(HashSet()) { it.id })
+            }.distinctUntilChanged().collectLatest { input ->
+                chargePlans.value = emptyMap()
+                if (input == null) return@collectLatest
+                val plan = try { chargePlan(finder, input) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+                if (plan != null) chargePlans.value = mapOf(input.route.id to plan)
+            }
+        }
+    }
+
+    private suspend fun chargePlan(finder: fr.roadly.core.navigation.ChargersAlongRoute, input: PlanInput): ChargePlanUi? {
+        val route = input.route
+        val arrival = fr.roadly.core.routing.EvRange.arrival(route, input.consumptionKwhPer100, input.batteryKwh, input.chargePct) ?: return null
+        if (arrival.arrivalPct >= fr.roadly.core.routing.ChargePlanner.RESERVE_PCT) return null
+        val profile = fr.roadly.core.routing.EvRange.profile(route, input.consumptionKwhPer100) ?: return null
+        val lengthM = fr.roadly.core.navigation.RouteGeometry(route.geometry).totalM
+        if (lengthM <= 0.0 || lengthM > PLAN_MAX_ROUTE_M) return null
+        val found = (finder.ahead(route.geometry, 0.0, rangeM = lengthM, maxResults = PLAN_MAX_CHARGERS, perBucket = PLAN_PER_BUCKET, requireAll = true) as? Outcome.Success)?.value
+            ?: return null
+        // Abscisses des bornes (mesurées sur la géométrie) ramenées à la longueur annoncée du tracé, celle du profil d'énergie.
+        val scale = profile.totalM / lengthM
+        val candidates = found.mapIndexed { i, c ->
+            fr.roadly.core.routing.ChargeCandidate(i.toString(), c.station.name, c.aheadM * scale, c.station.maxKw, c.detourM, outOfService = c.status?.allDown == true)
+        }
+        fun plan(among: List<fr.roadly.core.routing.ChargeCandidate>) =
+            fr.roadly.core.routing.ChargePlanner.plan(profile, input.consumptionKwhPer100, input.batteryKwh, input.chargePct, among)
+        // Bornes déjà parmi les arrêts du trajet (plan ajouté, ou borne choisie à la main) : si elles suffisent, le plan s'y tient.
+        val chosen = candidates.filter { found[it.id.toInt()].station.toPlace().id in input.stopIds }
+        val result = chosen.takeIf { it.isNotEmpty() }?.let { plan(it) as? fr.roadly.core.routing.ChargePlan.Stops } ?: plan(candidates)
+        return when (result) {
+            is fr.roadly.core.routing.ChargePlan.Stops -> ChargePlanUi.Plan(result.stops.map { PlannedChargeStop(found[it.candidate.id.toInt()], it) }, result.arrivalPct, result.totalMinutes)
+            fr.roadly.core.routing.ChargePlan.Infeasible -> ChargePlanUi.Infeasible
+            else -> null
+        }
+    }
+
+    /** « Ajouter ces arrêts » : toutes les bornes du plan de la variante choisie deviennent des arrêts, dans l'ordre du trajet. */
+    fun addChargePlan() {
+        val s = computed.value as? RouteUiState.Content ?: return
+        val plan = chargePlans.value[activeId.value ?: s.activeId] as? ChargePlanUi.Plan ?: return
+        addStopsAlongRoute(plan.stops.map { it.place })
+    }
+
+    /**
+     * Pause conseillée sur la variante choisie quand elle dure plus de deux heures : aires de repos et de services proches du
+     * tracé ([RestStops]). Vide pendant la recherche, sans aire connue vers les deux heures de conduite, ou en cas d'échec.
+     */
+    private val restBreaks = MutableStateFlow<Map<String, BreakSuggestion>>(emptyMap())
+
+    init {
+        val provider = nearbyPoi
+        if (provider != null) viewModelScope.launch {
+            combine(computed, activeId) { s, id ->
+                val content = (s as? RouteUiState.Content)?.takeIf { it.scooter == null }
+                content?.options?.firstOrNull { it.route.id == (id ?: content.activeId) }?.let { it.route to content.departAtEpochMs }
+            }.distinctUntilChanged().collectLatest { target ->
+                restBreaks.value = emptyMap()
+                val (route, departAtMs) = target ?: return@collectLatest
+                if (!RestStops.needsBreak(route)) return@collectLatest
+                val suggestion = try { RestStops.find(provider, route, departAtMs) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+                if (suggestion != null) restBreaks.value = mapOf(route.id to suggestion)
+            }
+        }
+    }
+
+    /** L'aire choisie devient un arrêt, à sa place dans l'ordre du trajet. */
+    fun addRestArea(a: RestAreaAhead) = addStopsAlongRoute(listOf(a.place))
+
+    /**
+     * Ajoute [places] aux arrêts, chacun avant le premier arrêt existant situé plus loin sur la variante choisie (l'ordre des
+     * arrêts déjà posés ne change pas). Tout ou rien : si la limite d'arrêts ne permet pas de tout ajouter, rien n'est ajouté.
+     */
+    private fun addStopsAlongRoute(places: List<Place>) {
+        val current = stops.value
+        val fresh = places.distinctBy { it.id }.filter { p -> current.none { it.id == p.id } }
+        if (fresh.isEmpty() || current.size + fresh.size > StopOrdering.MAX_STOPS) return
+        val s = computed.value as? RouteUiState.Content
+        val geo = s?.options?.firstOrNull { it.route.id == (activeId.value ?: s.activeId) }?.route?.geometry?.takeIf { it.size >= 2 }?.let { fr.roadly.core.navigation.RouteGeometry(it) }
+        fun along(p: Place) = geo?.project(p.point)?.alongM ?: Double.MAX_VALUE
+        val merged = current.toMutableList()
+        for (p in fresh.sortedBy { along(it) }) {
+            val at = merged.indexOfFirst { along(it) > along(p) }
+            if (at < 0) merged += p else merged.add(at, p)
+        }
+        stops.value = merged
+    }
+
+    /**
+     * Météo le long de la variante choisie, à l'heure de passage à chaque point. Redemandée quand la variante ou l'heure de départ
+     * change (le fournisseur garde les valeurs 15 minutes) ; null pendant la requête, en cas d'échec ou hors horizon : rien d'affiché.
+     */
+    private val weatherReports = MutableStateFlow<Map<String, fr.roadly.core.navigation.RouteWeatherReport>>(emptyMap())
+
+    init {
+        val provider = routeWeather
+        if (provider != null) viewModelScope.launch {
+            combine(computed, activeId) { s, id ->
+                val content = (s as? RouteUiState.Content)?.takeIf { it.scooter == null }
+                content?.options?.firstOrNull { it.route.id == (id ?: content.activeId) }?.let { it.route to content.departAtEpochMs }
+            }.distinctUntilChanged().collectLatest { target ->
+                weatherReports.value = emptyMap()
+                val (route, departAtMs) = target ?: return@collectLatest
+                val report = try { provider.along(route, departAtMs) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+                if (report != null) weatherReports.value = mapOf(route.id to report)
+            }
+        }
+    }
+
+    private val _parkings = MutableStateFlow<ParkingUi>(ParkingUi.Hidden)
+    val parkingUi: StateFlow<ParkingUi> = _parkings
+    private var parkingJob: kotlinx.coroutines.Job? = null
+    val parkingsAvailable: Boolean get() = nearbyPoi != null
+    /** Destination demandée, tant qu'un parking la remplace comme arrivée (repère sur la carte) ; null sinon. */
+    val parkedFor: Place? get() = parking.value?.let { Place("dest-origin", originalDestName, null, originalDestination, fr.roadly.core.model.PlaceKind.ADDRESS, "local") }
+
+    /** Parkings autour de la destination demandée (et non autour du parking déjà choisi), du plus proche au plus éloigné. */
+    fun loadParkings() {
+        val provider = nearbyPoi ?: return
+        parkingJob?.cancel()
+        _parkings.value = ParkingUi.Loading
+        parkingJob = viewModelScope.launch {
+            _parkings.value = when (val r = provider.nearby(fr.roadly.core.geocoding.PoiCategory.PARKING, originalDestination)) {
+                is Outcome.Success -> ParkingUi.Content(ArrivalParking.sorted(r.value, originalDestination), parking.value?.id, originalDestName)
+                is Outcome.Failure -> ParkingUi.Error(r.error)
+            }
+        }
+    }
+
+    fun dismissParkings() { parkingJob?.cancel(); _parkings.value = ParkingUi.Hidden }
+
+    /** Le parking devient l'arrivée du trajet (« Parking X, pour <destination> ») : les variantes sont recalculées jusqu'à lui. */
+    fun chooseParking(p: ParkingNearArrival) {
+        dismissParkings()
+        parking.value = p.place
+    }
+
+    /** Retour à la destination demandée. */
+    fun clearParking() {
+        dismissParkings()
+        parking.value = null
+    }
+
     val uiState: StateFlow<RouteScreenState> = combine(combine(computed, activeId, isDark, config.config, optimizing) { s, id, dark, cfg, opt ->
         val phase = if (s is RouteUiState.Content) s.copy(activeId = id ?: s.activeId, optimizing = opt) else s
         RouteScreenState(styleUrl = if (dark) cfg.mapStyleDarkUrl else cfg.mapStyleLightUrl, phase = phase)
-    }, travelMode, assistantReply, combine(dangerZoneCounts, zfeCrossings, trafficHits) { d, z, t -> Triple(d, z, t) }, combine(identities, evInfo) { i, e -> i to e }) { st, mode, reply, zones, idsEv ->
-        val (ids, ev) = idsEv
-        val phase = (st.phase as? RouteUiState.Content)?.copy(dangerZones = zones.first, zfe = zones.second, traffic = zones.third, identities = ids, ev = ev) ?: st.phase
+    }, travelMode, assistantReply, combine(dangerZoneCounts, zfeCrossings, trafficHits) { d, z, t -> Triple(d, z, t) }, combine(identities, evInfo, weatherReports, chargePlans, restBreaks) { i, e, w, plans, breaks -> Triple(i, e, w) to (plans to breaks) }) { st, mode, reply, zones, extras ->
+        val (ids, ev, weather) = extras.first
+        val (plans, breaks) = extras.second
+        val phase = (st.phase as? RouteUiState.Content)?.copy(
+            dangerZones = zones.first, zfe = zones.second, traffic = zones.third, identities = ids, ev = ev, weather = weather, chargePlan = plans, restBreak = breaks,
+        ) ?: st.phase
         st.copy(phase = phase, travelMode = mode, scooterAvailable = scooter != null, assistantReply = reply)
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RouteScreenState())
@@ -344,7 +554,12 @@ class RouteViewModel @Inject constructor(
         if (!mode.available) return
         viewModelScope.launch { sc.mobility.setTravelMode(mode) }
     }
-    fun setScooterPreferences(value: ScooterRoutePreferences) { scooter?.let { sc -> viewModelScope.launch { sc.mobility.setScooterRoutePreferences(value) } } }
+    /** Objectif et préférences du panneau : ceux du vélo en mode vélo, ceux de la trottinette sinon (jamais mélangés). */
+    fun setScooterPreferences(value: ScooterRoutePreferences) {
+        val sc = scooter ?: return
+        val bicycle = travelMode.value == TravelMode.BICYCLE
+        viewModelScope.launch { if (bicycle) sc.mobility.setBicycleRoutePreferences(value) else sc.mobility.setScooterRoutePreferences(value) }
+    }
     /** Saisie manuelle du niveau de batterie (Roadly n'est pas connecté à la trottinette). */
     fun setBattery(pct: Int?) {
         val sc = scooter ?: return
@@ -401,9 +616,12 @@ class RouteViewModel @Inject constructor(
         )
     }
 
-    /** Favori correspondant à la destination (même point à [FAVORITE_MATCH_M] près, l'écran ne reçoit pas l'identifiant du lieu). */
+    /**
+     * Favori correspondant à la destination (même point à [FAVORITE_MATCH_M] près, l'écran ne reçoit pas l'identifiant du lieu).
+     * L'étoile reste celle de la destination demandée, même quand un parking proche devient l'arrivée du trajet.
+     */
     private val matchingFavorite: StateFlow<Place?> = (favorites?.observeAll() ?: flowOf(emptyList()))
-        .map { list -> list.firstOrNull { it.point.distanceTo(destination) <= FAVORITE_MATCH_M } }
+        .map { list -> list.firstOrNull { it.point.distanceTo(originalDestination) <= FAVORITE_MATCH_M } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     /** null = favoris indisponibles (pas d'étoile). */
     val isFavorite: StateFlow<Boolean?> = matchingFavorite.map { fav -> if (favorites == null) null else fav != null }
@@ -413,9 +631,9 @@ class RouteViewModel @Inject constructor(
         val repo = favorites ?: return
         viewModelScope.launch {
             repo.toggle(matchingFavorite.value ?: Place(
-                "fav:%.5f,%.5f".format(java.util.Locale.ROOT, destination.lat, destination.lon),
-                destName.ifBlank { "%.5f, %.5f".format(java.util.Locale.ROOT, destination.lat, destination.lon) },
-                null, destination, fr.roadly.core.model.PlaceKind.COORDINATES, "local",
+                "fav:%.5f,%.5f".format(java.util.Locale.ROOT, originalDestination.lat, originalDestination.lon),
+                originalDestName.ifBlank { "%.5f, %.5f".format(java.util.Locale.ROOT, originalDestination.lat, originalDestination.lon) },
+                null, originalDestination, fr.roadly.core.model.PlaceKind.COORDINATES, "local",
             ))
         }
     }
@@ -459,6 +677,11 @@ class RouteViewModel @Inject constructor(
     companion object {
         /** Distance sous laquelle un favori est considéré comme la destination affichée. */
         const val FAVORITE_MATCH_M = 30.0
+        /** Plan de recharge : au-delà de cette longueur, la recherche de bornes n'est pas lancée (trop de zones à interroger). */
+        const val PLAN_MAX_ROUTE_M = 1_200_000.0
+        const val PLAN_MAX_CHARGERS = 320
+        /** Bornes gardées par tranche de 15 km : assez pour qu'une borne hors service ait une remplaçante. */
+        const val PLAN_PER_BUCKET = 4
 
         /** Départ = arrivée souhaitée − durée du plus rapide ; chaque option reçoit l'arrivée correspondante. */
         internal fun shiftToArrival(options: List<RouteOption>, arriveAtMs: Long): Pair<List<RouteOption>, Long> {

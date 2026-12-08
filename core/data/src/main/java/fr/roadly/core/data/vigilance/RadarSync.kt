@@ -18,6 +18,7 @@ import fr.roadly.core.radar.RadarQuality
 import fr.roadly.core.radar.RadarSources
 import fr.roadly.core.radar.RadarStatus
 import kotlinx.coroutines.CancellationException
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -197,12 +198,18 @@ class RadarSync(
             val o = e as? JsonObject ?: return@mapNotNull null
             val format = (o["format"] as? JsonPrimitive)?.content?.lowercase()
             val url = (o["url"] as? JsonPrimitive)?.content ?: return@mapNotNull null
-            if (format != "csv" || !url.startsWith("https://")) return@mapNotNull null
+            if (format != "csv" || !isOfficialHost(url)) return@mapNotNull null
             Resource(url, (o["last_modified"] as? JsonPrimitive)?.content)
         }.maxByOrNull { it.modified.orEmpty() }
     }.getOrNull()
 
     companion object {
+        /** Une ressource annoncée par l'API n'est suivie que si elle est servie en https par data.gouv.fr. */
+        internal fun isOfficialHost(url: String): Boolean {
+            val u = url.toHttpUrlOrNull() ?: return false
+            return u.isHttps && (u.host == "data.gouv.fr" || u.host.endsWith(".data.gouv.fr"))
+        }
+
         const val MIN_RADARS = 1_000
         const val MIN_KEEP_RATIO = 0.7
     }

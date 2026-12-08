@@ -20,4 +20,10 @@ class ProviderConfigTest {
         assertThrows(IllegalArgumentException::class.java) { ProviderConfig.DEFAULT.copy(valhallaBaseUrl = "asset://valhalla").normalized() }
         assertThrows(IllegalArgumentException::class.java) { ProviderConfig.DEFAULT.copy(mapStyleLightUrl = "asset://").normalized() }
     }
+
+    @Test fun `a cleartext http server or style is refused`() {
+        assertThrows(IllegalArgumentException::class.java) { ProviderConfig.DEFAULT.copy(valhallaBaseUrl = "http://valhalla.example.org").normalized() }
+        assertThrows(IllegalArgumentException::class.java) { ProviderConfig.DEFAULT.copy(photonBaseUrl = "http://192.168.1.10:2322").normalized() }
+        assertThrows(IllegalArgumentException::class.java) { ProviderConfig.DEFAULT.copy(mapStyleDarkUrl = "http://tiles.example.org/style.json").normalized() }
+    }
 }

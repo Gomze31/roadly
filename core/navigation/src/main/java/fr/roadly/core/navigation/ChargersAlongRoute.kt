@@ -67,21 +67,33 @@ data class StationStatus(val known: Int, val outOfService: Int, val free: Int?, 
 class ChargersAlongRoute(private val stations: ChargingStationProvider, private val nowMs: () -> Long) {
     @Inject constructor(stations: ChargingStationProvider) : this(stations, System::currentTimeMillis)
 
-    suspend fun ahead(geometry: List<GeoPoint>, fromAlongM: Double, minKw: Int = MIN_KW, rangeM: Double = RANGE_M): Outcome<List<ChargerAhead>> {
+    /**
+     * [maxResults] / [perBucket] : taille de la liste rendue (un plan de recharge sur tout le trajet en demande plus que la feuille).
+     * [requireAll] : une seule zone en échec rend un échec, au lieu d'une liste partielle (un plan ne se calcule pas sur des bornes
+     * manquantes).
+     */
+    suspend fun ahead(
+        geometry: List<GeoPoint>, fromAlongM: Double, minKw: Int = MIN_KW, rangeM: Double = RANGE_M,
+        maxResults: Int = MAX_RESULTS, perBucket: Int = PER_BUCKET, requireAll: Boolean = false,
+    ): Outcome<List<ChargerAhead>> {
         if (geometry.size < 2) return Outcome.Failure(AppError.NoResult)
         val geo = RouteGeometry(geometry)
         val end = minOf(geo.totalM, fromAlongM + rangeM)
         val samples = generateSequence(fromAlongM + SAMPLE_STEP_M / 2) { it + SAMPLE_STEP_M }.takeWhile { it < end + SAMPLE_STEP_M / 2 }
             .map { geo.pointAt(minOf(it, end)) }.toList()
+        // Au plus [MAX_PARALLEL] requêtes à la fois (un long trajet compte des dizaines de zones).
+        val gate = kotlinx.coroutines.sync.Semaphore(MAX_PARALLEL)
         val results = coroutineScope {
             samples.map { p ->
                 async {
+                    gate.acquire()
                     try { stations.fastIn(box(p), minKw) } catch (e: CancellationException) { throw e } catch (e: Exception) {
                         Outcome.Failure(AppError.Unknown(e.message))
-                    }
+                    } finally { gate.release() }
                 }
             }.awaitAll()
         }
+        if (requireAll) results.firstNotNullOfOrNull { (it as? Outcome.Failure)?.error }?.let { return Outcome.Failure(it) }
         val found = results.flatMap { (it as? Outcome.Success)?.value.orEmpty() }
         if (found.isEmpty()) {
             return results.firstNotNullOfOrNull { (it as? Outcome.Failure)?.error }?.let { Outcome.Failure(it) } ?: Outcome.Success(emptyList())
@@ -100,8 +112,8 @@ class ChargersAlongRoute(private val stations: ChargingStationProvider, private 
         // Répartition sur tout le trajet : les 2 bornes les plus puissantes par tranche de [BUCKET_M] (en ville, des dizaines de
         // bornes se suivent ; sans cela, la liste s'arrêterait au premier quartier).
         val top = out.groupBy { (it.aheadM / BUCKET_M).toInt() }.toSortedMap().values
-            .flatMap { bucket -> bucket.sortedWith(compareByDescending<ChargerAhead> { it.station.maxKw }.thenBy { it.detourM }).take(PER_BUCKET) }
-            .take(MAX_RESULTS)
+            .flatMap { bucket -> bucket.sortedWith(compareByDescending<ChargerAhead> { it.station.maxKw }.thenBy { it.detourM }).take(perBucket.coerceAtLeast(1)) }
+            .take(maxResults.coerceAtLeast(1))
         // Dernier état publié : facultatif (une erreur laisse la liste sans état) ; les stations entièrement hors service passent à la fin.
         val statuses = try {
             (stations.status(top.flatMap { it.station.pdcIds }) as? Outcome.Success)?.value.orEmpty()
@@ -132,5 +144,6 @@ class ChargersAlongRoute(private val stations: ChargingStationProvider, private 
         private val motorwayArea = Regex("""(?i)\baire\b|\bA ?\d{1,3}\b""")
         const val BUCKET_M = 15_000.0
         const val PER_BUCKET = 2
+        const val MAX_PARALLEL = 8
     }
 }

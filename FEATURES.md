@@ -2,7 +2,7 @@
 
 Référentiel : `docs/SILLAXE-ANALYSE.md` (fonctions vérifiées sur les pages publiques de Sillaxe) et `docs/BENCHMARK-SILLAXE.md` (sources de données et contraintes). Statuts : **non commencée** · **en cours** · **fonctionnelle** · **bloquée** (dépend d'une source externe non configurée). « Palier Sillaxe » = gratuit (G) ou Sillaxe+ (+) chez Sillaxe ; Roadly ne reproduit pas le modèle économique, l'information sert à prioriser.
 
-Mise à jour : 2026-11-16 (voiture électrique : autonomie et bornes rapides, voix moins bavarde). Auparavant : 2026-11-09 (photos aériennes IGN, ralentisseurs, le plus économe, repères « au feu », virages serrés annoncés, péage annoncé, feux, routes fermées contournées). Auparavant : 2026-11-05 (passe 1.0 : profil de route, conduite libre, péage en flux libre, véhicule garé — voir `docs/ROADLY-1.0.md`). Auparavant : 2026-10-31 (LOT 1 design system). La matrice de parité complète avec Sillaxe est dans `docs/suivi/SILLAXE_PARITY.md` (référence pour les lots suivants) ; le design system est décrit dans `docs/DESIGN-SYSTEM.md`.
+Mise à jour : 2026-12-09 (voir la section « Passe du 2026-12-09 » en fin de fichier ; quand elle contredit une ligne plus ancienne, elle fait foi). Auparavant : 2026-11-16 (voiture électrique : autonomie et bornes rapides, voix moins bavarde). Auparavant : 2026-11-09 (photos aériennes IGN, ralentisseurs, le plus économe, repères « au feu », virages serrés annoncés, péage annoncé, feux, routes fermées contournées). Auparavant : 2026-11-05 (passe 1.0 : profil de route, conduite libre, péage en flux libre, véhicule garé — voir `docs/ROADLY-1.0.md`). Auparavant : 2026-10-31 (LOT 1 design system). La matrice de parité complète avec Sillaxe est dans `docs/suivi/SILLAXE_PARITY.md` (référence pour les lots suivants) ; le design system est décrit dans `docs/DESIGN-SYSTEM.md`.
 
 État de la Phase 2 : code livré, 224 tests unitaires (JVM) et 3 tests instrumentés passent. Vérifié sur HONOR Magic 8 Pro (Android 17) **à l'arrêt** : démarrage du guidage, service de premier plan, notification et son action « Arrêter », voix et focus audio, écran maintenu allumé, refus de `POST_NOTIFICATIONS` sans plantage. **Non vérifié en conduite** : recalcul, paliers d'annonces, arrivée, « GPS perdu ».
 
@@ -243,3 +243,27 @@ Détail, sources et limites : `docs/SCOOTER.md`. « Code livré » = compilé et
 | Vérification des releases GitHub (à l'ouverture ≤ 1/30 min, ou manuelle) | en cours | Dépôt privé : jeton fine-grained lecture seule, chiffré (Keystore) ; testé JVM |
 | Téléchargement, contrôle SHA-256, installation PackageInstaller | en cours | Confirmation Android ; sans confirmation possible ensuite (Android 12+) ; non vérifié sur appareil |
 | Publication automatique (tag `v*` → APK signé + `update.json`) | en cours | Workflow non encore exécuté ; secrets de signature à créer (`docs/UPDATES.md`) |
+
+## Passe du 2026-12-09
+
+Toutes ces fonctions sont couvertes par des tests JVM et compilent dans l'application ; **aucune n'a été essayée sur un téléphone ni sur route**.
+
+| Fonction | Statut | Notes |
+|---|---|---|
+| Moment des annonces (plus tôt / normal / plus tard) | fonctionnelle | Réglages › Voix ; facteurs 1,3 / 1 / 0,75 ; le palier « maintenant » ne descend pas sous 40 m |
+| Alerte passage à niveau | fonctionnelle | OpenStreetMap via Overpass (requête vérifiée sur un serveur réel) ; voix au-dessus de 20 km/h ; Horizon |
+| Météo du trajet | fonctionnelle | Open-Meteo, à l'heure de passage ; rien au-delà de 16 jours ni en cas d'échec |
+| CO₂ estimé du trajet | fonctionnelle | Variante choisie seulement |
+| Parkings à l'arrivée | fonctionnelle | Distance à vol d'oiseau jusqu'à la destination |
+| Export et import GPX | fonctionnelle | GPX 1.1 ; 5 Mo et 200 000 points au plus ; jusqu'à 8 points de passage à l'import |
+| Mode vélo | fonctionnelle | Valhalla `bicycle` ; pas dans Android Auto ; non essayé contre un serveur réel |
+| Plan de recharge (voiture électrique) | fonctionnelle | Bornes IRVE ≥ 50 kW ; charge jusqu'à 80 % ; puissance acceptée plafonnée à 100 kW ; temps de détour non compté |
+| Pause conseillée, aires du trajet | fonctionnelle | Trajets de plus de 2 h ; aire entre 1 h 15 et 2 h 45 de conduite |
+| Temps vers domicile / travail | fonctionnelle | Sans trafic ; une requête par lieu toutes les 10 min ou 500 m |
+| Rappel de départ | en cours | Depuis l'accueil, pour le domicile et le travail seulement ; alarme inexacte ; non réarmée au redémarrage du téléphone |
+| Ordinateur de bord, bilan du trajet | fonctionnelle | Conduite libre et arrivée d'un guidage voiture ; rien en mémoire durable |
+| Conduite souple (freinages appuyés) | fonctionnelle | Estimation GPS, masquée si la mesure est trop partielle |
+| Horaires d'ouverture, téléphone, site | fonctionnelle | Lieux OpenStreetMap ; jours fériés et dates en texte brut |
+| Dix catégories de lieux en plus | fonctionnelle | Pas de synonymes vocaux |
+| Recherche « Sur mon trajet » | en cours | Pendant le guidage seulement, 60 km devant |
+| Carnet du véhicule (entretien, pleins) | fonctionnelle | DataStore, inclus dans la sauvegarde ; dates saisies au clavier |

@@ -101,6 +101,9 @@ interface UserPreferencesRepository {
     /** Voix « moins bavarde » : ni annonce anticipée hors voies rapides, ni messages d'information (sécurité inchangée). */
     val voiceBrief: Flow<Boolean> get() = kotlinx.coroutines.flow.flowOf(false)
     suspend fun setVoiceBrief(value: Boolean) = Unit
+    /** « Moment des annonces » : distances d'annonce des manœuvres avancées, normales ou retardées. */
+    val announcementTiming: Flow<AnnouncementTiming> get() = kotlinx.coroutines.flow.flowOf(AnnouncementTiming.NORMAL)
+    suspend fun setAnnouncementTiming(value: AnnouncementTiming) = Unit
     /** Fond de carte en photos aériennes de l'IGN (sinon le plan). */
     val mapAerial: Flow<Boolean> get() = kotlinx.coroutines.flow.flowOf(false)
     suspend fun setMapAerial(value: Boolean) = Unit
@@ -175,6 +178,7 @@ class DataStoreUserPreferencesRepository @Inject constructor(private val store: 
     private val kRoadHazardVoice = booleanPreferencesKey("coach.road.hazard.voice")
     private val kMapAerial = booleanPreferencesKey("map.aerial")
     private val kVoiceBrief = booleanPreferencesKey("voice.brief")
+    private val kAnnouncementTiming = stringPreferencesKey("voice.announcement.timing")
     private val kEvBattery = androidx.datastore.preferences.core.doublePreferencesKey("ev.battery.kwh")
     private val kEvCharge = androidx.datastore.preferences.core.intPreferencesKey("ev.charge.pct")
     private val kRainLimit = booleanPreferencesKey("rain.lowers.limit")
@@ -236,6 +240,8 @@ class DataStoreUserPreferencesRepository @Inject constructor(private val store: 
     override suspend fun setRoadHazardVoice(value: Boolean) { store.edit { it[kRoadHazardVoice] = value } }
     override val voiceBrief: Flow<Boolean> = store.data.map { it[kVoiceBrief] ?: false }
     override suspend fun setVoiceBrief(value: Boolean) { store.edit { it[kVoiceBrief] = value } }
+    override val announcementTiming: Flow<AnnouncementTiming> = store.data.map { AnnouncementTiming.fromKey(it[kAnnouncementTiming]) }
+    override suspend fun setAnnouncementTiming(value: AnnouncementTiming) { store.edit { it[kAnnouncementTiming] = value.key } }
     override val mapAerial: Flow<Boolean> = store.data.map { it[kMapAerial] ?: false }
     override suspend fun setMapAerial(value: Boolean) { store.edit { it[kMapAerial] = value } }
     override val evBatteryKwh: Flow<Double?> = store.data.map { it[kEvBattery] }

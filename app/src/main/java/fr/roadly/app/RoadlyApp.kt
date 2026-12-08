@@ -13,6 +13,7 @@ import javax.inject.Inject
 class RoadlyApp : Application() {
     @Inject lateinit var vigilance: VigilanceRepository
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
+    @Inject lateinit var departureReminderWatcher: DepartureReminderGuidanceWatcher
 
     override fun onCreate() {
         super.onCreate()
@@ -21,5 +22,7 @@ class RoadlyApp : Application() {
         fr.roadly.core.map.OfflineStyleBridge.install(this)
         // Zones de vigilance : base locale remplie au premier lancement puis rafraîchie tous les 30 jours ; un échec réseau est silencieux.
         appScope.launch { runCatching { vigilance.refreshIfStale(System.currentTimeMillis()) } }
+        // Rappel « Il est temps de partir » : rétabli après un arrêt du processus, annulé dès qu'un guidage démarre.
+        departureReminderWatcher.start()
     }
 }

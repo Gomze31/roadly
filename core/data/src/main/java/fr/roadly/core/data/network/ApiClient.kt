@@ -38,6 +38,18 @@ class ApiClient @Inject constructor(
     private companion object {
         /** Durée maximale (s) d'un appel vers un hôte limité, connexion et lecture comprises. */
         const val THROTTLED_CALL_TIMEOUT_S = 15L
+
+        /**
+         * Taille maximale d'une réponse, en octets décompressés. Le plus gros fichier légitime (périmètres nationaux des ZFE,
+         * liste des radars) reste loin en dessous ; au-delà, la réponse est refusée plutôt que chargée en mémoire
+         * (serveur défaillant ou hostile, bombe de décompression).
+         */
+        const val MAX_BODY_BYTES = 48L * 1024 * 1024
+
+        fun readBounded(body: okhttp3.ResponseBody): String {
+            if (body.source().request(MAX_BODY_BYTES + 1)) throw IOException("Réponse trop volumineuse")
+            return body.string()
+        }
     }
 
     /** [retryRateLimited] faux : un HTTP 429 est rendu tout de suite (appelant qui tient son propre retrait, voir [postForm]). */
@@ -96,7 +108,7 @@ class ApiClient @Inject constructor(
             // Instance publique : durée totale bornée. Sans cela, une réponse qui s'étire (20 s de lecture par bloc reçu) gardait
             // l'unique créneau du limiteur et un recalcul abandonnait à 10 s sans jamais être parti.
             client.newCall(request).also { if (throttled) it.timeout().timeout(THROTTLED_CALL_TIMEOUT_S, java.util.concurrent.TimeUnit.SECONDS) }.await().use { resp ->
-                val text = resp.body?.string().orEmpty()
+                val text = resp.body?.let(::readBounded).orEmpty()
                 // Instance publique saturée ou indisponible : tout le processus se met en retrait, pas seulement cet appel.
                 if (throttled && (resp.code == 429 || resp.code == 503)) {
                     limiter.pause(retryAfterMs(resp.headers, System.currentTimeMillis()) ?: ValhallaRateLimiter.DEFAULT_BACKOFF_MS, resp.code)

@@ -2,6 +2,7 @@ package fr.roadly.core.scooter.routing
 
 import fr.roadly.core.model.ComfortLevel
 import fr.roadly.core.model.ElectricScooterProfile
+import fr.roadly.core.model.LightVehicle
 import fr.roadly.core.model.ScooterRouteGoal
 import fr.roadly.core.model.ScooterRouteRequest
 import fr.roadly.core.model.SuspensionType
@@ -64,6 +65,8 @@ object ScooterRoutingProfile {
      * (Valhalla interdirait alors totalement ces voies et pourrait ne plus trouver d'itinéraire).
      */
     fun costingOptions(req: ScooterRouteRequest, regulation: ScooterRegulation = ScooterRegulations.DEFAULT): Map<String, Any> {
+        // Vélo : son propre profil, sans rien de la fiche trottinette (calcul, analyse des voies et recalcul passent tous ici).
+        if (req.vehicle == LightVehicle.BICYCLE) return BicycleRoutingProfile.costingOptions(req)
         val prefs = req.preferences
         val sens = sensitivity(req.profile)
         var useRoads = when (req.goal) {

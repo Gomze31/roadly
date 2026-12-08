@@ -20,6 +20,8 @@ import fr.roadly.core.model.FuelType
 import fr.roadly.core.model.Place
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -51,6 +53,10 @@ class SearchViewModel @Inject constructor(
     private val prefs: fr.roadly.core.data.repository.UserPreferencesRepository? = null,
     private val trip: fr.roadly.core.data.repository.TripPreferences? = null,
     private val departure: fr.roadly.core.data.repository.DeparturePlanner? = null,
+    /** Horaires, téléphone et site du lieu sélectionné ; null dans les tests existants. */
+    private val placeDetails: fr.roadly.core.geocoding.PlaceDetailsProvider? = null,
+    /** Guidage en cours (« Sur mon trajet », « Ajouter un arrêt ») ; null dans les tests existants. */
+    private val route: ActiveRouteSource? = null,
 ) : ViewModel() {
 
     // ── Options du trajet, choisies avant la destination ──
@@ -103,13 +109,33 @@ class SearchViewModel @Inject constructor(
     // Compteur de relance : permet de rejouer la même requête (le distinctUntilChanged l'ignorerait sinon).
     private val retryTick = MutableStateFlow(0)
 
-    private data class Request(val query: String, val category: PoiCategory?)
+    // ── Fiche du lieu : horaires, téléphone, site ──
+    private val selectedDetails = MutableStateFlow<fr.roadly.core.geocoding.PlaceDetails?>(null)
+    private var detailsJob: kotlinx.coroutines.Job? = null
+
+    // ── « Sur mon trajet » : seulement pendant un guidage ──
+    private val routeActive = (route?.active ?: kotlinx.coroutines.flow.flowOf(false)).distinctUntilChanged()
+    private val alongRoute = MutableStateFlow(false)
+    private val addingStopId = MutableStateFlow<String?>(null)
+    private val addStopFailed = MutableStateFlow(false)
+
+    private data class Extras(val details: fr.roadly.core.geocoding.PlaceDetails?, val routeActive: Boolean, val alongRoute: Boolean, val addingStopId: String?, val addStopFailed: Boolean)
+    private val extras = combine(selectedDetails, routeActive, alongRoute, addingStopId, addStopFailed) { d, active, along, adding, failed ->
+        Extras(d, active, along && active, adding, failed)
+    }
+
+    /** [retry] distingue deux demandes identiques (relance) ; [along] = catégorie cherchée le long du trajet. */
+    private data class Request(val query: String, val category: PoiCategory?, val along: Boolean = false, val retry: Int = 0)
 
     // `combine` attend une première valeur de chaque flux : la requête débounçée démarre vide pour ne pas retarder les catégories.
-    private val rawResults = combine(query.debounce(300).onStart { emit("") }.distinctUntilChanged(), category, retryTick) { q, cat, _ -> Request(q.trim(), cat) }
+    private val rawResults = combine(
+        query.debounce(300).onStart { emit("") }.distinctUntilChanged(), category, retryTick, combine(alongRoute, routeActive) { a, b -> a && b },
+    ) { q, cat, tick, along -> Request(q.trim(), cat, along && cat != null, tick) }
         .distinctUntilChanged()
         .flatMapLatest { r ->
+            val onRoute = if (r.along && r.category != null) route?.current() else null
             when {
+                onRoute != null && r.category != null -> alongFlow(r.category, onRoute)
                 r.category == PoiCategory.FUEL -> fuelFlow()
                 r.category != null -> nearbyFlow(r.category)
                 else -> searchFlow(r.query)
@@ -125,8 +151,9 @@ class SearchViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<SearchUiState> = combine(
-        query, results, recents.observe(), favorites.observeAll(), online, selected, selectedIsFavorite, selectedDistance, category, fuel, fuelSort,
+        query, results, recents.observe(), favorites.observeAll(), online, selected, selectedIsFavorite, selectedDistance, category, fuel, fuelSort, extras,
     ) { values ->
+        val extra = values[11] as Extras
         @Suppress("UNCHECKED_CAST")
         val here = location.lastKnown?.point
         SearchUiState(
@@ -143,6 +170,11 @@ class SearchViewModel @Inject constructor(
             hereLon = here?.lon,
             fuel = values[9] as FuelType,
             fuelSort = values[10] as FuelSort,
+            selectedDetails = extra.details,
+            routeActive = extra.routeActive,
+            alongRoute = extra.alongRoute,
+            addingStopId = extra.addingStopId,
+            addStopFailed = extra.addStopFailed,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState())
 
@@ -187,6 +219,59 @@ class SearchViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Catégorie le long du trajet en cours : lieux à moins de 1,5 km du tracé restant, dans l'ordre où on les rencontre.
+     * Stations-service : prix officiels d'abord (même recherche que « stations sur le trajet » du guidage), lieux OSM en repli.
+     */
+    private fun alongFlow(cat: PoiCategory, onRoute: ActiveRoute) = flow {
+        if (!online.value) { emit(SearchResults.Error(AppError.Network)); return@flow }
+        emit(SearchResults.Loading)
+        if (cat == PoiCategory.FUEL) {
+            val priced = fr.roadly.core.navigation.FuelAlongRoute(fuelStations).ahead(onRoute.geometry, onRoute.alongM, fuel.first(), AlongRoute.RANGE_M)
+            if (priced is Outcome.Success && priced.value.isNotEmpty()) {
+                val byId = priced.value.sortedBy { it.aheadM }.associateBy { it.station.toPlace().id }
+                emit(SearchResults.Content(
+                    byId.values.map { it.station.toPlace() }, cat, byId.mapValues { it.value.station },
+                    ahead = byId.mapValues { (_, s) -> PlaceAhead(s.station.toPlace(), s.aheadM, s.offsetM) }, alongRoute = true,
+                ))
+                return@flow
+            }
+        }
+        val found = ArrayList<Place>()
+        var failure: AppError? = null
+        var answered = false
+        // Trois cercles à la fois au plus : le serveur public n'est pas sollicité en rafale.
+        for (chunk in AlongRoute.samples(onRoute.geometry, onRoute.alongM).chunked(3)) {
+            val results = kotlinx.coroutines.coroutineScope {
+                chunk.map { p -> async { nearby.nearbyWithin(cat, p, AlongRoute.SAMPLE_RADIUS_KM, AlongRoute.PER_SAMPLE) } }.awaitAll()
+            }
+            for (r in results) when (r) {
+                is Outcome.Success -> { answered = true; found += r.value }
+                is Outcome.Failure -> failure = failure ?: r.error
+            }
+        }
+        val error = failure
+        if (!answered && error != null) { emit(SearchResults.Error(error)); return@flow }
+        val ahead = AlongRoute.ahead(onRoute.geometry, onRoute.alongM, found)
+        emit(SearchResults.Content(ahead.map { it.place }, cat, ahead = ahead.associateBy { it.place.id }, alongRoute = true))
+    }
+
+    /** Puce « Sur mon trajet » (proposée pendant un guidage). */
+    fun onAlongRoute(on: Boolean) { alongRoute.value = on }
+
+    /** Ajoute [place] aux arrêts du guidage en cours ; [onAdded] est appelé une fois l'itinéraire recalculé. */
+    fun onAddStop(place: Place, onAdded: () -> Unit) {
+        val r = route ?: return
+        if (addingStopId.value != null) return
+        addingStopId.value = place.id
+        addStopFailed.value = false
+        viewModelScope.launch {
+            runCatching { recents.record(place) }
+            val added = try { r.addStop(place) is Outcome.Success } finally { addingStopId.value = null }
+            if (added) onAdded() else addStopFailed.value = true
+        }
+    }
+
     fun onQueryChange(value: String) { category.value = null; query.value = value }
 
     fun onClear() { query.value = ""; category.value = null }
@@ -206,12 +291,20 @@ class SearchViewModel @Inject constructor(
             // Une erreur de stockage ne doit pas faire planter l'app.
             runCatching { recents.record(place) }
         }
+        // Horaires, téléphone, site : une requête par lieu (gardée en mémoire) ; sans réponse, la fiche reste telle quelle.
+        detailsJob?.cancel()
+        selectedDetails.value = null
+        val provider = placeDetails ?: return
+        detailsJob = viewModelScope.launch {
+            val d = provider.details(place)?.takeUnless { it.isEmpty }
+            if (selected.value?.id == place.id) selectedDetails.value = d
+        }
     }
 
     /** Station liée au lieu sélectionné (prix, services), si la liste courante en contient. */
     fun stationFor(place: Place): FuelStation? = (uiState.value.results as? SearchResults.Content)?.stations?.get(place.id)
 
-    fun onDismissPlace() { selected.value = null }
+    fun onDismissPlace() { selected.value = null; detailsJob?.cancel(); selectedDetails.value = null }
 
     fun onToggleFavorite() {
         val p = selected.value ?: return

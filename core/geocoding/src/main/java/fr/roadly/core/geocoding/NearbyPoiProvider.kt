@@ -24,12 +24,28 @@ enum class PoiCategory(val osmTags: List<String>, val radiusKm: Int) {
     PARKING(listOf("amenity:parking"), 2),
     REST_AREA(listOf("highway:rest_area", "highway:services"), 30),
     RESTAURANT(listOf("amenity:restaurant"), 2),
+    SUPERMARKET(listOf("shop:supermarket"), 5),
+    BAKERY(listOf("shop:bakery"), 2),
+    PHARMACY(listOf("amenity:pharmacy"), 5),
+    TOILETS(listOf("amenity:toilets"), 2),
+    ATM(listOf("amenity:atm"), 2),
+    HOTEL(listOf("tourism:hotel"), 5),
+    CAR_REPAIR(listOf("shop:car_repair"), 10),
+    CAR_WASH(listOf("amenity:car_wash"), 10),
+    HOSPITAL(listOf("amenity:hospital"), 20),
+    CAFE(listOf("amenity:cafe"), 2),
 }
 
 /** Lieux d'une catégorie autour d'un point, triés du plus proche au plus éloigné. */
 interface NearbyPoiProvider {
     val id: String
     suspend fun nearby(category: PoiCategory, near: GeoPoint, limit: Int = 25): Outcome<List<Place>>
+
+    /**
+     * Comme [nearby], dans un rayon choisi par l'appelant (recherche le long d'un trajet : un cercle par portion du tracé).
+     * Par défaut, le rayon de la catégorie : un fournisseur qui ne sait pas le changer reste correct, seulement plus large.
+     */
+    suspend fun nearbyWithin(category: PoiCategory, near: GeoPoint, radiusKm: Int, limit: Int = 25): Outcome<List<Place>> = nearby(category, near, limit)
 }
 
 /** Photon `/reverse` avec `radius` (km) et filtres `osm_tag` : données © contributeurs OpenStreetMap (ODbL), fair-use. */
@@ -41,15 +57,18 @@ class PhotonNearbyPoiProvider @Inject constructor(
 ) : NearbyPoiProvider {
     override val id = "photon"
 
-    override suspend fun nearby(category: PoiCategory, near: GeoPoint, limit: Int): Outcome<List<Place>> {
+    override suspend fun nearby(category: PoiCategory, near: GeoPoint, limit: Int): Outcome<List<Place>> =
+        nearbyWithin(category, near, category.radiusKm, limit)
+
+    override suspend fun nearbyWithin(category: PoiCategory, near: GeoPoint, radiusKm: Int, limit: Int): Outcome<List<Place>> {
         val base = config.config.first().photonBaseUrl
         val url = "$base/reverse".toHttpUrlOrNull()?.newBuilder()
             ?: return Outcome.Failure(AppError.ProviderUnavailable(id))
         val request = url
             .addQueryParameter("lat", near.lat.toQueryString())
             .addQueryParameter("lon", near.lon.toQueryString())
-            .addQueryParameter("radius", category.radiusKm.toString())
-            .addQueryParameter("limit", limit.toString())
+            .addQueryParameter("radius", radiusKm.coerceIn(1, MAX_RADIUS_KM).toString())
+            .addQueryParameter("limit", limit.coerceIn(1, MAX_LIMIT).toString())
             .addQueryParameter("lang", "fr")
             .apply { category.osmTags.forEach { addQueryParameter("osm_tag", it) } }
             .build()
@@ -73,5 +92,11 @@ class PhotonNearbyPoiProvider @Inject constructor(
         Outcome.Success(places.sortedBy { it.point.distanceTo(near) })
     } catch (e: Exception) {
         Outcome.Failure(AppError.Parse(e.message ?: "photon"))
+    }
+
+    private companion object {
+        /** Bornes des valeurs envoyées au serveur, quel que soit l'appelant. */
+        const val MAX_RADIUS_KM = 50
+        const val MAX_LIMIT = 50
     }
 }

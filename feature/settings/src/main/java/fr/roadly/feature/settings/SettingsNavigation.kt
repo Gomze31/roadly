@@ -9,10 +9,10 @@ import kotlinx.serialization.Serializable
 @Serializable data class SettingsRoute(val section: String? = null)
 
 /** [onOpenTrips] : historique des trajets et Replay (feature:trips). */
-fun NavGraphBuilder.settingsScreen(onBack: () -> Unit, onOpenTrips: () -> Unit = {}, onOpenProfile: () -> Unit = {}, onOpenPremium: () -> Unit = {}, onOpenAssistance: () -> Unit = {}, onOpenRadar: () -> Unit = {}) {
+fun NavGraphBuilder.settingsScreen(onBack: () -> Unit, onOpenTrips: () -> Unit = {}, onOpenProfile: () -> Unit = {}, onOpenPremium: () -> Unit = {}, onOpenAssistance: () -> Unit = {}, onOpenRadar: () -> Unit = {}, onOpenLogbook: () -> Unit = {}) {
     composable<SettingsRoute> { entry ->
         val route = entry.toRoute<SettingsRoute>()
-        SettingsScreen(onBack = onBack, initialSection = route.section, onOpenTrips = onOpenTrips, onOpenProfile = onOpenProfile, onOpenPremium = onOpenPremium, onOpenAssistance = onOpenAssistance, onOpenRadar = onOpenRadar)
+        SettingsScreen(onBack = onBack, initialSection = route.section, onOpenTrips = onOpenTrips, onOpenProfile = onOpenProfile, onOpenPremium = onOpenPremium, onOpenAssistance = onOpenAssistance, onOpenRadar = onOpenRadar, onOpenLogbook = onOpenLogbook)
     }
 }
 

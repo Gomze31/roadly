@@ -56,6 +56,7 @@ import fr.roadly.feature.settings.SettingsPage
 import fr.roadly.feature.settings.assistanceScreen
 import fr.roadly.feature.settings.premiumScreen
 import fr.roadly.feature.settings.settingsScreen
+import fr.roadly.feature.settings.vehicleLogbookScreen
 import fr.roadly.feature.trips.ProfileRoute
 import fr.roadly.feature.trips.ReplayRoute
 import fr.roadly.feature.trips.profileScreen
@@ -151,12 +152,14 @@ fun RoadlyNavHost(
             onSwap = { r -> nav.navigate(r) { popUpTo<RouteRoute> { inclusive = true } } },
             onSearchFuel = { nav.navigate(SearchRoute(category = fr.roadly.core.geocoding.PoiCategory.FUEL.name)) },
         )
-        settingsScreen(onBack = { nav.popBackStack() }, onOpenTrips = { nav.navigate(TripsRoute) }, onOpenProfile = { nav.navigate(ProfileRoute) }, onOpenPremium = { nav.navigate(PremiumRoute) }, onOpenAssistance = { nav.navigate(AssistanceRoute) }, onOpenRadar = { nav.navigate(RadarSettingsRoute) })
+        settingsScreen(onBack = { nav.popBackStack() }, onOpenTrips = { nav.navigate(TripsRoute) }, onOpenProfile = { nav.navigate(ProfileRoute) }, onOpenPremium = { nav.navigate(PremiumRoute) }, onOpenAssistance = { nav.navigate(AssistanceRoute) }, onOpenRadar = { nav.navigate(RadarSettingsRoute) }, onOpenLogbook = { nav.navigate(fr.roadly.feature.settings.VehicleLogbookRoute) { launchSingleTop = true } })
+        // Carnet du véhicule (entretien, pleins) : ouvert depuis Réglages › Véhicule et depuis « Mon profil ».
+        vehicleLogbookScreen(onBack = { nav.popBackStack() })
         radarSettingsScreen(onBack = { nav.popBackStack() })
         premiumScreen(onBack = { nav.popBackStack() })
         assistanceScreen(onBack = { nav.popBackStack() })
-        tripsScreen(onBack = { nav.popBackStack() }, onOpenTrip = { id -> nav.navigate(ReplayRoute(id)) })
-        profileScreen(onBack = { nav.popBackStack() }, onOpenTrips = { nav.navigate(TripsRoute) })
+        tripsScreen(onBack = { nav.popBackStack() }, onOpenTrip = { id -> nav.navigate(ReplayRoute(id)) }, onFollowTrack = { p -> nav.navigate(RouteRoute(p.point.lat, p.point.lon, p.name)) { popUpTo(HomeRoute) } })
+        profileScreen(onBack = { nav.popBackStack() }, onOpenTrips = { nav.navigate(TripsRoute) }, onOpenLogbook = { nav.navigate(fr.roadly.feature.settings.VehicleLogbookRoute) { launchSingleTop = true } })
         replayScreen(isDark = isDark, onBack = { nav.popBackStack() }, onNavigateTo = { p -> nav.navigate(RouteRoute(p.point.lat, p.point.lon, p.name)) { popUpTo(HomeRoute) } })
         freeDriveScreen(isDark = isDark, onExit = { if (!nav.popBackStack(HomeRoute, inclusive = false)) nav.navigate(HomeRoute) })
         navigationScreen(

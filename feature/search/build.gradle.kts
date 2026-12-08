@@ -21,6 +21,8 @@ dependencies {
     implementation(project(":core:location"))
     implementation(project(":core:geocoding"))
     implementation(project(":core:routing"))
+    // « Sur mon trajet » : tracé du guidage en cours et ajout d'un arrêt.
+    implementation(project(":core:navigation"))
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation(libs.hilt.navigation.compose)

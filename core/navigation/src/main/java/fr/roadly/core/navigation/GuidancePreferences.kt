@@ -1,5 +1,6 @@
 package fr.roadly.core.navigation
 
+import fr.roadly.core.data.repository.AnnouncementTiming
 import fr.roadly.core.data.repository.GuidanceDefaults
 import fr.roadly.core.data.repository.UserPreferencesRepository
 import kotlinx.coroutines.CancellationException
@@ -26,6 +27,7 @@ internal class GuidancePreferences(prefs: UserPreferencesRepository) {
     val limitDropVoice: Flow<Boolean> = prefs.limitDropVoice.orLastKnown(true)
     val breakReminder: Flow<Boolean> = prefs.breakReminder.orLastKnown(true)
     val roadHazardVoice: Flow<Boolean> = prefs.roadHazardVoice.orLastKnown(true)
+    val announcementTiming: Flow<AnnouncementTiming> = prefs.announcementTiming.orLastKnown(AnnouncementTiming.NORMAL)
 }
 
 /** Rend la dernière valeur lue (ou [default]) quand la lecture échoue ; le flux se termine alors au lieu de lever. */

@@ -98,7 +98,7 @@ fun TravelMode.label(): String = when (this) {
     TravelMode.BICYCLE -> "Vélo"
 }
 
-/** Sélecteur de mode de déplacement ; le vélo est prévu par l'architecture mais pas encore proposé (« Bientôt »). */
+/** Sélecteur de mode de déplacement : voiture, moto, trottinette, vélo. Un mode non proposé ([TravelMode.available] faux) resterait grisé, avec « Bientôt ». */
 @Composable
 fun TravelModeSelector(selected: TravelMode, onSelect: (TravelMode) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(RoadlySpacing.s)) {

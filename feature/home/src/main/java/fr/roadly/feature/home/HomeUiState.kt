@@ -25,6 +25,9 @@ data class HomeUiState(
     val speedKmh: Double? get() = fix?.speedMps?.let { it * 3.6 }
 }
 
+/** Raison pour laquelle le rappel de départ n'a pas pu être posé. */
+enum class ReminderProblem { NOTIFICATIONS_OFF, DURATION_UNKNOWN, TOO_SOON }
+
 /** E3 : étape de la reprise proposée par l'accueil. */
 enum class ResumePhase { OFFER, ROUTING, FAILED }
 
