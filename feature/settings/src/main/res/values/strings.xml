@@ -31,17 +31,17 @@
     <string name="settings_section_about">À propos</string>
     <string name="settings_section_about_sub">Version, licences, sources des données</string>
     <string name="settings_page_vehicle">Mon véhicule</string>
-    <string name="settings_page_vehicle_sub">Type, carburant, consommation, gabarit, Crit\'Air</string>
+    <string name="settings_page_vehicle_sub">Type, carburant, gabarit, permis probatoire, pluie</string>
     <string name="settings_page_scooter">Trottinette électrique</string>
     <string name="settings_page_scooter_sub">Profil, batterie, préférences d\'itinéraire</string>
     <string name="settings_page_guidance">Carte et guidage</string>
     <string name="settings_page_guidance_sub">Vue au départ, vue 3D des carrefours, analyse des voies</string>
     <string name="settings_page_routes">Préférences d\'itinéraire</string>
     <string name="settings_page_routes_sub">Péages, autoroutes, ferries</string>
-    <string name="settings_page_speed">Vitesse et pauses</string>
-    <string name="settings_page_speed_sub">Tolérance, baisses de limitation, pluie, rappel de pause</string>
+    <string name="settings_page_speed">Survitesse et dangers de la route</string>
+    <string name="settings_page_speed_sub">Seuil, alerte sonore, ralentisseurs, passages à niveau, pause</string>
     <string name="settings_page_voice">Annonces vocales</string>
-    <string name="settings_page_voice_sub">Voix, volume, son de dépassement</string>
+    <string name="settings_page_voice_sub">Ce que Roadly annonce, moment des annonces, volume</string>
     <string name="settings_page_ai">Commandes vocales</string>
     <string name="settings_page_ai_sub">Ce que vous pouvez dire au micro</string>
     <string name="settings_section_community">Communauté</string>
@@ -122,8 +122,11 @@
     <string name="settings_voice_test_phrase">Dans 300 mètres, tournez à droite. Ceci est un test de la voix de guidage Roadly.</string>
 
     <string name="settings_speed_alerts">Alertes de vitesse</string>
-    <string name="settings_speed_tolerance">Tolérance avant alerte</string>
-    <string name="settings_speed_tolerance_value">+%1$d km/h</string>
+    <string name="settings_speed_tolerance">Seuil : km/h au-dessus de la limite</string>
+    <string name="settings_speed_tolerance_short">+%1$d</string>
+    <string name="settings_speed_sound_subtitle">Un son à chaque dépassement de la limite.</string>
+    <string name="settings_group_young_driver">Jeune conducteur</string>
+    <string name="settings_group_rain">Pluie</string>
     <string name="settings_speed_limit_note">La limitation n\'est connue qu\'avec un serveur Valhalla auto-hébergé (Fournisseurs). Sinon le badge affiche « — » et aucune alerte n\'est émise.</string>
 
     <string name="settings_group_trips">Trajets</string>

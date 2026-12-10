@@ -28,7 +28,8 @@ object GuidanceDefaults {
     const val SPEED_TOLERANCE_KMH = 5
     /** L'alerte sonore de dépassement est une option : désactivée par défaut. */
     const val SPEED_ALERT_SOUND = false
-    val ALLOWED_TOLERANCES_KMH = listOf(0, 5, 10)
+    /** Pas de 1 km/h jusqu'à 5 ; 10 reste accepté (ancien choix, toujours proposé). */
+    val ALLOWED_TOLERANCES_KMH = listOf(0, 1, 2, 3, 4, 5, 10)
     const val VIGILANCE_ENABLED = true
     const val VIGILANCE_SOUND = true
     const val RAIN_LOWERS_LIMIT = false
