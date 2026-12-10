@@ -122,7 +122,8 @@
     <string name="settings_voice_test_phrase">Dans 300 mètres, tournez à droite. Ceci est un test de la voix de guidage Roadly.</string>
 
     <string name="settings_speed_alerts">Alertes de vitesse</string>
-    <string name="settings_speed_tolerance">Seuil : km/h au-dessus de la limite</string>
+    <string name="settings_speed_tolerance">Seuil de survitesse</string>
+    <string name="settings_speed_tolerance_sub">En km/h au-dessus de la limite.</string>
     <string name="settings_speed_tolerance_short">+%1$d</string>
     <string name="settings_speed_sound_subtitle">Un son à chaque dépassement de la limite.</string>
     <string name="settings_group_young_driver">Jeune conducteur</string>

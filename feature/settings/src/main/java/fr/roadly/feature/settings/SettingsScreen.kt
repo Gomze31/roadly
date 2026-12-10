@@ -658,7 +658,7 @@ private fun VoiceGroup(
 @Composable
 private fun SpeedAlertGroup(toleranceKmh: Int, onSelect: (Int) -> Unit, overSpeedSound: Boolean = false, onOverSpeedSound: (Boolean) -> Unit = {}) {
     SettingsGroup(stringResource(R.string.settings_speed_alerts), footer = stringResource(R.string.settings_speed_limit_note)) {
-        ListRow(stringResource(R.string.settings_speed_tolerance), icon = Icons.Default.Speed, iconStyle = IconTileStyle.Warning, divider = false)
+        ListRow(stringResource(R.string.settings_speed_tolerance), subtitle = stringResource(R.string.settings_speed_tolerance_sub), icon = Icons.Default.Speed, iconStyle = IconTileStyle.Warning, divider = false)
         val options = GuidanceDefaults.ALLOWED_TOLERANCES_KMH
         // Sept choix sur une ligne : « +3 », l'unité est dans le titre de la ligne.
         val labels = options.associateWith { stringResource(R.string.settings_speed_tolerance_short, it) }
