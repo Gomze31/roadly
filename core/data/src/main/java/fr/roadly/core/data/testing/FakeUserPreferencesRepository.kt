@@ -52,6 +52,9 @@ class FakeUserPreferencesRepository : UserPreferencesRepository {
     val probationary = MutableStateFlow(false)
     override val probationaryLicence: Flow<Boolean> = probationary
     override suspend fun setProbationaryLicence(value: Boolean) { probationary.value = value }
+    val immediate = MutableStateFlow(false)
+    override val immediateDeparture: Flow<Boolean> = immediate
+    override suspend fun setImmediateDeparture(value: Boolean) { immediate.value = value }
     val roadHazards = MutableStateFlow(true)
     override val roadHazardVoice: kotlinx.coroutines.flow.Flow<Boolean> = roadHazards
     override suspend fun setRoadHazardVoice(value: Boolean) { roadHazards.value = value }

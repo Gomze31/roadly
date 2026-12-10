@@ -357,6 +357,10 @@ private fun SettingsPageContent(page: SettingsPage, state: SettingsUiState, vm: 
             NavigationGroup(navigation, vm)
         }
         SettingsPage.ROUTES -> {
+            val immediate by vm.immediateDeparture.collectAsStateWithLifecycle()
+            SettingsGroup(stringResource(R.string.settings_group_immediate), footer = stringResource(R.string.settings_immediate_footer)) {
+                ToggleRow(stringResource(R.string.settings_immediate), checked = immediate, onCheckedChange = vm::setImmediateDeparture, icon = Icons.Default.Navigation, subtitle = stringResource(R.string.settings_immediate_sub), divider = false)
+            }
             RoutePreferencesGroup(state.routePreferences, onTolls = vm::setAvoidTolls, onHighways = vm::setAvoidHighways, onFerries = vm::setAvoidFerries, onTunnels = vm::setAvoidTunnels, onUnpaved = vm::setAvoidUnpaved)
             val zfe by vm.zfeEnabled.collectAsStateWithLifecycle()
             SettingsGroup(stringResource(R.string.settings_group_local_rules), footer = stringResource(R.string.settings_zfe_footer)) {

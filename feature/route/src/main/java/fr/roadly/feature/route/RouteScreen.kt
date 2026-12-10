@@ -147,6 +147,9 @@ fun RouteScreen(
     // l'assistant vocal : reconnaissance vocale du système, réponse calculée sur les données du moteur.
     val listen = rememberVoiceInput("Votre question", onText = vm::onAssistantText)
 
+    // Réglage « Partir sans choisir l'itinéraire » : même chemin que le bouton de départ (autorisations comprises).
+    val immediateStart by vm.immediateStart.collectAsStateWithLifecycle()
+    LaunchedEffect(immediateStart) { if (immediateStart) { vm.consumeImmediateStart(); onStartNavigation(vm::startGuidance) } }
     LaunchedEffect(isDark) { vm.setDarkTheme(isDark) }
     LaunchedEffect(c.routeActive, c.routeInactive, c.routeCasing) { map.setRouteColors(c.routeActive.toHex(), c.routeInactive.toHex(), c.routeCasing.toHex()) }
     val phase = state.phase

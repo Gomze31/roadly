@@ -118,6 +118,8 @@ class SettingsViewModel @Inject constructor(
     val announcementMode: StateFlow<fr.roadly.core.data.repository.AnnouncementMode> =
         prefs.announcementMode.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), fr.roadly.core.data.repository.AnnouncementMode.ALL)
     fun setAnnouncementMode(value: fr.roadly.core.data.repository.AnnouncementMode) { viewModelScope.launch { prefs.setAnnouncementMode(value) } }
+    val immediateDeparture: StateFlow<Boolean> = prefs.immediateDeparture.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    fun setImmediateDeparture(value: Boolean) { viewModelScope.launch { prefs.setImmediateDeparture(value) } }
     val probationaryLicence: StateFlow<Boolean> = prefs.probationaryLicence.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     fun setProbationaryLicence(value: Boolean) { viewModelScope.launch { prefs.setProbationaryLicence(value) } }
     /** Zones à faibles émissions (frontière sur la carte, alerte selon la vignette Crit'Air). */

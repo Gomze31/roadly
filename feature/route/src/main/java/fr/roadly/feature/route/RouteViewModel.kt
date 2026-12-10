@@ -273,6 +273,10 @@ class RouteViewModel @Inject constructor(
         }
     }
 
+    /** Calcul pour lequel la vérification ZFE (resp. trafic) est terminée, avec ou sans résultat : le départ immédiat l'attend. */
+    private val zfeCheckedFor = MutableStateFlow<RouteUiState?>(null)
+    private val trafficCheckedFor = MutableStateFlow<RouteUiState?>(null)
+
     /** ZFE traversées par chaque variante, avec le verdict pour le véhicule (Crit'Air) à l'heure de départ ; vide si désactivé. */
     private val zfeCrossings = MutableStateFlow<Map<String, List<fr.roadly.core.data.zfe.ZfeCrossing>>>(emptyMap())
 
@@ -281,14 +285,15 @@ class RouteViewModel @Inject constructor(
         if (source != null) viewModelScope.launch {
             combine(computed, prefs.zfeEnabled, vehicleRepo.profile) { s, on, v -> Triple(s, on, v) }.collectLatest { (s, on, v) ->
                 zfeCrossings.value = emptyMap()
-                if (!on || s !is RouteUiState.Content || s.scooter != null) return@collectLatest
+                if (!on || s !is RouteUiState.Content || s.scooter != null) { zfeCheckedFor.value = s; return@collectLatest }
                 val rules = try { source.rules() } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
-                if (rules.isEmpty()) return@collectLatest
+                if (rules.isEmpty()) { zfeCheckedFor.value = s; return@collectLatest }
                 val at = java.time.Instant.ofEpochMilli(s.departAtEpochMs).atZone(java.time.ZoneId.systemDefault()).toLocalDateTime()
                 val cls = fr.roadly.core.data.zfe.ZfeVehicleClass.of(v?.type)
                 zfeCrossings.value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                     s.options.associate { o -> o.route.id to fr.roadly.core.data.zfe.ZfeRules.crossings(o.route.geometry, rules, cls, v?.critAir, at) }
                 }
+                zfeCheckedFor.value = s
             }
         }
     }
@@ -301,12 +306,13 @@ class RouteViewModel @Inject constructor(
         if (source != null) viewModelScope.launch {
             computed.collectLatest { s ->
                 trafficHits.value = emptyMap()
-                if (s !is RouteUiState.Content || s.scooter != null) return@collectLatest
+                if (s !is RouteUiState.Content || s.scooter != null) { trafficCheckedFor.value = s; return@collectLatest }
                 val events = try { source.events() } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
-                if (events.isEmpty()) return@collectLatest
+                if (events.isEmpty()) { trafficCheckedFor.value = s; return@collectLatest }
                 trafficHits.value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                     s.options.associate { o -> o.route.id to fr.roadly.core.data.traffic.TrafficOnRoute.along(o.route.geometry, events) }
                 }
+                trafficCheckedFor.value = s
             }
         }
     }
@@ -599,7 +605,7 @@ class RouteViewModel @Inject constructor(
     }
     fun retry() { reload.value++ }
     /** Origine choisie par appui long sur la carte quand la position est inconnue. */
-    fun setOrigin(point: GeoPoint) { origin.value = point }
+    fun setOrigin(point: GeoPoint) { originPicked = true; origin.value = point }
     val destinationPoint: GeoPoint get() = destination
 
     /**
@@ -660,6 +666,35 @@ class RouteViewModel @Inject constructor(
             }
             if (stops.value == current) stops.value = order.map { current[it] }
             optimizing.value = false
+        }
+    }
+
+    /** Vrai une fois : l'écran doit démarrer le guidage sans attendre de choix (réglage « Partir sans choisir l'itinéraire »). */
+    private val _immediateStart = MutableStateFlow(false)
+    val immediateStart: StateFlow<Boolean> = _immediateStart
+    fun consumeImmediateStart() { _immediateStart.value = false }
+    /** Départ choisi à la main sur cet écran : ce n'est plus un départ immédiat. */
+    private var originPicked = false
+
+    init {
+        viewModelScope.launch {
+            if (!prefs.immediateDeparture.first()) return@launch
+            // Premier calcul abouti seulement : un échec, ou un calcul refait après une modification, laisse l'écran affiché.
+            val content = computed.first { it !is RouteUiState.Loading && it !is RouteUiState.NoOrigin } as? RouteUiState.Content ?: return@launch
+            // Les avertissements arrivent après les itinéraires : on attend que ZFE et trafic aient répondu pour ce calcul.
+            combine(zfeCheckedFor, trafficCheckedFor) { z, t -> (zfe == null || z === content) && (traffic == null || t === content) }.first { it }
+            // Entre-temps l'écran a pu changer (autre mode, arrêt ajouté, autre itinéraire touché) : alors on ne part pas seul.
+            if (computed.value !== content || originPicked || activeId.value != content.activeId) return@launch
+            val profile = vehicleRepo.profile.first()
+            val active = content.options.firstOrNull { it.route.id == content.activeId } ?: return@launch
+            val ev = if (profile?.fuel == fr.roadly.core.model.FuelType.ELECTRIC) {
+                val kwh = prefs.evBatteryKwh.first(); val pct = prefs.evChargePct.first()
+                if (kwh != null && pct != null) fr.roadly.core.routing.EvRange.arrival(active.route, profile.consumptionPer100, kwh, pct) else null
+            } else null
+            _immediateStart.value = ImmediateDeparture.allowed(
+                content, zfeCrossings.value[content.activeId].orEmpty(), trafficHits.value[content.activeId].orEmpty(), ev,
+                planned = plannedAtOpen != null, customTrip = fixedOrigin != null || destIsMyPosition,
+            )
         }
     }
 
