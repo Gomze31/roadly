@@ -28,7 +28,9 @@ class SettingsTreeTest {
 
     @Test fun `deep links open the page above its sub-menu, unknown keys open the home`() {
         assertEquals(listOf("menu:VEHICLE", "page:VEHICLE"), SettingsStack.initial("VEHICLE"))
-        assertEquals(listOf("page:UPDATES"), SettingsStack.initial("UPDATES"))
+        assertEquals(listOf("menu:SYSTEM", "page:UPDATES"), SettingsStack.initial("UPDATES"))
+        assertEquals(listOf("page:DISPLAY"), SettingsStack.initial("DISPLAY"))
+        assertEquals(listOf("menu:COMMUNITY", "page:COMMUNITY"), SettingsStack.initial("COMMUNITY"))
         assertEquals(listOf("menu:NAVIGATION"), SettingsStack.initial("NAVIGATION"))
         assertEquals(listOf("menu:ALERTS"), SettingsStack.initial("ALERTS"))
         assertTrue(SettingsStack.initial("NOPE").isEmpty())

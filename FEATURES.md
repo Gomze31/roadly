@@ -267,3 +267,14 @@ Toutes ces fonctions sont couvertes par des tests JVM et compilent dans l'applic
 | Dix catégories de lieux en plus | fonctionnelle | Pas de synonymes vocaux |
 | Recherche « Sur mon trajet » | en cours | Pendant le guidage seulement, 60 km devant |
 | Carnet du véhicule (entretien, pleins) | fonctionnelle | DataStore, inclus dans la sauvegarde ; dates saisies au clavier |
+
+## Passe du 2026-12-10
+
+Relevé de Sillaxe 1.0.1 (22) fait sur téléphone, écran par écran (réglages, accueil, signalement, classement, recherche) ; l'écran d'itinéraires et le guidage n'ont pas été vus, la localisation du téléphone étant coupée.
+
+| Fonction | Statut | Notes |
+|---|---|---|
+| Permis probatoire | fonctionnelle | Réglages › Vitesse : 110 / 100 / 80 au lieu de 130 / 110 / 90 (R413-5), en guidage, en conduite libre et sur Android Auto ; ne se cumule pas avec la pluie ; testé JVM, non essayé sur téléphone |
+| Ce que Roadly annonce (tout / dangers / bips) | fonctionnelle | Réglages › Voix et sons, visible quand la voix est activée ; « dangers » : zones, passages à niveau, ralentisseurs, virages serrés, baisses de limitation, GPS perdu ; « bips » : un bip à la place de ces annonces, sauf fin de zone et limitations ; guidage et conduite libre ; testé JVM, non essayé sur téléphone |
+| Menu des réglages dans l'ordre de Sillaxe | fonctionnelle | Roadly+, puis Communauté, Véhicule, Itinéraire, Alertes, Voix et sons, Apparence, Système et données, puis Vos données (trajets) et l'assistance ; pas d'entrée « Mes favoris » (aucun écran dédié) ; l'intérieur des pages n'a pas changé ; vu sur téléphone |
+| Accueil : disposition de Sillaxe | fonctionnelle | La carte « Départ » et la colonne de gauche (stations, boussole, fond de carte, conduite libre) restent visibles ; le chevron ne replie que les outils de droite. Le bouton « P » enregistre la place de stationnement, puis la montre ; estompé sans position. La recherche de parkings reste dans les catégories de la recherche. Disposition vue sur téléphone ; l'enregistrement de la place n'a pas été essayé (localisation non accordée) |

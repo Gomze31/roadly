@@ -49,6 +49,9 @@ class FakeUserPreferencesRepository : UserPreferencesRepository {
     override suspend fun setVigilanceSound(value: Boolean) { vigilanceBeep.value = value }
     override val rainLowersLimit: Flow<Boolean> = rainLimit
     override suspend fun setRainLowersLimit(value: Boolean) { rainLimit.value = value }
+    val probationary = MutableStateFlow(false)
+    override val probationaryLicence: Flow<Boolean> = probationary
+    override suspend fun setProbationaryLicence(value: Boolean) { probationary.value = value }
     val roadHazards = MutableStateFlow(true)
     override val roadHazardVoice: kotlinx.coroutines.flow.Flow<Boolean> = roadHazards
     override suspend fun setRoadHazardVoice(value: Boolean) { roadHazards.value = value }
@@ -64,6 +67,9 @@ class FakeUserPreferencesRepository : UserPreferencesRepository {
     val timing = MutableStateFlow(fr.roadly.core.data.repository.AnnouncementTiming.NORMAL)
     override val announcementTiming: kotlinx.coroutines.flow.Flow<fr.roadly.core.data.repository.AnnouncementTiming> = timing
     override suspend fun setAnnouncementTiming(value: fr.roadly.core.data.repository.AnnouncementTiming) { timing.value = value }
+    val mode = MutableStateFlow(fr.roadly.core.data.repository.AnnouncementMode.ALL)
+    override val announcementMode: Flow<fr.roadly.core.data.repository.AnnouncementMode> = mode
+    override suspend fun setAnnouncementMode(value: fr.roadly.core.data.repository.AnnouncementMode) { mode.value = value }
     val aerial = MutableStateFlow(false)
     override val mapAerial: kotlinx.coroutines.flow.Flow<Boolean> = aerial
     override suspend fun setMapAerial(value: Boolean) { aerial.value = value }

@@ -53,4 +53,10 @@ object SpeedLimitRules {
         limitKmh >= 90 -> 80
         else -> limitKmh
     }
+
+    /**
+     * Permis probatoire (art. R413-5) : 110 sur les sections à 130, 100 sur celles à 110, 80 sur celles à 90. Les paliers sont
+     * ceux de la pluie et ne se cumulent pas avec elle ; une limitation déjà égale ou inférieure reste inchangée.
+     */
+    fun probationaryReduced(limitKmh: Int): Int = rainReduced(limitKmh)
 }

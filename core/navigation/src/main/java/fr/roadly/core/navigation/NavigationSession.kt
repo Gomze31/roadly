@@ -415,6 +415,7 @@ class NavigationSession @Inject constructor(
         private var vigilanceOn = GuidanceDefaults.VIGILANCE_ENABLED
         private var raining: Boolean? = null
         private var rainLowersLimit = GuidanceDefaults.RAIN_LOWERS_LIMIT
+        private var probationary = false
         private lateinit var runScope: CoroutineScope
 
         /**
@@ -453,6 +454,7 @@ class NavigationSession @Inject constructor(
                     .collect { speech.setMuted(it, VoiceChannel.GUIDANCE) }
             }
             launch { prefs.rainLowersLimit.collect { rainLowersLimit = it } }
+            launch { prefs.probationaryLicence.collect { probationary = it } }
             launch { prefs.junction3dEnabled.collect { junctionEnabled = it } }
             launch { prefs.vigilanceEnabled.collect { vigilanceOn = it; loadHazards() } }
             launch { rainWatch() }
@@ -536,12 +538,13 @@ class NavigationSession @Inject constructor(
             for (e in out.events) {
                 val voice = e.voice && settings.voice
                 when (e) {
-                    is RadarAlertEvent.PreWarning -> if (voice) say(SpokenPhrases.dangerZoneAhead(e.distanceM), routeId = progress.routeId, priority = SpeechPriority.LOW)
+                    is RadarAlertEvent.PreWarning -> if (voice) say(SpokenPhrases.dangerZoneAhead(e.distanceM), routeId = progress.routeId, priority = SpeechPriority.LOW, kind = SpeechKind.DANGER)
                     is RadarAlertEvent.Entered -> {
-                        if (voice) say(SpokenPhrases.vigilanceZone(e.speedLimitKmh), routeId = progress.routeId, priority = SpeechPriority.LOW)
+                        // Le bip d'entrée de zone (ligne suivante) tient déjà lieu de bip en mode « bips sans voix ».
+                        if (voice) say(SpokenPhrases.vigilanceZone(e.speedLimitKmh), routeId = progress.routeId, priority = SpeechPriority.LOW, kind = SpeechKind.DANGER, beepFallback = !prefs.vigilanceSound.first())
                         if (prefs.vigilanceSound.first() && !_muted.value && prefs.voiceEnabled.first()) speech.beep()
                     }
-                    is RadarAlertEvent.Exited -> if (voice && settings.announceExit) say(SpokenPhrases.DANGER_ZONE_END, routeId = progress.routeId, priority = SpeechPriority.LOW, essential = false)
+                    is RadarAlertEvent.Exited -> if (voice && settings.announceExit) say(SpokenPhrases.DANGER_ZONE_END, routeId = progress.routeId, priority = SpeechPriority.LOW, essential = false, kind = SpeechKind.DANGER, beepFallback = false)
                     // Le dépassement est déjà signalé par le bip général (checkOverSpeed) : pas de second son.
                     is RadarAlertEvent.OverSpeed -> Unit
                 }
@@ -724,7 +727,7 @@ class NavigationSession @Inject constructor(
             val crossing = crossingsAlong.firstOrNull { it - progress.distanceAlongM in CROSSING_MIN_AHEAD_M..lead } ?: return
             if (!announcedCrossings.add(crossing)) return
             if (!prefs.roadHazardVoice.first()) return
-            say(SpokenPhrases.levelCrossing(crossing - progress.distanceAlongM), routeId = progress.routeId, priority = SpeechPriority.LOW)
+            say(SpokenPhrases.levelCrossing(crossing - progress.distanceAlongM), routeId = progress.routeId, priority = SpeechPriority.LOW, kind = SpeechKind.DANGER)
         }
 
         /**
@@ -742,7 +745,7 @@ class NavigationSession @Inject constructor(
             for (b in bumpsAlong) if (b > last && b - last <= BUMP_SERIES_M) { announcedBumps += b; last = b }
             val series = last > bump
             if (!prefs.roadHazardVoice.first()) return
-            say(SpokenPhrases.speedBump(series), routeId = progress.routeId, priority = SpeechPriority.LOW)
+            say(SpokenPhrases.speedBump(series), routeId = progress.routeId, priority = SpeechPriority.LOW, kind = SpeechKind.DANGER)
         }
 
         /** Gare de péage à barrières : une annonce entre 1,2 km et 300 m avant (temps de préparer le paiement). */
@@ -772,12 +775,20 @@ class NavigationSession @Inject constructor(
             }
         }
 
-        /** Limitation affichée et utilisée pour l'alerte : abaissée par temps de pluie si l'option est active. */
+        /** La limitation de la route est abaissée par le permis probatoire (option). */
+        private fun loweredByLicence(): Boolean = probationary && speedLimitKmh?.let { SpeedLimitRules.probationaryReduced(it) != it } == true
+
+        /**
+         * Limitation affichée et utilisée pour l'alerte : abaissée par le permis probatoire, puis par temps de pluie, si ces
+         * options sont actives. Le second élément ne signale que la pluie ; le permis probatoire a [loweredByLicence].
+         */
         private fun effectiveLimit(): Pair<Int?, Boolean> {
-            val base = speedLimitKmh ?: return null to false
+            val road = speedLimitKmh ?: return null to false
+            val base = if (probationary) SpeedLimitRules.probationaryReduced(road) else road
             if (raining == true && rainLowersLimit) {
-                val reduced = SpeedLimitRules.rainReduced(base)
-                if (reduced != base) return reduced to true
+                // Les deux abaissements partent de la limitation de la route et ne se cumulent pas : 130 reste 110, jamais 100.
+                val reduced = SpeedLimitRules.rainReduced(road)
+                if (reduced < base) return reduced to true
             }
             return base to false
         }
@@ -838,7 +849,7 @@ class NavigationSession @Inject constructor(
             } ?: return
             if (!announcedCurves.add(curve.startAlongM)) return
             if (!prefs.roadHazardVoice.first()) return
-            say(SpokenPhrases.sharpCurve(curve.rightHand!!), routeId = progress.routeId, priority = SpeechPriority.LOW)
+            say(SpokenPhrases.sharpCurve(curve.rightHand!!), routeId = progress.routeId, priority = SpeechPriority.LOW, kind = SpeechKind.DANGER)
         }
 
         /** Voix progressive hors paliers : consigne de placement avant la manœuvre (temps 2), confirmation après (temps 4). */
@@ -1003,7 +1014,7 @@ class NavigationSession @Inject constructor(
                 if (silentMs <= GuidanceConstants.GPS_EXTRAPOLATE_AFTER_MS) continue
                 if (silentMs > GuidanceConstants.GPS_LOST_BADGE_AFTER_MS && !gpsLostSaid) {
                     gpsLostSaid = true
-                    say(SpokenPhrases.GPS_LOST, routeId = route.id)
+                    say(SpokenPhrases.GPS_LOST, routeId = route.id, kind = SpeechKind.DANGER)
                 }
                 val mps = (speedKmh ?: 0.0) / 3.6
                 val progress = tracker.extrapolate(mps * (now - lastAdvanceAtMs) / 1000.0, silentMs)
@@ -1045,11 +1056,11 @@ class NavigationSession @Inject constructor(
             // Baisse à venir lue dans le profil du tracé : dite en amont, même réglage que l'annonce d'entrée (qu'elle remplace).
             if (prefs.limitDropVoice.first()) {
                 coach.limitAhead(now, limit, nextLimit, tracker.lastProgress?.distanceAlongM ?: 0.0, speedKmh)
-                    ?.let { say(SpokenPhrases.limitDropAhead(it.distanceM, it.kmh), routeId = route.id) }
+                    ?.let { say(SpokenPhrases.limitDropAhead(it.distanceM, it.kmh), routeId = route.id, kind = SpeechKind.DANGER, beepFallback = false) }
             }
             for (advice in coach.update(now, limit, speedKmh)) {
                 when (advice) {
-                    is DrivingCoach.Advice.LimitDropped -> if (prefs.limitDropVoice.first()) say(SpokenPhrases.limitDrop(advice.kmh), routeId = route.id)
+                    is DrivingCoach.Advice.LimitDropped -> if (prefs.limitDropVoice.first()) say(SpokenPhrases.limitDrop(advice.kmh), routeId = route.id, kind = SpeechKind.DANGER, beepFallback = false)
                     DrivingCoach.Advice.TakeABreak -> if (prefs.breakReminder.first()) say(SpokenPhrases.TAKE_A_BREAK, routeId = route.id, priority = SpeechPriority.LOW, essential = false)
                 }
             }
@@ -1069,13 +1080,23 @@ class NavigationSession @Inject constructor(
 
         /** [priority] : NOW et arrivée URGENT, NEAR / départ / recalcul NORMAL, FAR / vigilance LOW (B5). */
         /** [essential] = false : message d'information, passé sous silence en voix « moins bavarde ». */
-        private suspend fun say(text: String, routeId: String? = null, priority: SpeechPriority = SpeechPriority.NORMAL, essential: Boolean = true) {
+        /**
+         * [kind] : nature de l'annonce pour le réglage « Ce que Roadly annonce ». En mode « bips sans voix », un danger devient un bip,
+         * sauf si [beepFallback] est faux (l'appelant émet déjà son propre son, ou un bip n'apprendrait rien : fin de zone, limitation).
+         */
+        private suspend fun say(
+            text: String, routeId: String? = null, priority: SpeechPriority = SpeechPriority.NORMAL, essential: Boolean = true,
+            kind: SpeechKind = SpeechKind.GUIDANCE, beepFallback: Boolean = true,
+        ) {
             if (!essential && prefs.voiceBrief.first()) return
             if (text.isBlank() || _muted.value || !prefs.voiceEnabled.first()) return
+            val decision = prefs.announcementMode.first().decide(kind)
+            if (decision == SpeechDecision.SILENT) return
             // Revérifié après la suspension : un arrêt ou un nouveau départ a pu survenir entre-temps.
             if (gen != generation) return
             // Idem pour un recalcul abouti entre-temps : une annonce issue de l'ancien tracé serait fausse.
             if (routeId != null && routeId != route.id) return
+            if (decision == SpeechDecision.BEEP) { if (beepFallback) speech.beep(); return }
             // Jamais la même phrase deux fois de suite à quelques secondes d'écart (deux paliers franchis d'un coup au départ).
             val at = clock.elapsedMs()
             if (text == lastSpokenText && lastSpeechAtMs?.let { at - it < REPEAT_GUARD_MS } == true) return
@@ -1110,6 +1131,7 @@ class NavigationSession @Inject constructor(
                 radarNext = radarNext,
                 raining = raining,
                 limitLoweredByRain = lowered,
+                limitLoweredByLicence = loweredByLicence(),
                 upcoming = ms.subList(min(next + 1, ms.size), min(next + 1 + GuidanceConstants.UPCOMING_COUNT, ms.size)),
                 lanes = ms[next].lanes,
                 etaEpochMs = now + (progress.remainingDurationS * 1000).roundToLong(),

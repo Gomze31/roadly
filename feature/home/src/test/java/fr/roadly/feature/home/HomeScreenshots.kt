@@ -80,7 +80,7 @@ class HomeScreenshots {
                     Spacer(Modifier.weight(1f))
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.End) {
                         RoundIconButton(Icons.Default.KeyboardArrowUp, "", {})
-                        ParkingButton {}
+                        ParkingButton(onClick = {})
                         RoundIconButton(Icons.Default.EmojiEvents, "", {}, iconTint = c.warning)
                         RoundIconButton(Icons.Default.Settings, "", {}, iconTint = c.brandBright)
                     }

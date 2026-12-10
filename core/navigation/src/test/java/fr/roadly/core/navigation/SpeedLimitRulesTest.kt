@@ -10,6 +10,10 @@ class SpeedLimitRulesTest {
         assertEquals(80, SpeedLimitRules.rainReduced(90))
         assertEquals(80, SpeedLimitRules.rainReduced(80))
         assertEquals(50, SpeedLimitRules.rainReduced(50))
+        assertEquals(110, SpeedLimitRules.probationaryReduced(130))
+        assertEquals(100, SpeedLimitRules.probationaryReduced(110))
+        assertEquals(80, SpeedLimitRules.probationaryReduced(90))
+        assertEquals(70, SpeedLimitRules.probationaryReduced(70))
     }
 
     @Test fun `vigilance phrase names the zone and the limit when known`() {

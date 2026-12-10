@@ -104,12 +104,18 @@ interface UserPreferencesRepository {
     /** « Moment des annonces » : distances d'annonce des manœuvres avancées, normales ou retardées. */
     val announcementTiming: Flow<AnnouncementTiming> get() = kotlinx.coroutines.flow.flowOf(AnnouncementTiming.NORMAL)
     suspend fun setAnnouncementTiming(value: AnnouncementTiming) = Unit
+    /** Ce que la voix annonce quand elle est activée : tout, les dangers seulement, ou des bips sans voix. */
+    val announcementMode: Flow<AnnouncementMode> get() = kotlinx.coroutines.flow.flowOf(AnnouncementMode.ALL)
+    suspend fun setAnnouncementMode(value: AnnouncementMode) = Unit
     /** Fond de carte en photos aériennes de l'IGN (sinon le plan). */
     val mapAerial: Flow<Boolean> get() = kotlinx.coroutines.flow.flowOf(false)
     suspend fun setMapAerial(value: Boolean) = Unit
     /** Limitation abaissée par temps de pluie (R413-2) quand une limitation est connue. */
     val rainLowersLimit: Flow<Boolean>
     suspend fun setRainLowersLimit(value: Boolean)
+    /** Permis probatoire (R413-5) : 110 au lieu de 130, 100 au lieu de 110, 80 au lieu de 90, par tous les temps. */
+    val probationaryLicence: Flow<Boolean> get() = kotlinx.coroutines.flow.flowOf(false)
+    suspend fun setProbationaryLicence(value: Boolean) = Unit
     /** E2 « Bâtiments 3D » (ex-« Carte 3D en guidage ») : bâtiments extrudés en vue 3D. */
     val map3dEnabled: Flow<Boolean>
     suspend fun setMap3dEnabled(value: Boolean)
@@ -179,9 +185,11 @@ class DataStoreUserPreferencesRepository @Inject constructor(private val store: 
     private val kMapAerial = booleanPreferencesKey("map.aerial")
     private val kVoiceBrief = booleanPreferencesKey("voice.brief")
     private val kAnnouncementTiming = stringPreferencesKey("voice.announcement.timing")
+    private val kAnnouncementMode = stringPreferencesKey("voice.announcement.mode")
     private val kEvBattery = androidx.datastore.preferences.core.doublePreferencesKey("ev.battery.kwh")
     private val kEvCharge = androidx.datastore.preferences.core.intPreferencesKey("ev.charge.pct")
     private val kRainLimit = booleanPreferencesKey("rain.lowers.limit")
+    private val kProbationary = booleanPreferencesKey("licence.probationary")
     private val kMap3d = booleanPreferencesKey("map.3d")
     private val kJunction3d = booleanPreferencesKey("map.junction3d")
     private val kSimulateDrive = booleanPreferencesKey("test.simulateDrive")
@@ -242,6 +250,8 @@ class DataStoreUserPreferencesRepository @Inject constructor(private val store: 
     override suspend fun setVoiceBrief(value: Boolean) { store.edit { it[kVoiceBrief] = value } }
     override val announcementTiming: Flow<AnnouncementTiming> = store.data.map { AnnouncementTiming.fromKey(it[kAnnouncementTiming]) }
     override suspend fun setAnnouncementTiming(value: AnnouncementTiming) { store.edit { it[kAnnouncementTiming] = value.key } }
+    override val announcementMode: Flow<AnnouncementMode> = store.data.map { AnnouncementMode.fromKey(it[kAnnouncementMode]) }
+    override suspend fun setAnnouncementMode(value: AnnouncementMode) { store.edit { it[kAnnouncementMode] = value.key } }
     override val mapAerial: Flow<Boolean> = store.data.map { it[kMapAerial] ?: false }
     override suspend fun setMapAerial(value: Boolean) { store.edit { it[kMapAerial] = value } }
     override val evBatteryKwh: Flow<Double?> = store.data.map { it[kEvBattery] }
@@ -250,6 +260,8 @@ class DataStoreUserPreferencesRepository @Inject constructor(private val store: 
     override suspend fun setEvChargePct(value: Int?) { store.edit { if (value == null) it.remove(kEvCharge) else it[kEvCharge] = value.coerceIn(0, 100) } }
     override val rainLowersLimit: Flow<Boolean> = store.data.map { it[kRainLimit] ?: GuidanceDefaults.RAIN_LOWERS_LIMIT }
     override suspend fun setRainLowersLimit(value: Boolean) { store.edit { it[kRainLimit] = value } }
+    override val probationaryLicence: Flow<Boolean> = store.data.map { it[kProbationary] ?: false }
+    override suspend fun setProbationaryLicence(value: Boolean) { store.edit { it[kProbationary] = value } }
     override val map3dEnabled: Flow<Boolean> = store.data.map { it[kMap3d] ?: GuidanceDefaults.MAP_3D }
     override suspend fun setMap3dEnabled(value: Boolean) { store.edit { it[kMap3d] = value } }
     override val junction3dEnabled: Flow<Boolean> = store.data.map { it[kJunction3d] ?: GuidanceDefaults.JUNCTION_3D }

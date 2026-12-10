@@ -4,18 +4,19 @@
     <string name="settings_back">Retour</string>
 
     <!-- Accueil des réglages : thèmes et rubriques -->
-    <string name="settings_home_driving">Conduite</string>
-    <string name="settings_home_app">Application</string>
-    <string name="settings_home_account">Compte et données</string>
-    <string name="settings_section_vehicle">Véhicule et profil</string>
-    <string name="settings_section_vehicle_sub">Véhicule, trottinette, profil, trajets</string>
-    <string name="settings_section_navigation">Navigation et itinéraires</string>
-    <string name="settings_section_navigation_sub">Carte, vue 3D des carrefours, péages, autoroutes</string>
-    <string name="settings_section_alerts">Alertes et radars</string>
-    <string name="settings_section_alerts_sub">Tolérance de vitesse, radars, zones, pauses</string>
-    <string name="settings_section_voice">Voix et assistant</string>
-    <string name="settings_section_voice_sub">Annonces vocales, volume, commandes vocales</string>
-    <string name="settings_section_display">Affichage</string>
+    <string name="settings_home_plus">Roadly+</string>
+    <string name="settings_home_driving">Réglages de conduite</string>
+    <string name="settings_home_data">Vos données</string>
+    <string name="settings_home_support">Un problème, une idée</string>
+    <string name="settings_section_vehicle">Véhicule</string>
+    <string name="settings_section_vehicle_sub">Véhicule, trottinette, carnet d\'entretien</string>
+    <string name="settings_section_navigation">Itinéraire</string>
+    <string name="settings_section_navigation_sub">Péages, autoroutes, tunnels, ferries, carte du guidage</string>
+    <string name="settings_section_alerts">Alertes</string>
+    <string name="settings_section_alerts_sub">Zones de vigilance, survitesse, ralentisseurs, passages à niveau</string>
+    <string name="settings_section_voice">Voix et sons</string>
+    <string name="settings_section_voice_sub">Ce que Roadly annonce, volume, commandes vocales</string>
+    <string name="settings_section_display">Apparence</string>
     <string name="settings_section_display_sub">Thème clair ou sombre, teinte du cockpit</string>
     <string name="settings_section_android_auto">Android Auto</string>
     <string name="settings_section_android_auto_sub">Afficher Roadly sur l\'écran de la voiture</string>
@@ -25,8 +26,8 @@
     <string name="settings_section_plus_sub">Fonctions incluses, signaler un bug</string>
     <string name="settings_section_data">Données et confidentialité</string>
     <string name="settings_section_data_sub">Historique, favoris, vie privée</string>
-    <string name="settings_section_advanced">Avancé</string>
-    <string name="settings_section_advanced_sub">Communauté, fournisseurs de cartes et d\'itinéraires</string>
+    <string name="settings_section_system">Système et données</string>
+    <string name="settings_section_system_sub">Android Auto, mises à jour, confidentialité, fournisseurs, à propos</string>
     <string name="settings_section_about">À propos</string>
     <string name="settings_section_about_sub">Version, licences, sources des données</string>
     <string name="settings_page_vehicle">Mon véhicule</string>
@@ -43,7 +44,9 @@
     <string name="settings_page_voice_sub">Voix, volume, son de dépassement</string>
     <string name="settings_page_ai">Commandes vocales</string>
     <string name="settings_page_ai_sub">Ce que vous pouvez dire au micro</string>
-    <string name="settings_page_community">Communauté</string>
+    <string name="settings_section_community">Communauté</string>
+    <string name="settings_section_community_sub">Mon profil, points, service de signalements</string>
+    <string name="settings_page_community">Service communautaire</string>
     <string name="settings_page_community_sub">Service de signalements et de classement</string>
     <string name="settings_page_providers">Fournisseurs de données</string>
     <string name="settings_page_providers_sub">Serveurs de cartes, d\'itinéraires et d\'adresses</string>
@@ -143,6 +146,8 @@
     <string name="settings_vigilance_empty">Aucune zone chargée : touchez pour télécharger.</string>
     <string name="settings_vigilance_count">%1$d équipements · base du %2$s</string>
     <string name="settings_vigilance_footer">Zones de danger calculées sur le téléphone à partir de la liste officielle des radars fixes (Ministère de l\'Intérieur). France uniquement.</string>
+    <string name="settings_probationary">Permis probatoire</string>
+    <string name="settings_probationary_subtitle">110 au lieu de 130, 100 au lieu de 110, 80 au lieu de 90 : la limitation affichée, annoncée et surveillée est la vôtre.</string>
     <string name="settings_rain_limit">Limitation abaissée par pluie</string>
     <string name="settings_rain_limit_subtitle">130 → 110, 110 → 100, 90 → 80 quand Open-Meteo signale de la pluie et qu\'une limitation est connue.</string>
 
@@ -349,6 +354,11 @@
     <string name="settings_voice_brief">Moins bavard</string>
     <string name="settings_voice_brief_subtitle">Hors voies rapides, pas d\'annonce anticipée des manœuvres ; pas de messages d\'information (péage, fin de zone, pause). Les alertes de sécurité restent.</string>
     <string name="settings_voice_timing">Moment des annonces</string>
+    <string name="settings_voice_mode">Ce que Roadly annonce</string>
+    <string name="settings_voice_mode_subtitle">Toutes les consignes, les dangers seulement, ou des bips sans voix.</string>
+    <string name="settings_voice_mode_all">Tout</string>
+    <string name="settings_voice_mode_dangers">Dangers</string>
+    <string name="settings_voice_mode_beeps">Bips</string>
     <string name="settings_voice_timing_subtitle">Avance ou retarde l\'annonce des manœuvres. La dernière annonce garde toujours une distance minimale de sécurité.</string>
     <string name="settings_voice_timing_earlier">Plus tôt</string>
     <string name="settings_voice_timing_normal">Normal</string>
