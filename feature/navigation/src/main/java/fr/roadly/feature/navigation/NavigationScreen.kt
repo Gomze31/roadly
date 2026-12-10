@@ -697,6 +697,12 @@ private fun StatusPills(state: NavigationUiState, onZoneClick: () -> Unit = {}, 
             }
         }
     }
+    // Sous la pluie, la pastille « Limitation abaissée (pluie) » dit déjà pourquoi le chiffre est plus bas : une seule raison à l'écran.
+    if (state.limitLoweredByLicence && !state.limitLoweredByRain) {
+        GlassPanel(contentPadding = 8.dp, shape = RoadlyShapes.Chip) {
+            Text(stringResource(R.string.nav_probationary_lowered), style = MaterialTheme.typography.labelMedium, color = c.textPrimary)
+        }
+    }
 }
 
 /** Bouton des alertes de zones de danger : rouge quand elles sont actives, estompé et barré quand elles sont coupées. */

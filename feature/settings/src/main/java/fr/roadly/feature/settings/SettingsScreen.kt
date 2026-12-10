@@ -102,6 +102,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.roadly.core.data.community.CommunityConfig
 import fr.roadly.core.data.config.ProviderConfig
+import fr.roadly.core.data.repository.AnnouncementMode
 import fr.roadly.core.data.repository.AnnouncementTiming
 import fr.roadly.core.data.repository.GuidanceDefaults
 import fr.roadly.core.data.repository.ThemeMode
@@ -171,38 +172,51 @@ enum class SettingsMenu(val title: Int, val subtitle: Int, val icon: ImageVector
     NAVIGATION(R.string.settings_section_navigation, R.string.settings_section_navigation_sub, Icons.Default.Route),
     ALERTS(R.string.settings_section_alerts, R.string.settings_section_alerts_sub, Icons.Default.Shield),
     VOICE(R.string.settings_section_voice, R.string.settings_section_voice_sub, Icons.Default.RecordVoiceOver),
-    ADVANCED(R.string.settings_section_advanced, R.string.settings_section_advanced_sub, Icons.Default.Tune);
+    COMMUNITY(R.string.settings_section_community, R.string.settings_section_community_sub, Icons.Default.Groups),
+    SYSTEM(R.string.settings_section_system, R.string.settings_section_system_sub, Icons.Default.Tune);
 
     /** Contenu du sous-menu, dans l'ordre d'affichage. */
     val entries: List<SettingsEntry>
         get() = when (this) {
+            COMMUNITY -> listOf(
+                SettingsEntry.Link(SettingsLink.PROFILE, R.string.settings_profile, R.string.settings_profile_subtitle, Icons.Default.Person),
+                SettingsEntry.Page(SettingsPage.COMMUNITY),
+            )
             VEHICLE -> listOf(
                 SettingsEntry.Page(SettingsPage.VEHICLE), SettingsEntry.Page(SettingsPage.SCOOTER),
                 SettingsEntry.Link(SettingsLink.LOGBOOK, R.string.logbook_title, R.string.logbook_entry_subtitle, Icons.Default.Build),
-                SettingsEntry.Link(SettingsLink.PROFILE, R.string.settings_profile, R.string.settings_profile_subtitle, Icons.Default.Person),
-                SettingsEntry.Link(SettingsLink.TRIPS, R.string.settings_trips, R.string.settings_trips_subtitle, Icons.Default.History),
             )
-            NAVIGATION -> listOf(SettingsEntry.Page(SettingsPage.GUIDANCE), SettingsEntry.Page(SettingsPage.ROUTES))
+            NAVIGATION -> listOf(SettingsEntry.Page(SettingsPage.ROUTES), SettingsEntry.Page(SettingsPage.GUIDANCE))
             ALERTS -> listOf(
                 SettingsEntry.Link(SettingsLink.RADARS, R.string.settings_vigilance, R.string.settings_vigilance_off, Icons.Default.Shield),
                 SettingsEntry.Page(SettingsPage.SPEED),
             )
             VOICE -> listOf(SettingsEntry.Page(SettingsPage.VOICE), SettingsEntry.Page(SettingsPage.AI))
-            ADVANCED -> listOf(SettingsEntry.Page(SettingsPage.COMMUNITY), SettingsEntry.Page(SettingsPage.PROVIDERS))
+            SYSTEM -> listOf(
+                SettingsEntry.Page(SettingsPage.ANDROID_AUTO), SettingsEntry.Page(SettingsPage.UPDATES), SettingsEntry.Page(SettingsPage.DATA),
+                SettingsEntry.Page(SettingsPage.PROVIDERS), SettingsEntry.Page(SettingsPage.ABOUT),
+            )
         }
 }
 
-/** Accueil des réglages : thèmes et leurs entrées. */
+/**
+ * Accueil des réglages : thèmes et leurs entrées. L'ordre suit celui auquel les conducteurs sont habitués ailleurs : l'offre,
+ * puis la conduite (communauté, véhicule, itinéraire, alertes, voix, apparence, système), les données, l'assistance.
+ */
 internal val SettingsHomeGroups: List<Pair<Int, List<SettingsEntry>>> = listOf(
-    R.string.settings_home_driving to listOf(
-        SettingsEntry.Menu(SettingsMenu.VEHICLE), SettingsEntry.Menu(SettingsMenu.NAVIGATION),
-        SettingsEntry.Menu(SettingsMenu.ALERTS), SettingsEntry.Menu(SettingsMenu.VOICE),
-    ),
-    R.string.settings_home_app to listOf(SettingsEntry.Page(SettingsPage.DISPLAY), SettingsEntry.Page(SettingsPage.ANDROID_AUTO), SettingsEntry.Page(SettingsPage.UPDATES)),
-    R.string.settings_home_account to listOf(
+    R.string.settings_home_plus to listOf(
         SettingsEntry.Link(SettingsLink.PREMIUM, R.string.settings_premium, R.string.settings_premium_subtitle, Icons.Default.Star),
+    ),
+    R.string.settings_home_driving to listOf(
+        SettingsEntry.Menu(SettingsMenu.COMMUNITY), SettingsEntry.Menu(SettingsMenu.VEHICLE), SettingsEntry.Menu(SettingsMenu.NAVIGATION),
+        SettingsEntry.Menu(SettingsMenu.ALERTS), SettingsEntry.Menu(SettingsMenu.VOICE), SettingsEntry.Page(SettingsPage.DISPLAY),
+        SettingsEntry.Menu(SettingsMenu.SYSTEM),
+    ),
+    R.string.settings_home_data to listOf(
+        SettingsEntry.Link(SettingsLink.TRIPS, R.string.settings_trips, R.string.settings_trips_subtitle, Icons.Default.History),
+    ),
+    R.string.settings_home_support to listOf(
         SettingsEntry.Link(SettingsLink.ASSISTANCE, R.string.settings_assistance, R.string.settings_assistance_subtitle, Icons.Default.SupportAgent),
-        SettingsEntry.Page(SettingsPage.DATA), SettingsEntry.Menu(SettingsMenu.ADVANCED), SettingsEntry.Page(SettingsPage.ABOUT),
     ),
 )
 
@@ -342,18 +356,21 @@ private fun SettingsPageContent(page: SettingsPage, state: SettingsUiState, vm: 
         SettingsPage.SPEED -> {
             val coach by vm.coach.collectAsStateWithLifecycle()
             val roadHazards by vm.roadHazardVoice.collectAsStateWithLifecycle()
+            val probationary by vm.probationaryLicence.collectAsStateWithLifecycle()
             SpeedAlertGroup(state.voice.toleranceKmh, onSelect = vm::setSpeedTolerance)
             DriverAidGroup(
                 state.alerts, onRain = vm::setRainLowersLimit,
                 limitDropVoice = coach.first, onLimitDropVoice = vm::setLimitDropVoice, breakReminder = coach.second, onBreakReminder = vm::setBreakReminder,
                 roadHazardVoice = roadHazards, onRoadHazardVoice = vm::setRoadHazardVoice,
+                probationary = probationary, onProbationary = vm::setProbationaryLicence,
             )
         }
         SettingsPage.VOICE -> {
             val brief by vm.voiceBrief.collectAsStateWithLifecycle()
             VoiceGroup(state.voice, onEnabled = vm::setVoiceEnabled, onVolume = vm::setVoiceVolume, onOverSpeedSound = vm::setOverSpeedSound, onTest = vm::testVoice,
                 brief = brief, onBrief = vm::setVoiceBrief,
-                timing = vm.announcementTiming.collectAsStateWithLifecycle().value, onTiming = vm::setAnnouncementTiming)
+                timing = vm.announcementTiming.collectAsStateWithLifecycle().value, onTiming = vm::setAnnouncementTiming,
+                mode = vm.announcementMode.collectAsStateWithLifecycle().value, onMode = vm::setAnnouncementMode)
         }
         SettingsPage.AI -> VoiceCommandsGroup()
         SettingsPage.DISPLAY -> {
@@ -553,8 +570,14 @@ private fun VoiceGroup(
     voice: VoiceSettings, onEnabled: (Boolean) -> Unit, onVolume: (Int) -> Unit, onOverSpeedSound: (Boolean) -> Unit, onTest: (String) -> Unit,
     brief: Boolean = false, onBrief: (Boolean) -> Unit = {},
     timing: AnnouncementTiming = AnnouncementTiming.NORMAL, onTiming: (AnnouncementTiming) -> Unit = {},
+    mode: AnnouncementMode = AnnouncementMode.ALL, onMode: (AnnouncementMode) -> Unit = {},
 ) {
     val c = LocalRoadlyColors.current
+    val modeLabels = mapOf(
+        AnnouncementMode.ALL to stringResource(R.string.settings_voice_mode_all),
+        AnnouncementMode.DANGERS_ONLY to stringResource(R.string.settings_voice_mode_dangers),
+        AnnouncementMode.BEEPS_ONLY to stringResource(R.string.settings_voice_mode_beeps),
+    )
     // Les libellés sont résolus ici : le sélecteur reçoit une fonction non composable.
     val timingLabels = mapOf(
         AnnouncementTiming.EARLIER to stringResource(R.string.settings_voice_timing_earlier),
@@ -566,6 +589,20 @@ private fun VoiceGroup(
     val phrase = stringResource(R.string.settings_voice_test_phrase)
     SettingsGroup(stringResource(R.string.settings_voice)) {
         ToggleRow(stringResource(R.string.settings_voice_enabled), checked = voice.enabled, onCheckedChange = onEnabled, icon = Icons.Default.RecordVoiceOver)
+        // Sans objet quand la voix est coupée : ni consigne ni bip ne sortent alors.
+        if (voice.enabled) {
+            ListRow(
+                stringResource(R.string.settings_voice_mode),
+                subtitle = stringResource(R.string.settings_voice_mode_subtitle),
+                icon = Icons.Default.Warning,
+                divider = false,
+            )
+            SegmentedControl(
+                options = AnnouncementMode.entries, selected = mode, onSelect = onMode, label = { modeLabels.getValue(it) },
+                modifier = Modifier.padding(start = RowContentInset, end = RoadlySpacing.m, bottom = RoadlySpacing.s),
+            )
+            RowDivider(inset = RowContentInset)
+        }
         ToggleRow(
             stringResource(R.string.settings_voice_brief), checked = brief, onCheckedChange = onBrief, icon = Icons.AutoMirrored.Filled.VolumeDown,
             subtitle = stringResource(R.string.settings_voice_brief_subtitle),
@@ -641,8 +678,10 @@ private fun DriverAidGroup(
     alerts: AlertSettings, onRain: (Boolean) -> Unit,
     limitDropVoice: Boolean = true, onLimitDropVoice: (Boolean) -> Unit = {}, breakReminder: Boolean = true, onBreakReminder: (Boolean) -> Unit = {},
     roadHazardVoice: Boolean = true, onRoadHazardVoice: (Boolean) -> Unit = {},
+    probationary: Boolean = false, onProbationary: (Boolean) -> Unit = {},
 ) {
     SettingsGroup(stringResource(R.string.settings_group_driver_aids)) {
+        ToggleRow(stringResource(R.string.settings_probationary), checked = probationary, onCheckedChange = onProbationary, icon = Icons.Default.Speed, subtitle = stringResource(R.string.settings_probationary_subtitle))
         ToggleRow(stringResource(R.string.settings_rain_limit), checked = alerts.rainLowersLimit, onCheckedChange = onRain, icon = Icons.Default.WaterDrop, subtitle = stringResource(R.string.settings_rain_limit_subtitle))
         ToggleRow(stringResource(R.string.settings_limit_drop), checked = limitDropVoice, onCheckedChange = onLimitDropVoice, icon = Icons.Default.Speed, subtitle = stringResource(R.string.settings_limit_drop_subtitle))
         ToggleRow(stringResource(R.string.settings_road_hazard_voice), checked = roadHazardVoice, onCheckedChange = onRoadHazardVoice, icon = Icons.Default.Warning, subtitle = stringResource(R.string.settings_road_hazard_voice_subtitle))

@@ -384,7 +384,9 @@ class FreeDriveSession @Inject constructor(
                 val r = try { roads.snapshot(snapshot) } catch (e: CancellationException) { throw e } catch (e: Exception) { Outcome.Failure(AppError.Unknown(e.message)) }
                 val road = (r as? Outcome.Success)?.value
                 // Échec : valeur inconnue plutôt qu'une limitation périmée.
-                current = current.copy(speedLimitKmh = road?.speedLimitKmh, roadName = road?.roadName ?: current.roadName.takeIf { r is Outcome.Failure })
+                // Permis probatoire (option) : la limitation affichée, annoncée et surveillée est celle du conducteur.
+                val limit = road?.speedLimitKmh?.let { if (prefs.probationaryLicence.first()) SpeedLimitRules.probationaryReduced(it) else it }
+                current = current.copy(speedLimitKmh = limit, roadName = road?.roadName ?: current.roadName.takeIf { r is Outcome.Failure })
                 publish()
             }
         }
@@ -425,12 +427,12 @@ class FreeDriveSession @Inject constructor(
             for (e in out.events) {
                 val voice = e.voice && settings.voice
                 when (e) {
-                    is RadarAlertEvent.PreWarning -> if (voice) say(SpokenPhrases.dangerZoneAhead(e.distanceM))
+                    is RadarAlertEvent.PreWarning -> if (voice) say(SpokenPhrases.dangerZoneAhead(e.distanceM), SpeechKind.DANGER)
                     is RadarAlertEvent.Entered -> {
-                        if (voice) say(SpokenPhrases.vigilanceZone(ZoneLimits.inside(e.speedLimitKmh, current.speedLimitKmh)))
+                        if (voice) say(SpokenPhrases.vigilanceZone(ZoneLimits.inside(e.speedLimitKmh, current.speedLimitKmh)), SpeechKind.DANGER, beepFallback = !prefs.vigilanceSound.first())
                         if (prefs.vigilanceSound.first() && prefs.voiceEnabled.first()) speech.beep()
                     }
-                    is RadarAlertEvent.Exited -> if (voice && settings.announceExit) say(SpokenPhrases.DANGER_ZONE_END)
+                    is RadarAlertEvent.Exited -> if (voice && settings.announceExit) say(SpokenPhrases.DANGER_ZONE_END, SpeechKind.DANGER, beepFallback = false)
                     is RadarAlertEvent.OverSpeed -> Unit
                 }
             }
@@ -452,7 +454,7 @@ class FreeDriveSession @Inject constructor(
         private suspend fun coachTick(now: Long) {
             for (advice in coach.update(now, current.speedLimitKmh, current.speedKmh)) {
                 when (advice) {
-                    is DrivingCoach.Advice.LimitDropped -> if (prefs.limitDropVoice.first()) say(SpokenPhrases.limitDrop(advice.kmh))
+                    is DrivingCoach.Advice.LimitDropped -> if (prefs.limitDropVoice.first()) say(SpokenPhrases.limitDrop(advice.kmh), SpeechKind.DANGER, beepFallback = false)
                     DrivingCoach.Advice.TakeABreak -> if (prefs.breakReminder.first() && !prefs.voiceBrief.first()) say(SpokenPhrases.TAKE_A_BREAK)
                 }
             }
@@ -466,8 +468,14 @@ class FreeDriveSession @Inject constructor(
             }
         }
 
-        private suspend fun say(text: String) {
+        /** [kind] et [beepFallback] : mêmes règles que le guidage (voir `NavigationSession.say`). */
+        private suspend fun say(text: String, kind: SpeechKind = SpeechKind.GUIDANCE, beepFallback: Boolean = true) {
             if (!prefs.voiceEnabled.first() || gen != generation) return
+            when (prefs.announcementMode.first().decide(kind)) {
+                SpeechDecision.SILENT -> return
+                SpeechDecision.BEEP -> { if (beepFallback) speech.beep(); return }
+                SpeechDecision.SPEAK -> Unit
+            }
             speech.speak(text, priority = SpeechPriority.LOW, channel = VoiceChannel.GUIDANCE)
         }
 

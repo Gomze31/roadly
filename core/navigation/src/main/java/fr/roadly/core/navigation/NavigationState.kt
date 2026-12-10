@@ -37,6 +37,8 @@ sealed interface NavigationState {
         val raining: Boolean? = null,
         /** `speedLimitKmh` a été abaissé pour la pluie (option). */
         val limitLoweredByRain: Boolean = false,
+        /** `speedLimitKmh` a été abaissé pour le permis probatoire (option). */
+        val limitLoweredByLicence: Boolean = false,
         /** Mode trottinette : voie courante, transitions, avertissements et autonomie estimée ; null sinon. */
         val scooter: ScooterNavigationUiState? = null,
         /** B4 : rond-point de la prochaine manœuvre, ou dans lequel on se trouve ; null sinon. */

@@ -76,7 +76,12 @@ android {
             if (releaseKey == null && debugSignedRelease) versionNameSuffix = "-debugsigned"
         }
         // Même clé en debug si elle est configurée : une version installée depuis le poste peut être mise à jour depuis GitHub.
-        debug { signingConfigs.findByName("roadly")?.let { signingConfig = it } }
+        debug {
+            signingConfigs.findByName("roadly")?.let { signingConfig = it }
+            // Essai sur un téléphone qui a déjà le Roadly publié, sans la clé de publication : -Proadly.sideBySide=true installe
+            // « fr.roadly.debug » à côté, sans toucher à l'application ni à ses données. Jamais par défaut.
+            if ((findProperty("roadly.sideBySide") as String?) == "true") { applicationIdSuffix = ".debug"; versionNameSuffix = "-essai" }
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

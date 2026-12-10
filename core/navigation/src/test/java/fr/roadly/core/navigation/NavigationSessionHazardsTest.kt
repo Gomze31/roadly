@@ -2,6 +2,7 @@ package fr.roadly.core.navigation
 
 import fr.roadly.core.common.DispatcherProvider
 import fr.roadly.core.common.Outcome
+import fr.roadly.core.data.repository.AnnouncementMode
 import fr.roadly.core.data.testing.FakeUserPreferencesRepository
 import fr.roadly.core.location.testing.FakeLocationRepository
 import fr.roadly.core.model.GeoPoint
@@ -77,6 +78,29 @@ class NavigationSessionHazardsTest {
         assertNull(guiding(s).activeZone)
     }
 
+    @Test fun `dangers only mode keeps the zone announcement and drops the manoeuvres`() = runTest {
+        prefs.setAnnouncementMode(AnnouncementMode.DANGERS_ONLY)
+        val s = session(zones = listOf(RouteHazard(HazardKind.VIGILANCE_ZONE, 200.0, 400.0, speedLimitKmh = 90)))
+        s.start(option, RoutePreferences()); runCurrent()
+        location.emit(fixAt(100.0)); runCurrent()
+        location.emit(fixAt(250.0)); runCurrent()
+        assertTrue(speech.spoken.contains("Zone de danger, limitation à 90."))
+        val depart = route.maneuvers.first().let { it.verbalPre ?: it.instruction }
+        assertFalse(speech.spoken.contains(depart))
+    }
+
+    @Test fun `beeps only mode says nothing and beeps once on entering a zone`() = runTest {
+        prefs.setAnnouncementMode(AnnouncementMode.BEEPS_ONLY)
+        val s = session(zones = listOf(RouteHazard(HazardKind.VIGILANCE_ZONE, 200.0, 400.0, speedLimitKmh = 90)))
+        s.start(option, RoutePreferences()); runCurrent()
+        location.emit(fixAt(100.0)); runCurrent()
+        val before = speech.beeps
+        location.emit(fixAt(250.0)); runCurrent()
+        assertTrue(speech.spoken.isEmpty())
+        // Le bip d'entrée de zone tient lieu d'annonce : un seul son, pas deux.
+        assertEquals(before + 1, speech.beeps)
+    }
+
     @Test fun `vigilance disabled means no zones and no announcement`() = runTest {
         prefs.setVigilanceEnabled(false)
         val s = session(zones = listOf(RouteHazard(HazardKind.VIGILANCE_ZONE, 200.0, 400.0, speedLimitKmh = 90)))
@@ -102,5 +126,26 @@ class NavigationSessionHazardsTest {
         location.emit(fixAt(160.0)); runCurrent()
         assertEquals(80, guiding(s).speedLimitKmh)
         assertTrue(guiding(s).limitLoweredByRain)
+    }
+
+    @Test fun `probationary licence lowers the limit and does not stack with rain`() = runTest {
+        limit = 130
+        val s = session(raining = true)
+        s.start(option, RoutePreferences()); runCurrent()
+        location.emit(fixAt(100.0)); runCurrent()
+        advanceTimeBy(GuidanceConstants.RAIN_CHECK_INTERVAL_MS + 1); runCurrent()
+        location.emit(fixAt(140.0)); runCurrent()
+        assertEquals(130, guiding(s).speedLimitKmh)
+        assertFalse(guiding(s).limitLoweredByLicence)
+        prefs.setProbationaryLicence(true); runCurrent()
+        location.emit(fixAt(160.0)); runCurrent()
+        assertEquals(110, guiding(s).speedLimitKmh)
+        assertTrue(guiding(s).limitLoweredByLicence)
+        assertFalse(guiding(s).limitLoweredByRain)
+        // Sous la pluie avec l'option pluie : toujours 110, les deux abaissements ne se cumulent pas.
+        prefs.setRainLowersLimit(true); runCurrent()
+        location.emit(fixAt(180.0)); runCurrent()
+        assertEquals(110, guiding(s).speedLimitKmh)
+        assertFalse(guiding(s).limitLoweredByRain)
     }
 }

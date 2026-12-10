@@ -1,5 +1,6 @@
 package fr.roadly.core.navigation
 
+import fr.roadly.core.data.repository.AnnouncementMode
 import fr.roadly.core.data.repository.AnnouncementTiming
 import fr.roadly.core.data.repository.GuidanceDefaults
 import fr.roadly.core.data.repository.UserPreferencesRepository
@@ -23,11 +24,13 @@ internal class GuidancePreferences(prefs: UserPreferencesRepository) {
     val vigilanceEnabled: Flow<Boolean> = prefs.vigilanceEnabled.orLastKnown(GuidanceDefaults.VIGILANCE_ENABLED)
     val vigilanceSound: Flow<Boolean> = prefs.vigilanceSound.orLastKnown(GuidanceDefaults.VIGILANCE_SOUND)
     val rainLowersLimit: Flow<Boolean> = prefs.rainLowersLimit.orLastKnown(GuidanceDefaults.RAIN_LOWERS_LIMIT)
+    val probationaryLicence: Flow<Boolean> = prefs.probationaryLicence.orLastKnown(false)
     val junction3dEnabled: Flow<Boolean> = prefs.junction3dEnabled.orLastKnown(GuidanceDefaults.JUNCTION_3D)
     val limitDropVoice: Flow<Boolean> = prefs.limitDropVoice.orLastKnown(true)
     val breakReminder: Flow<Boolean> = prefs.breakReminder.orLastKnown(true)
     val roadHazardVoice: Flow<Boolean> = prefs.roadHazardVoice.orLastKnown(true)
     val announcementTiming: Flow<AnnouncementTiming> = prefs.announcementTiming.orLastKnown(AnnouncementTiming.NORMAL)
+    val announcementMode: Flow<AnnouncementMode> = prefs.announcementMode.orLastKnown(AnnouncementMode.ALL)
 }
 
 /** Rend la dernière valeur lue (ou [default]) quand la lecture échoue ; le flux se termine alors au lieu de lever. */

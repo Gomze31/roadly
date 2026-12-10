@@ -115,6 +115,11 @@ class SettingsViewModel @Inject constructor(
     /** Annonce des ralentisseurs et des virages serrés. */
     val roadHazardVoice: StateFlow<Boolean> = prefs.roadHazardVoice.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
     fun setRoadHazardVoice(value: Boolean) { viewModelScope.launch { prefs.setRoadHazardVoice(value) } }
+    val announcementMode: StateFlow<fr.roadly.core.data.repository.AnnouncementMode> =
+        prefs.announcementMode.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), fr.roadly.core.data.repository.AnnouncementMode.ALL)
+    fun setAnnouncementMode(value: fr.roadly.core.data.repository.AnnouncementMode) { viewModelScope.launch { prefs.setAnnouncementMode(value) } }
+    val probationaryLicence: StateFlow<Boolean> = prefs.probationaryLicence.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    fun setProbationaryLicence(value: Boolean) { viewModelScope.launch { prefs.setProbationaryLicence(value) } }
     /** Zones à faibles émissions (frontière sur la carte, alerte selon la vignette Crit'Air). */
     val zfeEnabled: StateFlow<Boolean> = prefs.zfeEnabled.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
     fun setZfeEnabled(value: Boolean) { viewModelScope.launch { prefs.setZfeEnabled(value) } }
