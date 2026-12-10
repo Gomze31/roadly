@@ -43,7 +43,7 @@ fun GlassPanel(
     val c = LocalRoadlyColors.current
     Box(
         modifier
-            .then(if (elevated) Modifier.softShadow(shape, if (c.isDark) c.background else c.textPrimary, 10.dp) else Modifier)
+            .then(if (elevated) Modifier.softShadow(shape, c.background, 10.dp) else Modifier)
             .clip(shape)
             .then(if (onClick != null) Modifier.clickable(onClickLabel = onClickLabel, role = role, onClick = onClick) else Modifier)
             .background(c.glass)
@@ -75,7 +75,7 @@ fun SurfaceCard(
     )
 }
 
-@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF070A18)
+@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF0A0B0D)
 @Composable
 private fun GlassPanelNightPreview() {
     RoadlyTheme(darkTheme = true) {
@@ -86,7 +86,7 @@ private fun GlassPanelNightPreview() {
     }
 }
 
-@Preview(name = "Jour", showBackground = true, backgroundColor = 0xFFF3F5FA)
+@Preview(name = "Jour", showBackground = true, backgroundColor = 0xFFF2F3F5)
 @Composable
 private fun GlassPanelDayPreview() {
     RoadlyTheme(darkTheme = false) {

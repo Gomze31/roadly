@@ -40,7 +40,7 @@ fun RoadlyTopBar(
             Spacer(Modifier.width(RoadlySpacing.sm))
         }
         Column(Modifier.weight(1f)) {
-            if (overline != null) OverlineText(overline, color = c.accent)
+            if (overline != null) OverlineText(overline, color = c.accentTint)
             Text(title, style = MaterialTheme.typography.titleLarge, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (actions != null) { Spacer(Modifier.width(RoadlySpacing.s)); actions() }
@@ -51,16 +51,18 @@ fun RoadlyTopBar(
 @Composable
 fun RoadlyScreen(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val c = LocalRoadlyColors.current
+    // Écran pleine page : les barres du système reposent sur le fond de l'application.
+    SystemBarIcons(darkIcons = !c.isDark)
     Column(modifier.fillMaxSize().background(c.background).statusBarsPadding()) { content() }
 }
 
-@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF070A18, widthDp = 380)
+@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF0A0B0D, widthDp = 380)
 @Composable
 private fun TopBarNightPreview() {
     RoadlyTheme(darkTheme = true) { RoadlyTopBar("Place du Châtelet", onBack = {}, overline = "Roadly Replay") }
 }
 
-@Preview(name = "Jour", showBackground = true, backgroundColor = 0xFFF3F5FA, widthDp = 380)
+@Preview(name = "Jour", showBackground = true, backgroundColor = 0xFFF2F3F5, widthDp = 380)
 @Composable
 private fun TopBarDayPreview() {
     RoadlyTheme(darkTheme = false) { RoadlyTopBar("Réglages", onBack = {}) }

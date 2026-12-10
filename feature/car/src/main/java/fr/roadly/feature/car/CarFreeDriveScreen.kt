@@ -107,6 +107,6 @@ internal class CarFreeDriveScreen(
     }
 
     private companion object {
-        const val CARD = 0xFF0E1326.toInt()
+        const val CARD = 0xFF121417.toInt()
     }
 }

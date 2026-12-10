@@ -180,13 +180,13 @@ private fun exitLabel(b: BannerUi): String? {
 
 private val sampleBanner = BannerUi(ManeuverType.ROUNDABOUT_ENTER, "150 m", "Au rond-point, prenez la 2e sortie.", "Avenue des Champs-Élysées", null, 2)
 
-@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF070A18, widthDp = 420)
+@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF0A0B0D, widthDp = 420)
 @Composable
 private fun ManeuverBannerNightPreview() {
     RoadlyTheme(darkTheme = true, drivingMode = true) { ManeuverBanner(sampleBanner, onClick = {}, roundabout = previewRoundabout(180.0, 2, "Avenue des Champs-Élysées")) }
 }
 
-@Preview(name = "Jour", showBackground = true, backgroundColor = 0xFFF3F5FA, widthDp = 420)
+@Preview(name = "Jour", showBackground = true, backgroundColor = 0xFFF2F3F5, widthDp = 420)
 @Composable
 private fun ManeuverBannerDayPreview() {
     RoadlyTheme(darkTheme = false, drivingMode = true) { ManeuverBanner(sampleBanner.copy(type = ManeuverType.TURN_RIGHT, roundaboutExit = null), onClick = {}) }

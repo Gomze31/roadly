@@ -151,13 +151,15 @@ internal class CarMapRenderer(private val carContext: CarContext) : SurfaceCallb
         // Écran de voiture : le curseur est la voiture, de jour comme de nuit.
         c.setUserVehicleIcon(car = true)
         if (night) {
-            c.setRouteColors(active = "#4D9BFF", inactive = "#55627F", casing = "#070A18")
-            c.setArrowColor(body = "#FFFFFF", casing = "#14357A")
-            c.setBuildings3d(true, "#2A2E3C")
+            // Mêmes valeurs que RoadlyColors.Night : tracé volt cerné de noir.
+            c.setRouteColors(active = "#C8F031", inactive = "#5C626B", casing = "#050607")
+            c.setArrowColor(body = "#FFFFFF", casing = "#0B0D0F")
+            c.setBuildings3d(true, "#262A31")
         } else {
-            c.setRouteColors(active = "#2F7BF6", inactive = "#B3BACB", casing = "#FFFFFF")
-            c.setArrowColor(body = "#FFFFFF", casing = "#1F63E0")
-            c.setBuildings3d(true, "#C5C9D6")
+            // Mêmes valeurs que RoadlyColors.Day : tracé à l'encre, liseré volt.
+            c.setRouteColors(active = "#14171A", inactive = "#AEB3BB", casing = "#C2EA2A")
+            c.setArrowColor(body = "#FFFFFF", casing = "#0B0D0F")
+            c.setBuildings3d(true, "#D9DCE1")
         }
     }
 

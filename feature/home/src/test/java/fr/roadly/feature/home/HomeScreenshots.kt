@@ -73,7 +73,7 @@ class HomeScreenshots {
                 DepartureCard(null, {})
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        RoundIconButton(Icons.Default.LocalGasStation, "", {}, iconTint = c.accent)
+                        RoundIconButton(Icons.Default.LocalGasStation, "", {}, iconTint = c.accentTint)
                         CompassButton(35.0, {})
                         RoundIconButton(Icons.Default.Satellite, "", {}, iconTint = c.success)
                     }
@@ -90,7 +90,7 @@ class HomeScreenshots {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                     SpeedBadge(0.0, null)
                     Spacer(Modifier.weight(1f))
-                    RoundIconButton(Icons.Default.Warning, "", {}, size = 64.dp, iconTint = c.accent)
+                    RoundIconButton(Icons.Default.Warning, "", {}, size = 64.dp, iconTint = c.accentTint)
                 }
                 Spacer(Modifier.padding(6.dp))
                 BottomPanel(HomeUiState(permission = LocationPermissionState.GRANTED, address = "Allées Jean Jaurès, Toulouse"), isGuiding = false, onNavigateToRoute = {}, onDefine = {}, onResumeGuidance = {}, onPosition = {})

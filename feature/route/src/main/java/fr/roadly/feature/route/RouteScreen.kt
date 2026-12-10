@@ -154,6 +154,7 @@ fun RouteScreen(
     // Réglage « Partir sans choisir l'itinéraire » : même chemin que le bouton de départ (autorisations comprises).
     val immediateStart by vm.immediateStart.collectAsStateWithLifecycle()
     LaunchedEffect(immediateStart) { if (immediateStart) { vm.consumeImmediateStart(); onStartNavigation(vm::startGuidance) } }
+    fr.roadly.core.designsystem.component.SystemBarIcons(darkIcons = !isDark)
     LaunchedEffect(isDark) { vm.setDarkTheme(isDark) }
     LaunchedEffect(c.routeActive, c.routeInactive, c.routeCasing) { map.setRouteColors(c.routeActive.toHex(), c.routeInactive.toHex(), c.routeCasing.toHex()) }
     val phase = state.phase
@@ -249,13 +250,13 @@ fun RouteScreen(
                 Box(Modifier.onGloballyPositioned { headerBounds = it.boundsInRoot() }) { header() }
                 // Boutons latéraux : stations à gauche, repli du panneau à droite.
                 Row(Modifier.fillMaxWidth().padding(top = RoadlySpacing.sm), verticalAlignment = Alignment.Top) {
-                    SideRoundButton(Icons.Default.LocalGasStation, stringResource(R.string.route_fuel), tint = c.accent, onClick = onSearchFuel)
+                    SideRoundButton(Icons.Default.LocalGasStation, stringResource(R.string.route_fuel), tint = c.textPrimary, onClick = onSearchFuel)
                     Spacer(Modifier.weight(1f))
                     if (content != null && content.scooter == null) {
                         val angle by animateFloatAsState(if (panelCollapsed) 180f else 0f, label = "chevron")
                         SideRoundButton(
                             Icons.Default.KeyboardArrowDown, stringResource(if (panelCollapsed) R.string.route_expand else R.string.route_collapse),
-                            tint = c.brand, onClick = { panelCollapsed = !panelCollapsed }, iconModifier = Modifier.rotate(angle),
+                            tint = c.textPrimary, onClick = { panelCollapsed = !panelCollapsed }, iconModifier = Modifier.rotate(angle),
                         )
                     }
                 }

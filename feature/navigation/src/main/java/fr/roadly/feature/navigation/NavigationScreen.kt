@@ -155,8 +155,9 @@ fun NavigationScreen(
     // Même teinte que le reste de l'app : le thème conduite est recomposé avec la teinte courante.
     // Interface : même clair / sombre que l'app (sombre en permanence sauf choix « Clair ») ; la carte suit [isDark].
     val uiDark = LocalRoadlyColors.current.isDark
+    fr.roadly.core.designsystem.component.SystemBarIcons(darkIcons = !isDark)
     val tint = LocalRoadlyColors.current.brand
-    val cockpit = CockpitTint.entries.firstOrNull { (if (uiDark) it.night else it.day).first == tint } ?: CockpitTint.AZUR
+    val cockpit = CockpitTint.entries.firstOrNull { (if (uiDark) it.night else it.day).first == tint } ?: CockpitTint.VOLT
     RoadlyTheme(darkTheme = uiDark, drivingMode = true, tint = cockpit) {
         NavigationContent(isDark, onExit, onChangeDestination, onAddStop, vm, assistantButton, assistantPanel)
     }
@@ -208,7 +209,7 @@ private fun NavigationContent(
     LaunchedEffect(cameraMode.value, powerSave.value, buildings3d.value, buildingsColor) {
         map.setBuildings3d(buildings3d.value && cameraMode.value == CameraMode3D.FOLLOW_3D && !powerSave.value, buildingsColor.toHex())
     }
-    LaunchedEffect(c.brand) { map.setArrowColor("#FFFFFF", c.brand.toHex()) }
+    LaunchedEffect(c.brand) { map.setArrowColor("#FFFFFF", c.onAccent.toHex()) }
     // En voiture, le curseur est une voiture vue de dessus ; la trottinette garde la flèche.
     LaunchedEffect(map) { map.setUserVehicleIcon(car = !vm.scooterMode) }
     // En guidage, la carte ne garde que la route : commerces et lieux masqués.
@@ -720,7 +721,7 @@ private fun VigilanceButton(vm: NavigationViewModel) {
 @Composable
 private fun ReportButton(onClick: () -> Unit) {
     val c = LocalRoadlyColors.current
-    RoundIconButton(Icons.Default.Warning, stringResource(R.string.nav_report), onClick = onClick, size = 60.dp, iconTint = c.accent)
+    RoundIconButton(Icons.Default.Warning, stringResource(R.string.nav_report), onClick = onClick, size = 60.dp, iconTint = c.accentTint)
 }
 
 @Composable

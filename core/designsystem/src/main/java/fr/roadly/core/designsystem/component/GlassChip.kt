@@ -30,7 +30,7 @@ import fr.roadly.core.designsystem.theme.RoadlyShapes
 import fr.roadly.core.designsystem.theme.RoadlySpacing
 import fr.roadly.core.designsystem.theme.RoadlyTheme
 
-/** Puce verre ; [selected] passe en fond marque doux + texte marque (filtres, options). */
+/** Puce verre ; [selected] passe en aplat de marque, opaque : une puce sélectionnée se pose aussi sur la carte et doit y rester lisible. */
 @Composable
 fun GlassChip(
     text: String,
@@ -48,14 +48,14 @@ fun GlassChip(
         LocalDrivingMode.current -> RoadlySpacing.touchTargetDriving
         else -> RoadlySpacing.touchTarget
     }
-    val fg = if (selected) c.brandBright else c.textPrimary
+    val fg = if (selected) c.onBrandAuto else c.textPrimary
     Row(
         modifier
             .alpha(if (enabled) 1f else 0.5f)
             .defaultMinSize(minHeight = minHeight)
             .clip(RoadlyShapes.Chip)
-            .background(if (selected) c.brandSoft else c.glass)
-            .border(1.dp, if (selected) c.brand.copy(alpha = 0.6f) else c.glassBorder, RoadlyShapes.Chip)
+            .background(if (selected) c.brand else c.glass)
+            .then(if (selected) Modifier else Modifier.border(1.dp, c.glassBorder, RoadlyShapes.Chip))
             .clickable(enabled = enabled, onClick = onClick, role = Role.Button)
             .padding(horizontal = if (compact) RoadlySpacing.sm else RoadlySpacing.m, vertical = if (compact) RoadlySpacing.xs else RoadlySpacing.s),
         verticalAlignment = Alignment.CenterVertically,
@@ -76,13 +76,13 @@ private fun GlassChipSamples() {
     }
 }
 
-@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF070A18)
+@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF0A0B0D)
 @Composable
 private fun GlassChipNightPreview() {
     RoadlyTheme(darkTheme = true) { GlassChipSamples() }
 }
 
-@Preview(name = "Jour", showBackground = true, backgroundColor = 0xFFF3F5FA)
+@Preview(name = "Jour", showBackground = true, backgroundColor = 0xFFF2F3F5)
 @Composable
 private fun GlassChipDayPreview() {
     RoadlyTheme(darkTheme = false) { GlassChipSamples() }

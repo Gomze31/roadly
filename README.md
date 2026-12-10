@@ -225,7 +225,7 @@ Votre compilation est signée par votre propre clé : Android ne l'installera pa
 
 | | |
 |---|---|
-| **Langage et UI** | Kotlin, Jetpack Compose, Material 3, police Nunito et Inter |
+| **Langage et UI** | Kotlin, Jetpack Compose, Material 3, police Inter |
 | **Architecture** | Modules `core:*` / `feature:*`, MVVM, Hilt, coroutines et Flow |
 | **Carte** | MapLibre Android, tuiles OpenFreeMap (OpenStreetMap) |
 | **Itinéraires** | Valhalla (FOSSGIS par défaut, auto-hébergeable) |
@@ -266,7 +266,7 @@ Roadly existe grâce aux données ouvertes et aux projets libres :
 - Météo : [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
 - Bornes de recharge : [base nationale consolidée des points de recharge](https://transport.data.gouv.fr/datasets/beta-bases-nationales-des-points-de-recharge-pour-vehicules-electriques-en-france-irve) (Point d'Accès National, Licence Ouverte).
 - Photos aériennes : [IGN – Géoplateforme](https://geoservices.ign.fr) (orthophotographies, Licence Ouverte 2.0).
-- Polices [Nunito](https://github.com/googlefonts/nunito) et [Inter](https://rsms.me/inter/) (SIL Open Font License 1.1).
+- Police [Inter](https://rsms.me/inter/) (SIL Open Font License 1.1).
 
 Les serveurs publics de Valhalla et Photon sont offerts en *fair-use* : pour une diffusion à grande échelle, auto-hébergez-les (voir [`docs/API-PROVIDERS.md`](docs/API-PROVIDERS.md)).
 

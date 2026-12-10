@@ -130,7 +130,8 @@ fun ToggleRow(
 @Composable
 fun roadlySwitchColors() = LocalRoadlyColors.current.let { c ->
     SwitchDefaults.colors(
-        checkedThumbColor = c.onBrand, checkedTrackColor = c.brand,
+        // Piste volt et curseur à l'encre, de jour comme de nuit : l'état « activé » se lit à la couleur.
+        checkedThumbColor = c.onAccent, checkedTrackColor = c.accent,
         uncheckedThumbColor = c.textSecondary, uncheckedTrackColor = c.glassBorder, uncheckedBorderColor = c.glassBorder,
     )
 }
@@ -175,10 +176,10 @@ private fun ListRowSamples() {
     }
 }
 
-@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF070A18, widthDp = 380)
+@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF0A0B0D, widthDp = 380)
 @Composable
 private fun ListRowNightPreview() { RoadlyTheme(darkTheme = true) { ListRowSamples() } }
 
-@Preview(name = "Jour", showBackground = true, backgroundColor = 0xFFF3F5FA, widthDp = 380)
+@Preview(name = "Jour", showBackground = true, backgroundColor = 0xFFF2F3F5, widthDp = 380)
 @Composable
 private fun ListRowDayPreview() { RoadlyTheme(darkTheme = false) { ListRowSamples() } }

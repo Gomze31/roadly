@@ -99,9 +99,7 @@ internal fun RouteTopBar(
     val c = LocalRoadlyColors.current
     GlassPanel(modifier.fillMaxWidth().heightIn(min = 54.dp), shape = RoadlyShapes.Panel, contentPadding = 0.dp) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp).align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(36.dp).clip(RoadlyShapes.Pill).background(c.brand), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Navigation, contentDescription = null, tint = c.onBrandAuto, modifier = Modifier.size(22.dp))
-            }
+            fr.roadly.core.designsystem.component.RoadlyMark(size = 36.dp)
             Spacer(Modifier.width(RoadlySpacing.sm))
             Text(destinationName, style = MaterialTheme.typography.titleMedium, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (favorite != null) {
@@ -138,14 +136,14 @@ internal fun RouteFromBar(originLabel: String, onSwap: (() -> Unit)?, modifier: 
             }
             Spacer(Modifier.width(RoadlySpacing.sm))
             Column(Modifier.weight(1f)) {
-                OverlineText(stringResource(R.string.route_from), color = c.brand, dash = false)
+                OverlineText(stringResource(R.string.route_from), color = c.textTertiary, dash = false)
                 Text(originLabel, style = MaterialTheme.typography.titleMedium, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (onSwap != null) {
                 Box(
                     Modifier.size(44.dp).clip(RoadlyShapes.Pill).background(c.surfaceElevated).clickable(role = Role.Button, onClick = onSwap),
                     contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Default.SwapVert, contentDescription = stringResource(R.string.route_swap), tint = c.brand, modifier = Modifier.size(26.dp)) }
+                ) { Icon(Icons.Default.SwapVert, contentDescription = stringResource(R.string.route_swap), tint = c.textPrimary, modifier = Modifier.size(26.dp)) }
             }
         }
     }
@@ -193,7 +191,6 @@ internal fun RouteChoicePanel(
         Column {
             Column(
                 Modifier.fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(c.brand.copy(alpha = if (c.isDark) 0.14f else 0.08f), Color.Transparent)))
                     .padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 14.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -335,7 +332,7 @@ internal fun OfflineMapButton(offline: fr.roadly.core.map.OfflineDownloadState, 
     val c = LocalRoadlyColors.current
     val label = offlineMapLabel(offline)
     Row(
-        modifier.size(48.dp).clip(RoadlyShapes.Pill).border(1.5.dp, c.brand.copy(alpha = 0.55f), RoadlyShapes.Pill)
+        modifier.size(48.dp).clip(RoadlyShapes.Button).background(c.surfaceElevated).border(1.dp, c.glassBorder, RoadlyShapes.Button)
             .clickable(enabled = offline !is fr.roadly.core.map.OfflineDownloadState.Downloading, onClickLabel = label, role = Role.Button, onClick = onDownload),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
@@ -345,7 +342,7 @@ internal fun OfflineMapButton(offline: fr.roadly.core.map.OfflineDownloadState, 
             val (icon, tint) = when (offline) {
                 is fr.roadly.core.map.OfflineDownloadState.Done -> Icons.Default.CloudDone to c.success
                 is fr.roadly.core.map.OfflineDownloadState.Failed -> Icons.Default.CloudOff to c.danger
-                else -> Icons.Default.CloudDownload to c.brand
+                else -> Icons.Default.CloudDownload to c.textPrimary
             }
             Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
         }
@@ -418,10 +415,10 @@ private fun AlternativeRow(o: RouteOption, active: RouteOption, dangerZones: Int
         val showZones = dangerZones > 0 && room()
         Text(Formatters.distance(o.route.distanceMeters), style = StatValue.copy(fontSize = 17.sp * LocalUiScale.current, fontWeight = FontWeight.ExtraBold), color = c.textPrimary)
         if (showEco) { Spacer(Modifier.width(8.dp)); Icon(Icons.Default.Savings, contentDescription = stringResource(R.string.route_eco_short), tint = c.success, modifier = Modifier.size(20.dp)) }
-        if (showToll) { Spacer(Modifier.width(8.dp)); Icon(Icons.Default.Euro, contentDescription = stringResource(R.string.route_toll_yes), tint = c.accent, modifier = Modifier.size(20.dp)) }
+        if (showToll) { Spacer(Modifier.width(8.dp)); Icon(Icons.Default.Euro, contentDescription = stringResource(R.string.route_toll_yes), tint = c.accentTint, modifier = Modifier.size(20.dp)) }
         if (showIncidents) {
             Spacer(Modifier.width(8.dp))
-            Icon(Icons.Default.CarCrash, contentDescription = pluralStringResource(R.plurals.route_incidents, incidents, incidents), tint = c.accent, modifier = Modifier.size(20.dp))
+            Icon(Icons.Default.CarCrash, contentDescription = pluralStringResource(R.plurals.route_incidents, incidents, incidents), tint = c.accentTint, modifier = Modifier.size(20.dp))
         }
         if (showZfe) {
             Spacer(Modifier.width(8.dp))
@@ -436,13 +433,13 @@ private fun AlternativeRow(o: RouteOption, active: RouteOption, dangerZones: Int
 internal fun AddStopButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = LocalRoadlyColors.current
     Row(
-        modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoadlyShapes.Pill).border(1.5.dp, c.brand.copy(alpha = 0.55f), RoadlyShapes.Pill)
+        modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoadlyShapes.Button).background(c.surfaceElevated).border(1.dp, c.glassBorder, RoadlyShapes.Button)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
-        Icon(Icons.Default.AddCircle, contentDescription = null, tint = c.brand, modifier = Modifier.size(22.dp))
+        Icon(Icons.Default.AddCircle, contentDescription = null, tint = c.textPrimary, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(10.dp))
-        Text(stringResource(R.string.route_add_stop), style = ButtonLabel, color = c.brandBright)
+        Text(stringResource(R.string.route_add_stop), style = ButtonLabel, color = c.textPrimary)
     }
 }
 
@@ -451,13 +448,14 @@ internal fun AddStopButton(enabled: Boolean, onClick: () -> Unit, modifier: Modi
 internal fun RollButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = LocalRoadlyColors.current
     Row(
-        modifier.fillMaxWidth().heightIn(min = 56.dp).softShadow(RoadlyShapes.Pill, c.brand, 12.dp).clip(RoadlyShapes.Pill)
-            .background(Brush.verticalGradient(listOf(c.brandBright, c.brand))).clickable(role = Role.Button, onClick = onClick),
+        // L'appel à l'action de l'écran : seul aplat volt, sans dégradé ni halo.
+        modifier.fillMaxWidth().heightIn(min = 58.dp).softShadow(RoadlyShapes.Card, c.background, 12.dp).clip(RoadlyShapes.Card)
+            .background(c.accent).clickable(role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
-        Text(stringResource(R.string.route_start).uppercase(), style = ButtonLabel.copy(fontSize = 20.sp, letterSpacing = 2.sp), color = c.onBrandAuto)
+        Text(stringResource(R.string.route_start).uppercase(), style = ButtonLabel.copy(fontSize = 19.sp, letterSpacing = 1.6.sp), color = c.onAccent)
         Spacer(Modifier.width(12.dp))
-        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = c.onBrandAuto, modifier = Modifier.size(24.dp))
+        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = c.onAccent, modifier = Modifier.size(24.dp))
     }
 }
 
@@ -466,7 +464,7 @@ internal fun RollButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 internal fun ChooseLabel(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = LocalRoadlyColors.current
     Row(
-        modifier.softShadow(RoadlyShapes.Pill, Color.Black, 8.dp).clip(RoadlyShapes.Pill).background(c.surface).border(1.dp, c.glassBorder, RoadlyShapes.Pill)
+        modifier.softShadow(RoadlyShapes.Chip, c.background, 8.dp).clip(RoadlyShapes.Chip).background(c.glass).border(1.dp, c.glassBorder, RoadlyShapes.Chip)
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -481,7 +479,7 @@ internal fun ChooseLabel(onClick: () -> Unit, modifier: Modifier = Modifier) {
 internal fun SideRoundButton(icon: ImageVector, description: String, tint: Color, onClick: () -> Unit, iconModifier: Modifier = Modifier) {
     val c = LocalRoadlyColors.current
     Box(
-        Modifier.size(52.dp).softShadow(RoadlyShapes.Pill, Color.Black, 8.dp).clip(RoadlyShapes.Pill).background(c.surface).border(1.dp, c.glassBorder, RoadlyShapes.Pill)
+        Modifier.size(52.dp).softShadow(RoadlyShapes.Pill, c.background, 8.dp).clip(RoadlyShapes.Pill).background(c.glass).border(1.dp, c.glassBorder, RoadlyShapes.Pill)
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, contentDescription = description, tint = tint, modifier = iconModifier.size(24.dp)) }
@@ -573,7 +571,7 @@ internal fun TrafficDialog(hits: List<fr.roadly.core.data.traffic.TrafficHit>, o
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = c.surfaceElevated,
-        icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = c.accent) },
+        icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = c.accentTint) },
         title = { Text(stringResource(R.string.route_traffic_title), style = MaterialTheme.typography.titleLarge, color = c.textPrimary) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {

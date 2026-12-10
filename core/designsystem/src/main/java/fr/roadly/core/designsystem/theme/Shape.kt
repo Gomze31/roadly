@@ -4,14 +4,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 
+/**
+ * Formes : des rectangles aux coins francs plutôt que des pilules. Les rayons s'emboîtent (tuile 12 dans bouton 16 dans carte 22
+ * dans panneau 24) : un élément posé à 4–6 dp du bord de son contenant garde un coin concentrique. Seuls les boutons ronds de la
+ * carte et les pastilles restent des cercles ([Pill]).
+ */
 object RoadlyShapes {
     val Tile = RoundedCornerShape(12.dp)
-    val Card = RoundedCornerShape(24.dp)
-    val Chip = RoundedCornerShape(50)
-    /** Boutons en pilule (« Continuer », « Rouler »). */
-    val Button = RoundedCornerShape(50)
+    val Card = RoundedCornerShape(22.dp)
+    val Chip = RoundedCornerShape(14.dp)
+    /** Boutons d'action (« Continuer », « Rouler ») et champs. */
+    val Button = RoundedCornerShape(16.dp)
     val Pill = CircleShape
-    val Panel = RoundedCornerShape(30.dp)
+    val Panel = RoundedCornerShape(24.dp)
     val Sheet = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 }
 

@@ -22,8 +22,8 @@ internal class CarHudView(context: Context) : View(context) {
     private val dp = resources.displayMetrics.density
     private val sp = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 1f, resources.displayMetrics)
 
-    /** Police arrondie de l'app (Nunito Black), repli sur la police système en gras. */
-    private val display: Typeface = runCatching { androidx.core.content.res.ResourcesCompat.getFont(context, fr.roadly.core.designsystem.R.font.nunito_black) }.getOrNull() ?: Typeface.DEFAULT_BOLD
+    /** Police de l'app (Inter gras), repli sur la police système en gras. */
+    private val display: Typeface = runCatching { androidx.core.content.res.ResourcesCompat.getFont(context, fr.roadly.core.designsystem.R.font.inter_bold) }.getOrNull() ?: Typeface.DEFAULT_BOLD
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1 * dp; color = PANEL_BORDER }
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = LIMIT_RED; strokeWidth = 6 * dp }
@@ -188,10 +188,10 @@ internal class CarHudView(context: Context) : View(context) {
 
         private const val WHITE = 0xFFFFFFFF.toInt()
         const val BLACK = 0xFF111111.toInt()
-        const val MUTED = 0xFFA9B4CC.toInt()
-        /** Mêmes teintes que l'app : bleu nuit, liseré bleu discret. */
-        const val PANEL = 0xF20F142B.toInt()
-        const val PANEL_BORDER = 0x665F86D6
+        const val MUTED = 0xFFA6ABB3.toInt()
+        /** Mêmes teintes que l'app (RoadlyColors.Night) : verre graphite, filet blanc discret. */
+        const val PANEL = 0xEB14161A.toInt()
+        const val PANEL_BORDER = 0x33FFFFFF
         const val LIMIT_RED = 0xFFE0263C.toInt()
         const val OVER_RED = 0xFFFF5252.toInt()
         const val ZONE_INSIDE = 0xF2C62828.toInt()

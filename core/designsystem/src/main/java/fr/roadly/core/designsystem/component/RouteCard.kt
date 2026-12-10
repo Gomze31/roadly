@@ -111,7 +111,7 @@ fun RouteCard(
             Text("$distance · arrivée $arrival", style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
             Text(costLine ?: "Renseigner le véhicule pour estimer le coût", style = MaterialTheme.typography.bodyMedium, color = if (costLine != null) c.textPrimary else c.textSecondary)
             Text(tollLine, style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
-            if (note != null) Text(note, style = MaterialTheme.typography.labelMedium, color = c.accent)
+            if (note != null) Text(note, style = MaterialTheme.typography.labelMedium, color = c.accentTint)
         }
     }
 }
@@ -125,10 +125,10 @@ private fun RouteSamples() {
     }
 }
 
-@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF070A18, widthDp = 380)
+@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF0A0B0D, widthDp = 380)
 @Composable
 private fun RouteNightPreview() { RoadlyTheme(darkTheme = true) { RouteSamples() } }
 
-@Preview(name = "Jour", showBackground = true, backgroundColor = 0xFFF3F5FA, widthDp = 380)
+@Preview(name = "Jour", showBackground = true, backgroundColor = 0xFFF2F3F5, widthDp = 380)
 @Composable
 private fun RouteDayPreview() { RoadlyTheme(darkTheme = false) { RouteSamples() } }

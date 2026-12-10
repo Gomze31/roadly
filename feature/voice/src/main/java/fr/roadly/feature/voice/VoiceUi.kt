@@ -42,7 +42,7 @@ import fr.roadly.core.designsystem.theme.RoadlySpacing
 fun VoiceCommandButton(modifier: Modifier = Modifier, vm: VoiceViewModel = hiltViewModel()) {
     val c = LocalRoadlyColors.current
     val listen = rememberVoiceInput(stringResource(R.string.voice_prompt), onText = vm::onText, onUnavailable = vm::onUnavailable)
-    RoundIconButton(Icons.Default.Mic, stringResource(R.string.voice_button), onClick = listen, modifier = modifier, size = 56.dp, iconTint = c.brand)
+    RoundIconButton(Icons.Default.Mic, stringResource(R.string.voice_button), onClick = listen, modifier = modifier, size = 56.dp)
 }
 
 /** Bulle : « phrase entendue » puis la réponse (7 s, toucher pour fermer). */

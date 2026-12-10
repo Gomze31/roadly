@@ -37,12 +37,11 @@ import fr.roadly.core.designsystem.theme.LocalRoadlyColors
 import fr.roadly.core.designsystem.theme.RoadlyShapes
 import fr.roadly.core.designsystem.theme.RoadlySpacing
 import fr.roadly.core.designsystem.theme.RoadlyTheme
-import fr.roadly.core.designsystem.theme.brandGradient
 import fr.roadly.core.designsystem.theme.softShadow
 
 /**
- * Styles : [Primary] = orange d'appel à l'action ; [Brand] = dégradé bleu (« Rouler », navigation) ;
- * [Secondary] = verre ; [Danger] = rouge doux ; [Ghost] = texte seul.
+ * Styles : [Primary] = aplat volt d'appel à l'action ; [Brand] = aplat de marque (« Rouler », navigation) ;
+ * [Secondary] = surface bordée ; [Danger] = rouge doux ; [Ghost] = texte seul. Aucun dégradé, aucune ombre colorée.
  */
 enum class GlassButtonStyle { Primary, Brand, Secondary, Danger, Ghost }
 
@@ -66,8 +65,8 @@ fun GlassButton(
     }
     val shape = RoadlyShapes.Button
     val bgModifier = when (style) {
-        GlassButtonStyle.Primary -> Modifier.softShadow(shape, c.accent, 8.dp).background(c.accent)
-        GlassButtonStyle.Brand -> Modifier.softShadow(shape, c.brand, 10.dp).background(brandGradient())
+        GlassButtonStyle.Primary -> Modifier.background(c.accent)
+        GlassButtonStyle.Brand -> Modifier.background(c.brand)
         GlassButtonStyle.Secondary -> Modifier.background(c.surfaceElevated).border(1.dp, c.glassBorder, shape)
         GlassButtonStyle.Danger -> Modifier.background(c.dangerSoft)
         GlassButtonStyle.Ghost -> Modifier
@@ -112,7 +111,7 @@ fun GlassIconButton(
         modifier
             .alpha(if (enabled) 1f else 0.45f)
             .size(size)
-            .softShadow(RoadlyShapes.Button, if (c.isDark) c.background else c.textPrimary, 8.dp)
+            .softShadow(RoadlyShapes.Button, c.background, 8.dp)
             .clip(RoadlyShapes.Button)
             .background(c.glass)
             .border(1.dp, c.glassBorder, RoadlyShapes.Button)
@@ -143,10 +142,10 @@ fun RoundIconButton(
 ) {
     val c = LocalRoadlyColors.current
     val (bg, fg, shadow) = when (style) {
-        RoundButtonStyle.Brand -> Triple(c.brand, c.onBrand, c.brand)
-        RoundButtonStyle.Danger -> Triple(c.danger, Color.White, c.danger)
-        RoundButtonStyle.Accent -> Triple(c.accent, c.onAccent, c.accent)
-        RoundButtonStyle.Glass -> Triple(c.glass, c.textPrimary, if (c.isDark) c.background else c.textPrimary)
+        RoundButtonStyle.Brand -> Triple(c.brand, c.onBrandAuto, c.background)
+        RoundButtonStyle.Danger -> Triple(c.danger, Color.White, c.background)
+        RoundButtonStyle.Accent -> Triple(c.accent, c.onAccent, c.background)
+        RoundButtonStyle.Glass -> Triple(c.glass, c.textPrimary, c.background)
     }
     Box(
         modifier
@@ -181,13 +180,13 @@ private fun GlassButtonSamples() {
     }
 }
 
-@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF070A18)
+@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF0A0B0D)
 @Composable
 private fun GlassButtonNightPreview() {
     RoadlyTheme(darkTheme = true) { GlassButtonSamples() }
 }
 
-@Preview(name = "Jour", showBackground = true, backgroundColor = 0xFFF3F5FA)
+@Preview(name = "Jour", showBackground = true, backgroundColor = 0xFFF2F3F5)
 @Composable
 private fun GlassButtonDayPreview() {
     RoadlyTheme(darkTheme = false) { GlassButtonSamples() }

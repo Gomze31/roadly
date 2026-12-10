@@ -37,7 +37,7 @@ fun GlassBottomSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier, conte
     )
 }
 
-@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF070A18)
+@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF0A0B0D)
 @Composable
 private fun GlassBottomSheetNightPreview() {
     RoadlyTheme(darkTheme = true) {
@@ -45,7 +45,7 @@ private fun GlassBottomSheetNightPreview() {
     }
 }
 
-@Preview(name = "Jour", showBackground = true, backgroundColor = 0xFFF3F5FA)
+@Preview(name = "Jour", showBackground = true, backgroundColor = 0xFFF2F3F5)
 @Composable
 private fun GlassBottomSheetDayPreview() {
     RoadlyTheme(darkTheme = false) {

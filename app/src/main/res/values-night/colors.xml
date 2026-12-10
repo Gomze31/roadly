@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="widget_bg">#F20F142B</color>
-    <color name="widget_border">#33FFFFFF</color>
-    <color name="widget_action">#1AFFFFFF</color>
-    <color name="widget_ripple">#4073AEFF</color>
-    <color name="widget_accent">#73AEFF</color>
-    <color name="widget_text">#F5F8FF</color>
+    <!-- Widget (nuit) : valeurs alignées sur RoadlyColors.Night. -->
+    <color name="widget_bg">#EB14161A</color>
+    <color name="widget_border">#1FFFFFFF</color>
+    <color name="widget_action">#14FFFFFF</color>
+    <color name="widget_ripple">#40C8F031</color>
+    <color name="widget_accent">#C8F031</color>
+    <color name="widget_text">#F4F5F6</color>
 </resources>

@@ -207,10 +207,10 @@ private fun HorizonSample() {
     )
 }
 
-@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF070A18, widthDp = 380)
+@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF0A0B0D, widthDp = 380)
 @Composable
 private fun HorizonNightPreview() { RoadlyTheme(darkTheme = true) { HorizonSample() } }
 
-@Preview(name = "Jour", showBackground = true, backgroundColor = 0xFFF3F5FA, widthDp = 380)
+@Preview(name = "Jour", showBackground = true, backgroundColor = 0xFFF2F3F5, widthDp = 380)
 @Composable
 private fun HorizonDayPreview() { RoadlyTheme(darkTheme = false) { HorizonSample() } }

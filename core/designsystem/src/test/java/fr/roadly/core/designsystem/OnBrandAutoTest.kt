@@ -5,7 +5,6 @@ import androidx.compose.ui.graphics.luminance
 import fr.roadly.core.designsystem.theme.CockpitTint
 import fr.roadly.core.designsystem.theme.RoadlyColors
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -22,14 +21,33 @@ class OnBrandAutoTest {
         assertEquals(night.onBrand, night.onBrandAuto)
     }
 
-    @Test fun `blanc sur l'azur par défaut, de nuit comme de jour`() {
-        assertEquals(Color.White, RoadlyColors.Night.onBrandAuto)
+    @Test fun `encre sur le volt de nuit, blanc sur l'encre de jour`() {
+        assertTrue(RoadlyColors.Night.onBrandAuto.luminance() < 0.05f)
+        assertEquals(RoadlyColors.Night.onBrand, RoadlyColors.Night.onBrandAuto)
         assertEquals(Color.White, RoadlyColors.Day.onBrandAuto)
     }
 
+    @Test fun `le texte posé sur la marque et sur l'accent tient 4,5 pour 1 dans les deux thèmes`() {
+        for (s in listOf(RoadlyColors.Night, RoadlyColors.Day)) {
+            assertTrue(contrast(s.onBrand, s.brand) >= 4.5f)
+            assertTrue(contrast(s.onAccent, s.accent) >= 4.5f)
+            // Ce qui sert de couleur de texte ou d'icône sur un panneau reste lisible, y compris l'accent du jour.
+            assertTrue(contrast(s.accentTint, s.surface) >= 4.5f)
+            assertTrue(contrast(s.brand, s.surface) >= 4.5f)
+            assertTrue(contrast(s.textSecondary, s.surface) >= 4.5f)
+        }
+    }
+
+    @Test fun `chaque teinte de cockpit garde un texte lisible sur son aplat`() {
+        for (tint in CockpitTint.entries) for (base in listOf(RoadlyColors.Night, RoadlyColors.Day)) {
+            val s = base.withTint(tint)
+            assertTrue("$tint ${if (base.isDark) "nuit" else "jour"}", contrast(s.onBrand, s.brand) >= 3f)
+        }
+    }
+
     @Test fun `la teinte par défaut redonne la palette de base`() {
-        assertEquals(RoadlyColors.Night.brand, RoadlyColors.Night.withTint(CockpitTint.AZUR).brand)
-        assertEquals(RoadlyColors.Day.brand, RoadlyColors.Day.withTint(CockpitTint.AZUR).brand)
+        assertEquals(RoadlyColors.Night.brand, RoadlyColors.Night.withTint(CockpitTint.VOLT).brand)
+        assertEquals(RoadlyColors.Day.brand, RoadlyColors.Day.withTint(CockpitTint.VOLT).brand)
     }
 
     @Test fun `texte sombre sur le magenta de nuit`() {
@@ -40,7 +58,8 @@ class OnBrandAutoTest {
 
     @Test fun `texte sombre sur l'ambre de nuit`() {
         val night = RoadlyColors.Night.withTint(CockpitTint.AMBER)
-        assertNotEquals(night.onBrand, night.onBrandAuto)
+        // Depuis la refonte, la teinte fixe elle-même son encre : `onBrand` est déjà sombre, plus seulement `onBrandAuto`.
+        assertTrue("texte sombre attendu", night.onBrand.luminance() < 0.05f)
         assertTrue("texte sombre attendu", night.onBrandAuto.luminance() < 0.05f)
     }
 

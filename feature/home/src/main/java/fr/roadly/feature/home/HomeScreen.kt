@@ -5,7 +5,6 @@ import androidx.compose.ui.unit.sp
 
 import fr.roadly.core.designsystem.theme.softShadow
 
-import fr.roadly.core.designsystem.theme.Display
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -39,11 +38,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import fr.roadly.core.common.Formatters
 import fr.roadly.core.data.repository.DeparturePlan
 import fr.roadly.core.designsystem.component.OverlineText
@@ -51,7 +48,6 @@ import fr.roadly.core.designsystem.component.SegmentedControl
 import fr.roadly.core.designsystem.component.SettingsGroup
 import fr.roadly.core.designsystem.component.ToggleRow
 import fr.roadly.core.designsystem.component.rememberVoiceInput
-import fr.roadly.core.designsystem.theme.brandGradient
 import fr.roadly.core.model.RoutePreferences
 import java.time.Instant
 import java.time.ZoneId
@@ -130,6 +126,8 @@ import fr.roadly.core.designsystem.component.IconTile
 import fr.roadly.core.designsystem.component.IconTileStyle
 import fr.roadly.core.designsystem.component.OfflineBanner
 import fr.roadly.core.designsystem.component.ReportSheet
+import fr.roadly.core.designsystem.component.RoadlyMark
+import fr.roadly.core.designsystem.component.SystemBarIcons
 import fr.roadly.core.designsystem.component.RoundButtonStyle
 import fr.roadly.core.designsystem.component.RoundIconButton
 import fr.roadly.core.designsystem.component.SpeedBadge
@@ -227,6 +225,8 @@ fun HomeScreen(
         }
     }
 
+    // Les barres du système reposent sur la carte : icônes sombres sur la carte de jour, claires sur celle de nuit.
+    SystemBarIcons(darkIcons = !isDark)
     LaunchedEffect(isDark) { vm.setDarkTheme(isDark) }
     LaunchedEffect(c.routeActive, c.routeInactive, c.routeCasing) { map.setRouteColors(c.routeActive.toHex(), c.routeInactive.toHex(), c.routeCasing.toHex()) }
     // Mode libre : au retour sur l'accueil, on rétablit la caméra quittée (une seule fois, au premier passage).
@@ -289,13 +289,14 @@ fun HomeScreen(
             // Colonnes latérales sous la recherche : carburant et boussole à gauche, outils à droite.
             Row(Modifier.fillMaxWidth().padding(top = RoadlySpacing.xs), verticalAlignment = Alignment.Top) {
                 Column(verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm)) {
-                    RoundIconButton(Icons.Default.LocalGasStation, stringResource(R.string.home_stations), onClick = { onSearchCategory(PoiCategory.FUEL) }, iconTint = c.accent, size = 52.dp)
+                    RoundIconButton(Icons.Default.LocalGasStation, stringResource(R.string.home_stations), onClick = { onSearchCategory(PoiCategory.FUEL) }, size = 52.dp)
                     CompassButton(bearingDeg = state.mapBearingDeg, onClick = map::resetBearing)
                     // Plan / photos aériennes (IGN), comme le bouton « calques » des autres GPS.
                     RoundIconButton(
                         if (aerial) Icons.Default.Map else Icons.Default.Satellite,
                         stringResource(if (aerial) R.string.home_map_plan else R.string.home_map_aerial),
-                        onClick = vm::toggleMapAerial, iconTint = if (aerial) c.brand else c.success, size = 52.dp,
+                        // Photos aériennes affichées : le bouton prend l'aplat de marque, comme tout ce qui est actif.
+                        onClick = vm::toggleMapAerial, style = if (aerial) RoundButtonStyle.Brand else RoundButtonStyle.Glass, size = 52.dp,
                     )
                     // 1.0 : conduite libre (compteur, limitation, zones de vigilance sans itinéraire) ; pas pendant un guidage.
                     // Colonne de gauche : à droite, un sixième bouton passait sous « Signaler » (constaté sur le HONOR).
@@ -311,7 +312,7 @@ fun HomeScreen(
                     val chevron by animateFloatAsState(if (collapsed) 180f else 0f, label = "chevron")
                     RoundIconButton(
                         Icons.Default.KeyboardArrowUp, stringResource(if (collapsed) R.string.home_expand else R.string.home_collapse),
-                        onClick = { collapsed = !collapsed }, iconModifier = Modifier.rotate(chevron), iconTint = c.brand, size = 52.dp,
+                        onClick = { collapsed = !collapsed }, iconModifier = Modifier.rotate(chevron), size = 52.dp,
                     )
                     AnimatedVisibility(!collapsed, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                         Column(verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm), horizontalAlignment = Alignment.End) {
@@ -320,9 +321,10 @@ fun HomeScreen(
                                 onClick = { if (parked != null) vm.showParkedVehicle(parkedName, null) else vm.parkHere() },
                                 enabled = parked != null || state.fix != null,
                                 label = stringResource(if (parked != null) R.string.home_parked_title else R.string.home_park_save),
+                                saved = parked != null,
                             )
-                            RoundIconButton(Icons.Default.EmojiEvents, stringResource(R.string.home_ranking), onClick = onOpenProfile, iconTint = c.warning, size = 52.dp)
-                            RoundIconButton(Icons.Default.Settings, stringResource(R.string.home_settings), onClick = onSettings, iconTint = c.brand, size = 52.dp)
+                            RoundIconButton(Icons.Default.EmojiEvents, stringResource(R.string.home_ranking), onClick = onOpenProfile, size = 52.dp)
+                            RoundIconButton(Icons.Default.Settings, stringResource(R.string.home_settings), onClick = onSettings, size = 52.dp)
                             assistantButton()
                         }
                     }
@@ -361,7 +363,7 @@ fun HomeScreen(
                 )
                 Spacer(Modifier.width(RoadlySpacing.sm))
                 // Signaler : grand bouton rond, icône ambre (feuille des types).
-                RoundIconButton(Icons.Default.Warning, stringResource(R.string.home_report), onClick = { showReport = true }, size = 56.dp, iconTint = c.accent)
+                RoundIconButton(Icons.Default.Warning, stringResource(R.string.home_report), onClick = { showReport = true }, size = 56.dp, iconTint = c.warning)
             }
             Spacer(Modifier.height(RoadlySpacing.sm))
             when (state.permission) {
@@ -518,7 +520,7 @@ private fun ShortcutTile(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val compact = fr.roadly.core.designsystem.theme.isCompactSpace()
-        Icon(icon, contentDescription = null, tint = c.brandBright, modifier = Modifier.size(if (compact) 22.dp else 28.dp))
+        Icon(icon, contentDescription = null, tint = c.textPrimary, modifier = Modifier.size(if (compact) 22.dp else 26.dp))
         Spacer(Modifier.width(if (compact) RoadlySpacing.s else RoadlySpacing.sm))
         Column(Modifier.weight(1f)) {
             OverlineText(label, color = c.textPrimary, dash = false)
@@ -574,19 +576,19 @@ internal fun CompassButton(bearingDeg: Double, onClick: () -> Unit) {
     val angle by animateFloatAsState((-bearingDeg).toFloat(), label = "compass")
     val description = stringResource(R.string.home_compass)
     Box(
-        Modifier.size(52.dp).softShadow(RoadlyShapes.Pill, Color.Black, 8.dp).clip(RoadlyShapes.Pill).background(c.surface).border(1.dp, c.glassBorder, RoadlyShapes.Pill)
+        Modifier.size(52.dp).softShadow(RoadlyShapes.Pill, c.background, 8.dp).clip(RoadlyShapes.Pill).background(c.glass).border(1.dp, c.glassBorder, RoadlyShapes.Pill)
             .semantics { contentDescription = description }.clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         // Cadran qui tourne avec la carte : N (couleur de marque), E, S, O.
         Box(Modifier.fillMaxSize().rotate(angle).padding(3.dp)) {
-            val style = MaterialTheme.typography.labelLarge.copy(fontFamily = Display, fontWeight = FontWeight.Black, fontSize = 12.sp)
-            Text("N", style = style, color = c.brand, modifier = Modifier.align(Alignment.TopCenter).clearAndSetSemantics {})
+            val style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp)
+            Text("N", style = style, color = c.accentTint, modifier = Modifier.align(Alignment.TopCenter).clearAndSetSemantics {})
             Text("E", style = style, color = c.textPrimary, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 2.dp).clearAndSetSemantics {})
             Text("S", style = style, color = c.textPrimary, modifier = Modifier.align(Alignment.BottomCenter).clearAndSetSemantics {})
             Text("O", style = style, color = c.textPrimary, modifier = Modifier.align(Alignment.CenterStart).padding(start = 2.dp).clearAndSetSemantics {})
         }
-        Icon(Icons.Default.Navigation, contentDescription = null, tint = c.brand, modifier = Modifier.size(20.dp).rotate(angle))
+        Icon(Icons.Default.Navigation, contentDescription = null, tint = c.textPrimary, modifier = Modifier.size(18.dp).rotate(angle))
     }
 }
 
@@ -664,9 +666,7 @@ internal fun HomeSearchPill(onSearch: () -> Unit, onVoice: () -> Unit) {
     val c = LocalRoadlyColors.current
     GlassPanel(Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoadlyShapes.Panel, contentPadding = 0.dp, onClick = onSearch) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(38.dp).clip(RoadlyShapes.Pill).background(brandGradient()), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Navigation, contentDescription = null, tint = c.onBrandAuto, modifier = Modifier.size(22.dp))
-            }
+            RoadlyMark(size = 38.dp)
             Spacer(Modifier.width(RoadlySpacing.sm))
             Text(
                 stringResource(R.string.home_search_placeholder), style = MaterialTheme.typography.titleMedium, color = c.textSecondary,
@@ -676,8 +676,8 @@ internal fun HomeSearchPill(onSearch: () -> Unit, onVoice: () -> Unit) {
                 Icon(Icons.Default.Mic, contentDescription = stringResource(R.string.home_voice_search), tint = c.textSecondary, modifier = Modifier.size(22.dp))
             }
             Spacer(Modifier.width(4.dp))
-            Box(Modifier.size(44.dp).clip(RoadlyShapes.Pill).background(c.brandSoft).clickable(role = Role.Button, onClick = onSearch), contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = stringResource(R.string.home_search_go), tint = c.brandBright, modifier = Modifier.size(22.dp))
+            Box(Modifier.size(44.dp).clip(RoadlyShapes.Pill).background(c.accent).clickable(role = Role.Button, onClick = onSearch), contentAlignment = Alignment.Center) {
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = stringResource(R.string.home_search_go), tint = c.onAccent, modifier = Modifier.size(22.dp))
             }
         }
     }
@@ -692,12 +692,10 @@ internal fun DepartureCard(plan: DeparturePlan?, onClick: () -> Unit) {
     val zone = ZoneId.systemDefault()
     GlassPanel(Modifier.fillMaxWidth(), shape = RoadlyShapes.Panel, contentPadding = 0.dp, onClick = onClick) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(38.dp).clip(RoadlyShapes.Pill).background(c.brandSoft), contentAlignment = Alignment.Center) {
-                Icon(if (active == null) Icons.Default.Bolt else Icons.Default.Schedule, contentDescription = null, tint = c.brandBright, modifier = Modifier.size(22.dp))
-            }
+            IconTile(if (active == null) Icons.Default.Bolt else Icons.Default.Schedule, size = 38.dp)
             Spacer(Modifier.width(RoadlySpacing.sm))
             Column(Modifier.weight(1f)) {
-                OverlineText(stringResource(R.string.home_departure), color = c.brandBright, dash = false)
+                OverlineText(stringResource(R.string.home_departure), color = c.textTertiary, dash = false)
                 Text(
                     when {
                         active == null -> stringResource(R.string.home_departure_now)
@@ -709,24 +707,28 @@ internal fun DepartureCard(plan: DeparturePlan?, onClick: () -> Unit) {
             }
             // « MODIFIER » seulement s'il y a la place : le libellé principal passe avant.
             if (!fr.roadly.core.designsystem.theme.isCompactSpace()) OverlineText(stringResource(R.string.home_departure_edit), color = c.textSecondary, dash = false)
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = c.brandBright, modifier = Modifier.size(24.dp))
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = c.textTertiary, modifier = Modifier.size(24.dp))
         }
     }
 }
 
-/** Bouton « P » (parkings à proximité), pastille bleue des panneaux de stationnement. */
+/**
+ * Bouton « P » : mémorise la place de stationnement. Même verre que les autres boutons de la carte ; il prend l'aplat volt
+ * quand une place est mémorisée ([saved]). [enabled] faux : pas de position connue, donc rien à mémoriser ; le bouton reste en
+ * place, estompé et inactif.
+ */
 @Composable
-/** [enabled] faux : pas de position connue, donc rien à mémoriser ; le bouton reste en place, estompé et inactif. */
-internal fun ParkingButton(onClick: () -> Unit, enabled: Boolean = true, label: String = stringResource(R.string.home_park_save)) {
-    val blue = Color(0xFF2F6FDB)
+internal fun ParkingButton(onClick: () -> Unit, enabled: Boolean = true, label: String = stringResource(R.string.home_park_save), saved: Boolean = false) {
+    val c = LocalRoadlyColors.current
     Box(
-        Modifier.semantics(mergeDescendants = true) { contentDescription = label }.size(52.dp).alpha(if (enabled) 1f else 0.4f).clip(RoadlyShapes.Pill)
-            .background(Brush.verticalGradient(listOf(Color(0xFF6FA2F5), blue)))
-            .border(1.dp, Color.White.copy(alpha = 0.25f), RoadlyShapes.Pill)
+        Modifier.semantics(mergeDescendants = true) { contentDescription = label }.size(52.dp).alpha(if (enabled) 1f else 0.4f)
+            .softShadow(RoadlyShapes.Pill, c.background, 8.dp).clip(RoadlyShapes.Pill)
+            .background(if (saved) c.accent else c.glass)
+            .then(if (saved) Modifier else Modifier.border(1.dp, c.glassBorder, RoadlyShapes.Pill))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text("P", style = MaterialTheme.typography.titleLarge, color = Color(0xFF0B1B3A), fontWeight = FontWeight.Black, modifier = Modifier.clearAndSetSemantics {})
+        Text("P", style = MaterialTheme.typography.titleLarge, color = if (saved) c.onAccent else c.textPrimary, modifier = Modifier.clearAndSetSemantics {})
     }
 }
 

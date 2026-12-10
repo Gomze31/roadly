@@ -88,10 +88,10 @@ private fun StatesSamples() {
     }
 }
 
-@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF070A18)
+@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF0A0B0D)
 @Composable
 private fun StatesNightPreview() { RoadlyTheme(darkTheme = true) { StatesSamples() } }
 
-@Preview(name = "Jour", showBackground = true, backgroundColor = 0xFFF3F5FA)
+@Preview(name = "Jour", showBackground = true, backgroundColor = 0xFFF2F3F5)
 @Composable
 private fun StatesDayPreview() { RoadlyTheme(darkTheme = false) { StatesSamples() } }
