@@ -176,6 +176,27 @@ class RouteViewModelTest {
         assertTrue(on.startGuidance())
     }
 
+    @Test fun `immediate departure survives a recomputation right after opening, and a touch cancels it`() = runTest {
+        location.lastKnown = LocationFix(GeoPoint(48.8, 2.3), null, null, 5f, 0L)
+        prefs.setImmediateDeparture(true)
+        // Le calcul est relancé pendant le délai de stabilité (ici : la position de départ change) : la décision porte sur le dernier résultat.
+        val recomputed = vm()
+        recomputed.uiState.test {
+            runCurrent()
+            location.emit(LocationFix(GeoPoint(48.81, 2.31), null, null, 5f, 0L))
+            advanceUntilIdle(); cancelAndIgnoreRemainingEvents()
+        }
+        assertTrue(recomputed.immediateStart.value)
+
+        val touched = vm()
+        touched.uiState.test {
+            runCurrent()
+            touched.cancelImmediateStart()
+            advanceUntilIdle(); cancelAndIgnoreRemainingEvents()
+        }
+        assertFalse(touched.immediateStart.value)
+    }
+
     @Test fun `immediate departure never fires for a planned departure`() = runTest {
         location.lastKnown = LocationFix(GeoPoint(48.8, 2.3), null, null, 5f, 0L)
         prefs.setImmediateDeparture(true)

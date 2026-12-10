@@ -56,6 +56,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -154,7 +158,11 @@ fun RouteScreen(
     LaunchedEffect(c.routeActive, c.routeInactive, c.routeCasing) { map.setRouteColors(c.routeActive.toHex(), c.routeInactive.toHex(), c.routeCasing.toHex()) }
     val phase = state.phase
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // Premier contact avec l'écran : l'utilisateur choisit lui-même, le départ immédiat est abandonné (le geste n'est pas consommé).
+    val cancelImmediate = Modifier.pointerInput(Unit) {
+        awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); vm.cancelImmediateStart() }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().then(cancelImmediate)) {
         val landscape = maxWidth > maxHeight
         // Incidents officiels de l'itinéraire choisi sur la carte (icônes des signalements).
         LaunchedEffect((phase as? RouteUiState.Content)?.traffic, (phase as? RouteUiState.Content)?.activeId) {
