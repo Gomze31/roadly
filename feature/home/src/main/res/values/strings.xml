@@ -8,7 +8,7 @@
     <string name="home_define">Définir</string>
     <string name="home_stations">Stations</string>
     <string name="home_chargers">Bornes</string>
-    <string name="home_parkings">Parkings</string>
+    <string name="home_park_save">Enregistrer ma place de stationnement</string>
     <string name="home_rest_areas">Aires</string>
     <string name="home_incidents">Incidents</string>
     <string name="home_locating">Recherche de la position…</string>

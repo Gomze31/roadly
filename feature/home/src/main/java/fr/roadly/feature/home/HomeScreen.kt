@@ -107,6 +107,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
@@ -189,8 +190,9 @@ fun HomeScreen(
     var showPosition by rememberSaveable { mutableStateOf(false) }
     var showRouteOptions by rememberSaveable { mutableStateOf(false) }
     var showDeparture by rememberSaveable { mutableStateOf(false) }
-    /** Chevron : replie la carte « Départ » et les boutons latéraux pour dégager la carte. */
-    // Replié par défaut : la carte, la recherche et l'essentiel ; le chevron déplie les outils (carburant, parkings, réglages…).
+    /** Chevron : replie les outils de droite (stationnement, classement, réglages, assistant). */
+    // Replié par défaut. La carte « Départ » et la colonne de gauche (stations, boussole, fond de carte, conduite libre) restent
+    // toujours visibles : ce sont les commandes dont on se sert avant de partir.
     var collapsed by rememberSaveable { mutableStateOf(true) }
     val departurePlan by vm.departurePlan.collectAsStateWithLifecycle()
     val routePreferences by vm.routePreferences.collectAsStateWithLifecycle()
@@ -273,12 +275,10 @@ fun HomeScreen(
         ) {
             if (!state.isOnline) OfflineBanner()
             HomeSearchPill(onSearch = onSearch, onVoice = listen)
-            AnimatedVisibility(!collapsed, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-                DepartureCard(departurePlan, onClick = { showDeparture = true })
-            }
+            DepartureCard(departurePlan, onClick = { showDeparture = true })
             // « Me prévenir » : proposé dès qu'une heure est choisie (ou qu'un rappel est déjà posé).
             AnimatedVisibility(
-                !collapsed && (reminder != null || departurePlan?.let { it.epochMs > System.currentTimeMillis() } == true),
+                reminder != null || departurePlan?.let { it.epochMs > System.currentTimeMillis() } == true,
                 enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically(),
             ) {
                 DepartureReminderRow(
@@ -289,24 +289,18 @@ fun HomeScreen(
             // Colonnes latérales sous la recherche : carburant et boussole à gauche, outils à droite.
             Row(Modifier.fillMaxWidth().padding(top = RoadlySpacing.xs), verticalAlignment = Alignment.Top) {
                 Column(verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm)) {
-                    AnimatedVisibility(!collapsed, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
-                        RoundIconButton(Icons.Default.LocalGasStation, stringResource(R.string.home_stations), onClick = { onSearchCategory(PoiCategory.FUEL) }, iconTint = c.accent, size = 52.dp)
-                    }
-                    AnimatedVisibility(!collapsed, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
-                        CompassButton(bearingDeg = state.mapBearingDeg, onClick = map::resetBearing)
-                    }
+                    RoundIconButton(Icons.Default.LocalGasStation, stringResource(R.string.home_stations), onClick = { onSearchCategory(PoiCategory.FUEL) }, iconTint = c.accent, size = 52.dp)
+                    CompassButton(bearingDeg = state.mapBearingDeg, onClick = map::resetBearing)
                     // Plan / photos aériennes (IGN), comme le bouton « calques » des autres GPS.
-                    AnimatedVisibility(!collapsed, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
-                        RoundIconButton(
-                            if (aerial) Icons.Default.Map else Icons.Default.Satellite,
-                            stringResource(if (aerial) R.string.home_map_plan else R.string.home_map_aerial),
-                            onClick = vm::toggleMapAerial, iconTint = if (aerial) c.brand else c.success, size = 52.dp,
-                        )
-                    }
+                    RoundIconButton(
+                        if (aerial) Icons.Default.Map else Icons.Default.Satellite,
+                        stringResource(if (aerial) R.string.home_map_plan else R.string.home_map_aerial),
+                        onClick = vm::toggleMapAerial, iconTint = if (aerial) c.brand else c.success, size = 52.dp,
+                    )
                     // 1.0 : conduite libre (compteur, limitation, zones de vigilance sans itinéraire) ; pas pendant un guidage.
                     // Colonne de gauche : à droite, un sixième bouton passait sous « Signaler » (constaté sur le HONOR).
                     AnimatedVisibility(
-                        !collapsed && !isGuiding && state.permission == LocationPermissionState.GRANTED,
+                        !isGuiding && state.permission == LocationPermissionState.GRANTED,
                         enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut(),
                     ) {
                         RoundIconButton(Icons.Default.Speed, stringResource(R.string.home_free_drive), onClick = onFreeDrive, size = 52.dp)
@@ -321,7 +315,12 @@ fun HomeScreen(
                     )
                     AnimatedVisibility(!collapsed, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                         Column(verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm), horizontalAlignment = Alignment.End) {
-                            ParkingButton(onClick = { onSearchCategory(PoiCategory.PARKING) })
+                            // Un appui mémorise la place ; une fois mémorisée, le même bouton la montre sur la carte.
+                            ParkingButton(
+                                onClick = { if (parked != null) vm.showParkedVehicle(parkedName, null) else vm.parkHere() },
+                                enabled = parked != null || state.fix != null,
+                                label = stringResource(if (parked != null) R.string.home_parked_title else R.string.home_park_save),
+                            )
                             RoundIconButton(Icons.Default.EmojiEvents, stringResource(R.string.home_ranking), onClick = onOpenProfile, iconTint = c.warning, size = 52.dp)
                             RoundIconButton(Icons.Default.Settings, stringResource(R.string.home_settings), onClick = onSettings, iconTint = c.brand, size = 52.dp)
                             assistantButton()
@@ -717,14 +716,14 @@ internal fun DepartureCard(plan: DeparturePlan?, onClick: () -> Unit) {
 
 /** Bouton « P » (parkings à proximité), pastille bleue des panneaux de stationnement. */
 @Composable
-internal fun ParkingButton(onClick: () -> Unit) {
+/** [enabled] faux : pas de position connue, donc rien à mémoriser ; le bouton reste en place, estompé et inactif. */
+internal fun ParkingButton(onClick: () -> Unit, enabled: Boolean = true, label: String = stringResource(R.string.home_park_save)) {
     val blue = Color(0xFF2F6FDB)
-    val label = stringResource(R.string.home_parkings)
     Box(
-        Modifier.semantics(mergeDescendants = true) { contentDescription = label }.size(52.dp).clip(RoadlyShapes.Pill)
+        Modifier.semantics(mergeDescendants = true) { contentDescription = label }.size(52.dp).alpha(if (enabled) 1f else 0.4f).clip(RoadlyShapes.Pill)
             .background(Brush.verticalGradient(listOf(Color(0xFF6FA2F5), blue)))
             .border(1.dp, Color.White.copy(alpha = 0.25f), RoadlyShapes.Pill)
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text("P", style = MaterialTheme.typography.titleLarge, color = Color(0xFF0B1B3A), fontWeight = FontWeight.Black, modifier = Modifier.clearAndSetSemantics {})
