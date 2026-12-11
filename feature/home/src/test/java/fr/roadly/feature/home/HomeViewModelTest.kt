@@ -120,6 +120,47 @@ class HomeViewModelTest {
     private fun TestScope.vm(session: NavigationSession = session()) =
         HomeViewModel(location, favorites, geocoder, connectivity, config, PermissionEvents(), session, NoopCommunity, prefs, RouteAlternativesUseCase(routing), vehicles, fr.roadly.core.data.testing.FakeDriveMemoryRepository())
 
+    @Test fun `stations on the map load only when enabled, zoomed in, and after a real move`() = runTest {
+        fun station(id: String, price: Double) = fr.roadly.core.model.FuelStation(
+            id, "Station $id", null, GeoPoint(43.60, 1.44), listOf(fr.roadly.core.model.FuelPrice(fr.roadly.core.model.FuelType.DIESEL, price, null)), open24h = false, services = emptyList(),
+        )
+        var calls = 0
+        var next: Outcome<List<fr.roadly.core.model.FuelStation>> = Outcome.Success(listOf(station("a", 1.72), station("b", 1.65)))
+        val fuel = object : fr.roadly.core.data.fuel.FuelStationProvider {
+            override val id = "fake"
+            override suspend fun nearby(near: GeoPoint, radiusKm: Int, limit: Int): Outcome<List<fr.roadly.core.model.FuelStation>> { calls++; return next }
+        }
+        val vm = HomeViewModel(location, favorites, geocoder, connectivity, config, PermissionEvents(), session(), NoopCommunity, prefs, RouteAlternativesUseCase(routing), vehicles, fr.roadly.core.data.testing.FakeDriveMemoryRepository(), fuelStations = fuel)
+        backgroundScope.launch { vm.mapStations.collect {} }
+        val toulouse = GeoPoint(43.6045, 1.4440)
+        // Bascule coupée : la source n'est pas interrogée.
+        vm.onCameraSettled(toulouse, 14.0); advanceUntilIdle()
+        assertEquals(0, calls)
+        vm.toggleMapStations(); advanceUntilIdle()
+        // Carte trop dézoomée : rien non plus.
+        vm.onCameraSettled(toulouse, 9.0); advanceUntilIdle()
+        assertEquals(0, calls)
+        vm.onCameraSettled(toulouse, 14.0); advanceUntilIdle()
+        assertEquals(1, calls)
+        assertEquals(listOf("a", "b"), vm.stationTags.value.map { it.station.id })
+        assertEquals("b", vm.stationTags.value.single { it.cheapest }.station.id)
+        // Même endroit : pas de nouvelle requête.
+        vm.onCameraSettled(toulouse, 14.0); advanceUntilIdle()
+        assertEquals(1, calls)
+        // Carte déplacée de 6 km et source en panne : les étiquettes déjà affichées restent.
+        next = Outcome.Failure(AppError.Network)
+        vm.onCameraSettled(GeoPoint(43.6585, 1.4440), 14.0); advanceUntilIdle()
+        assertEquals(2, calls)
+        assertEquals(2, vm.stationTags.value.size)
+        // La fiche d'une station retrouve ses prix ; un autre lieu n'en a pas.
+        val picked = vm.stationTags.value.first().station
+        assertEquals(picked, vm.stationFor(picked.toPlace()))
+        assertNull(vm.stationFor(fr.roadly.core.model.Place("x", "Ailleurs", null, toulouse, fr.roadly.core.model.PlaceKind.POI, "local")))
+        // Bascule coupée : la carte se vide.
+        vm.toggleMapStations(); advanceUntilIdle()
+        assertTrue(vm.stationTags.value.isEmpty())
+    }
+
     @Test fun `walk to the parked car asks a pedestrian route from the current position`() = runTest {
         val memory = fr.roadly.core.data.testing.FakeDriveMemoryRepository()
         val vm = HomeViewModel(location, favorites, geocoder, connectivity, config, PermissionEvents(), session(), NoopCommunity, prefs, RouteAlternativesUseCase(routing), vehicles, memory, routing = routing)

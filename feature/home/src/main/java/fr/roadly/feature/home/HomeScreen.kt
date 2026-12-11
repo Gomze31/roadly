@@ -118,6 +118,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import fr.roadly.core.designsystem.component.GlassBottomSheet
 import fr.roadly.core.designsystem.component.GlassButton
 import fr.roadly.core.designsystem.component.GlassButtonStyle
@@ -173,6 +174,8 @@ fun HomeScreen(
     val resumeCard by vm.resumeCard.collectAsStateWithLifecycle()
     val tollReminders by vm.tollReminders.collectAsStateWithLifecycle()
     val parked by vm.parkedVehicle.collectAsStateWithLifecycle()
+    val stationsOn by vm.mapStations.collectAsStateWithLifecycle()
+    val stationTags by vm.stationTags.collectAsStateWithLifecycle()
     val freeDriveLimit by vm.freeDriveLimitKmh.collectAsStateWithLifecycle()
     val walk by vm.walkToCar.collectAsStateWithLifecycle()
     val aerial by vm.mapAerial.collectAsStateWithLifecycle()
@@ -243,6 +246,15 @@ fun HomeScreen(
     }
     LaunchedEffect(state.fix == null) { if (state.fix == null && vm.lastCamera == null) map.moveTo(FRANCE_CENTER, 5.2, animate = false) }
     LaunchedEffect(state.pickedPlace) { map.setMarkers(listOfNotNull(state.pickedPlace)) }
+    // Stations sur la carte : la position de la caméra est relevée à intervalle fixe, pas à chaque image. Attendre que la carte se
+    // pose ne suffisait pas : en roulant elle suit la position sans jamais s'arrêter, et les stations ne se seraient jamais rechargées.
+    // Le modèle n'interroge la source que si la carte a vraiment quitté la zone déjà chargée.
+    LaunchedEffect(stationsOn) {
+        while (stationsOn) {
+            map.cameraPosition()?.let { vm.onCameraSettled(GeoPoint(it.lat, it.lon), it.zoom) }
+            delay(STATIONS_POLL_MS)
+        }
+    }
     // S4 : trajet à pied vers la voiture garée, tracé et cadré au-dessus de la fiche (qui couvre le bas de l'écran).
     val density = LocalDensity.current
     val screenHeightPx = with(density) { LocalConfiguration.current.screenHeightDp.dp.roundToPx() }
@@ -266,6 +278,8 @@ fun HomeScreen(
                 onMapLongClick = vm::onMapLongClick,
                 onCameraIdle = vm::onCameraIdle,
             )
+            // Sous les panneaux : une étiquette qui glisse derrière la recherche ou la fiche du bas est couverte, pas mêlée à eux.
+            if (stationsOn) StationTagsOverlay(map, stationTags, onPick = vm::onStationPicked)
         }
 
         // Haut : bannière hors-ligne, barre de recherche (micro, flèche), carte « Départ » (repliable).
@@ -290,7 +304,11 @@ fun HomeScreen(
             Row(Modifier.fillMaxWidth().padding(top = RoadlySpacing.xs), verticalAlignment = Alignment.Top) {
                 // Paysage : quatre boutons empilés sortaient de l'écran (constaté sur le HONOR), ils passent en ligne.
                 val leftTools: @Composable () -> Unit = {
-                    RoundIconButton(Icons.Default.LocalGasStation, stringResource(R.string.home_stations), onClick = { onSearchCategory(PoiCategory.FUEL) }, size = 52.dp)
+                    // Affiche ou masque les stations et leur prix sur la carte ; la liste triée reste dans la recherche (catégorie Stations).
+                    RoundIconButton(
+                        Icons.Default.LocalGasStation, stringResource(if (stationsOn) R.string.home_stations_hide else R.string.home_stations_show),
+                        onClick = vm::toggleMapStations, style = if (stationsOn) RoundButtonStyle.Brand else RoundButtonStyle.Glass, size = 52.dp,
+                    )
                     CompassButton(bearingDeg = state.mapBearingDeg, onClick = map::resetBearing)
                     // Plan / photos aériennes (IGN), comme le bouton « calques » des autres GPS.
                     RoundIconButton(
@@ -414,6 +432,11 @@ fun HomeScreen(
                     }
                 }
                 Spacer(Modifier.height(RoadlySpacing.m))
+                val pickedStation = vm.stationFor(p)
+                pickedStation?.let { station ->
+                    StationPrices(station)
+                    Spacer(Modifier.height(RoadlySpacing.s))
+                }
                 if (p.id == PARKED_PLACE_ID) {
                     // Véhicule mémorisé : trajet à pied pour le rejoindre (pas d'itinéraire voiture vers sa propre voiture), ou l'oublier.
                     WalkToCarBlock(walk, onRequest = vm::requestWalkToCar, onClear = vm::clearWalkToCar)
@@ -426,6 +449,14 @@ fun HomeScreen(
                     icon = Icons.Default.Navigation,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                // Depuis une station : la liste triée par prix ou par distance reste à un geste.
+                if (pickedStation != null) {
+                    Spacer(Modifier.height(RoadlySpacing.s))
+                    GlassButton(
+                        stringResource(R.string.home_station_list), onClick = { vm.onDismissPicked(); onSearchCategory(PoiCategory.FUEL) },
+                        style = GlassButtonStyle.Secondary, modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
     }
@@ -765,3 +796,6 @@ private fun DepartureDialog(plan: DeparturePlan?, onPlan: (DeparturePlan?) -> Un
         onConfirm = { ms, arrive -> onPlan(DeparturePlan(ms, arrive)) }, onNow = { onPlan(null) }, onDismiss = onDismiss,
     )
 }
+
+/** Intervalle de relevé de la caméra pour les stations sur la carte. */
+private const val STATIONS_POLL_MS = 1_500L

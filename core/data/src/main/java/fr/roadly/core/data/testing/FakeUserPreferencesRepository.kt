@@ -76,6 +76,9 @@ class FakeUserPreferencesRepository : UserPreferencesRepository {
     val aerial = MutableStateFlow(false)
     override val mapAerial: kotlinx.coroutines.flow.Flow<Boolean> = aerial
     override suspend fun setMapAerial(value: Boolean) { aerial.value = value }
+    val stationsOnMap = kotlinx.coroutines.flow.MutableStateFlow(false)
+    override val mapStations: kotlinx.coroutines.flow.Flow<Boolean> = stationsOnMap
+    override suspend fun setMapStations(value: Boolean) { stationsOnMap.value = value }
     val map3d = MutableStateFlow(GuidanceDefaults.MAP_3D)
     override val map3dEnabled: Flow<Boolean> = map3d
     override suspend fun setMap3dEnabled(value: Boolean) { map3d.value = value }
