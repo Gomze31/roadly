@@ -1,28 +1,26 @@
 /* Roadly — site de présentation. Identité « nuit bleue » de l'application (core/designsystem). */
 
-@font-face { font-family: "Nunito"; src: url("assets/fonts/nunito_black.woff2") format("woff2"); font-weight: 900; font-display: swap; }
-@font-face { font-family: "Nunito"; src: url("assets/fonts/nunito_extrabold.woff2") format("woff2"); font-weight: 800; font-display: swap; }
 @font-face { font-family: "Inter"; src: url("assets/fonts/inter_regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Inter"; src: url("assets/fonts/inter_medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
 @font-face { font-family: "Inter"; src: url("assets/fonts/inter_semibold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
 
 :root {
-  --night: #070A18;
-  --panel: #0E1326;
-  --panel-high: #182040;
-  --line: rgba(95, 134, 214, .22);
-  --line-strong: rgba(95, 134, 214, .42);
-  --text: #F5F8FF;
-  --text-2: #B4BFD6;
-  --text-3: #8C98B4;
-  --brand: #3A84F7;
-  --brand-bright: #73AEFF;
-  --amber: #F5A524;
-  --amber-bright: #FFC65C;
-  --on-amber: #1A1200;
-  --danger: #FF6B6B;
-  --ok: #34D399;
-  --display: "Nunito", ui-rounded, system-ui, sans-serif;
+  --night: #0A0B0D;
+  --panel: #121417;
+  --panel-high: #1C1F24;
+  --line: rgba(255, 255, 255, .10);
+  --line-strong: rgba(255, 255, 255, .20);
+  --text: #F4F5F6;
+  --text-2: #B5B9C0;
+  --text-3: #8E939B;
+  --brand: #C8F031;
+  --brand-bright: #D8F76A;
+  --amber: #C8F031;
+  --amber-bright: #D8F76A;
+  --on-amber: #0B0D0F;
+  --danger: #FF5247;
+  --ok: #36D98C;
+  --display: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --ease: cubic-bezier(.16, 1, .3, 1);
   --page: min(1180px, 100% - 2 * clamp(20px, 5vw, 56px));
@@ -30,20 +28,20 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: calc(var(--top) + 28px); -webkit-text-size-adjust: 100%; scrollbar-color: #2A3A68 var(--night); }
+html { scroll-behavior: smooth; scroll-padding-top: calc(var(--top) + 28px); -webkit-text-size-adjust: 100%; scrollbar-color: #2A2D33 var(--night); }
 body {
   margin: 0; background: var(--night); color: var(--text);
   font: 400 1.0625rem/1.6 var(--body); font-feature-settings: "ss01", "cv11";
   -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
   overflow-x: clip;
 }
-::selection { background: var(--brand); color: #fff; }
+::selection { background: var(--brand); color: var(--on-amber); }
 ::-webkit-scrollbar { width: 12px; height: 10px; }
 ::-webkit-scrollbar-track { background: var(--night); }
-::-webkit-scrollbar-thumb { background: #2A3A68; border-radius: 8px; border: 3px solid var(--night); }
+::-webkit-scrollbar-thumb { background: #2A2D33; border-radius: 8px; border: 3px solid var(--night); }
 img { max-width: 100%; height: auto; display: block; }
 a { color: var(--brand-bright); text-decoration-thickness: 1px; text-underline-offset: .22em; }
-a:hover { color: #A9CCFF; }
+a:hover { color: #D8F76A; }
 :focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; border-radius: 6px; }
 h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; letter-spacing: -.02em; }
 p { margin: 0; text-wrap: pretty; }
@@ -57,7 +55,7 @@ code { font: 500 .8em/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; co
   position: sticky; top: 0; z-index: 50; height: var(--top);
   display: flex; align-items: center; gap: 24px;
   padding: 0 clamp(20px, 5vw, 56px);
-  background: rgba(7, 10, 24, .82); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  background: rgba(10, 11, 13, .86); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
 }
 .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font: 900 1.375rem/1 var(--display); letter-spacing: -.02em; }
 .brand:hover { color: var(--text); }
@@ -68,8 +66,8 @@ code { font: 500 .8em/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; co
 
 /* ---------- Horizon : progression de lecture ---------- */
 .horizon { position: sticky; top: var(--top); z-index: 49; height: 0; pointer-events: none; }
-.horizon-rail { height: 3px; background: rgba(95, 134, 214, .18); }
-.horizon-done { height: 100%; width: 0; background: linear-gradient(90deg, var(--brand), var(--brand-bright)); transform-origin: left; }
+.horizon-rail { height: 3px; background: rgba(255, 255, 255, .10); }
+.horizon-done { height: 100%; width: 0; background: var(--brand); transform-origin: left; }
 .horizon-car { position: absolute; top: -9px; left: 0; width: 22px; height: 22px; margin-left: -11px; color: var(--amber); transform: rotate(90deg); filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .6)); }
 .horizon-car svg { width: 100%; height: 100%; }
 
@@ -84,7 +82,7 @@ code { font: 500 .8em/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; co
 .btn:active { transform: translateY(1px) scale(.985); }
 .btn-primary { background: var(--amber); color: var(--on-amber); box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .8); }
 .btn-primary:hover { background: var(--amber-bright); color: var(--on-amber); transform: translateY(-2px); box-shadow: 0 18px 30px -14px rgba(0, 0, 0, .85); }
-.btn-ghost { color: var(--text); border-color: var(--line-strong); background: rgba(24, 32, 64, .5); }
+.btn-ghost { color: var(--text); border-color: var(--line-strong); background: rgba(28, 31, 36, .6); }
 .btn-ghost:hover { color: var(--text); border-color: var(--brand-bright); background: var(--panel-high); }
 .btn-small { min-height: 40px; padding: 0 16px; font-size: .9375rem; border-radius: 12px; box-shadow: none; }
 .btn-large { min-height: 60px; padding: 0 30px; font-size: 1.1875rem; border-radius: 18px; }
@@ -92,8 +90,8 @@ code { font: 500 .8em/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; co
 /* ---------- Téléphone ---------- */
 .phone {
   margin: 0; border-radius: clamp(22px, 3.4vw, 40px); padding: clamp(5px, .7vw, 9px);
-  background: linear-gradient(160deg, #26325C, #0B1024 45%, #1A2448);
-  box-shadow: 0 0 0 1px rgba(115, 174, 255, .16), 0 40px 80px -30px rgba(0, 0, 0, .9), 0 18px 36px -18px rgba(0, 0, 0, .7);
+  background: #1C1F24;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .12), 0 40px 80px -30px rgba(0, 0, 0, .9), 0 18px 36px -18px rgba(0, 0, 0, .7);
 }
 .phone img { border-radius: clamp(17px, 2.8vw, 32px); width: 100%; }
 
@@ -102,7 +100,7 @@ code { font: 500 .8em/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; co
   width: var(--page); margin: 0 auto; padding: clamp(40px, 7vw, 96px) 0 clamp(48px, 7vw, 104px);
   display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 72px); align-items: center;
 }
-.hero h1 { font-weight: 900; font-size: clamp(2.75rem, 6.4vw, 5.5rem); line-height: .98; letter-spacing: -.035em; }
+.hero h1 { font-weight: 600; font-size: clamp(2.75rem, 6.4vw, 5.5rem); line-height: .98; letter-spacing: -.035em; }
 .lede { margin-top: 26px; font-size: clamp(1.0625rem, 1.5vw, 1.25rem); color: var(--text-2); max-width: 54ch; }
 .hero-actions { margin-top: 34px; display: flex; flex-wrap: wrap; gap: 12px; }
 .hero-meta { margin-top: 20px; font-size: .875rem; color: var(--text-3); }
@@ -131,7 +129,7 @@ code { font: 500 .8em/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; co
 /* ---------- Chapitres ---------- */
 .chapter { width: var(--page); margin: 0 auto; padding: clamp(72px, 10vw, 136px) 0 0; }
 .chapter-head { max-width: 760px; margin-bottom: clamp(36px, 5vw, 64px); }
-.chapter-head h2 { font-weight: 900; font-size: clamp(2rem, 4.2vw, 3.5rem); line-height: 1.04; letter-spacing: -.03em; }
+.chapter-head h2 { font-weight: 600; font-size: clamp(2rem, 4.2vw, 3.5rem); line-height: 1.04; letter-spacing: -.03em; }
 .chapter-head p { margin-top: 18px; color: var(--text-2); font-size: clamp(1.0625rem, 1.35vw, 1.1875rem); max-width: 62ch; }
 
 .split { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: clamp(32px, 6vw, 88px); align-items: start; }
@@ -175,7 +173,7 @@ code { font: 500 .8em/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; co
 .flows tbody tr:last-child th, .flows tbody tr:last-child td { color: var(--ok); border-bottom: 0; }
 .proofs { list-style: none; margin: clamp(32px, 4vw, 52px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px clamp(24px, 4vw, 56px); }
 .proofs li { color: var(--text-2); padding-left: 30px; position: relative; }
-.proofs li::before { content: "¹3"; position: absolute; left: 0; top: 0; color: var(--ok); font-weight: 800; }
+.proofs li::before { content: "¹3"; position: absolute; left: 0; top: 0; color: var(--ok); font-weight: 600; }
 .proofs strong { color: var(--text); font-weight: 600; }
 
 /* Comparatif */
@@ -186,7 +184,7 @@ code { font: 500 .8em/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; co
 .compare thead th { font: 800 1.0625rem/1.2 var(--display); color: var(--text-2); position: sticky; top: 0; background: var(--panel); }
 .compare tbody th { font-weight: 600; color: var(--text); width: 21%; }
 .compare td { color: var(--text-3); width: 15.8%; }
-.compare .us { background: rgba(58, 132, 247, .13); color: var(--text); width: 20%; }
+.compare .us { background: rgba(200, 240, 49, .10); color: var(--text); width: 20%; }
 .compare thead .us { color: var(--brand-bright); font-size: 1.1875rem; }
 .compare td.yes { color: #7BE3BC; }
 .compare td.no { color: #FF9B9B; }
@@ -197,7 +195,7 @@ code { font: 500 .8em/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; co
 /* Android Auto */
 .car { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: clamp(32px, 5vw, 72px); align-items: start; }
 .car-screen { margin: 0; position: sticky; top: calc(var(--top) + 36px); }
-.car-screen img { width: 100%; border-radius: 18px; border: 10px solid #0B1024; box-shadow: 0 0 0 1px var(--line-strong), 0 40px 70px -34px rgba(0, 0, 0, .95); }
+.car-screen img { width: 100%; border-radius: 18px; border: 10px solid #0E1012; box-shadow: 0 0 0 1px var(--line-strong), 0 40px 70px -34px rgba(0, 0, 0, .95); }
 .car-steps h3 { font: 800 1.5rem/1.2 var(--display); }
 .car-steps > p { margin-top: 12px; color: var(--text-2); }
 .steps { list-style: none; counter-reset: step; margin: 26px 0 0; padding: 0; display: grid; gap: 4px; }
@@ -207,14 +205,14 @@ code { font: 500 .8em/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; co
   display: grid; place-items: center; background: var(--panel-high); color: var(--brand-bright); font: 900 1rem/1 var(--display); border: 1px solid var(--line-strong);
 }
 .steps strong { color: var(--text); font-weight: 600; }
-.note { margin-top: 24px; padding: 18px 20px; border-radius: 16px; background: rgba(245, 165, 36, .1); border: 1px solid rgba(245, 165, 36, .38); color: #F3DDB4; font-size: .9688rem; }
+.note { margin-top: 24px; padding: 18px 20px; border-radius: 16px; background: rgba(255, 182, 39, .1); border: 1px solid rgba(255, 182, 39, .38); color: #F3DDB4; font-size: .9688rem; }
 .note strong { color: var(--amber-bright); }
 
 /* Téléchargement */
 .download-card {
   display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); gap: clamp(28px, 5vw, 64px); align-items: center;
   padding: clamp(26px, 4vw, 52px); border-radius: 28px;
-  background: radial-gradient(120% 140% at 0% 0%, #1B2A5E 0%, var(--panel) 58%);
+  background: var(--panel);
   border: 1px solid var(--line-strong); box-shadow: 0 50px 90px -50px rgba(0, 0, 0, .9);
 }
 .download-version { font: 900 clamp(1.75rem, 3.2vw, 2.5rem)/1.1 var(--display); letter-spacing: -.02em; }
