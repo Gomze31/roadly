@@ -73,16 +73,16 @@ class HomeScreenshots {
                 DepartureCard(null, {})
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        RoundIconButton(Icons.Default.LocalGasStation, "", {}, iconTint = c.accentTint)
+                        RoundIconButton(Icons.Default.LocalGasStation, "", {})
                         CompassButton(35.0, {})
-                        RoundIconButton(Icons.Default.Satellite, "", {}, iconTint = c.success)
+                        RoundIconButton(Icons.Default.Satellite, "", {})
                     }
                     Spacer(Modifier.weight(1f))
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.End) {
                         RoundIconButton(Icons.Default.KeyboardArrowUp, "", {})
                         ParkingButton(onClick = {})
-                        RoundIconButton(Icons.Default.EmojiEvents, "", {}, iconTint = c.warning)
-                        RoundIconButton(Icons.Default.Settings, "", {}, iconTint = c.brandBright)
+                        RoundIconButton(Icons.Default.EmojiEvents, "", {})
+                        RoundIconButton(Icons.Default.Settings, "", {})
                     }
                 }
             }

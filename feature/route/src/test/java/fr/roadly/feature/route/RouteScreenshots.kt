@@ -101,7 +101,7 @@ class RouteScreenshots {
                     SideRoundButton(Icons.Default.KeyboardArrowDown, "", c.brand, {})
                 }
             }
-            ChooseLabel({}, Modifier.align(Alignment.Center).padding(bottom = 240.dp))
+            ChooseLabel({}, Modifier.align(Alignment.Center).padding(bottom = 340.dp))
             Column(Modifier.align(Alignment.BottomCenter).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 RouteChoicePanel(s, false, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {})
                 RollButton({})
