@@ -7,6 +7,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDefaults
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,7 +57,16 @@ fun DepartureTimeDialog(
             Column(verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm)) {
                 SegmentedControl(listOf(false, true), arriveMode, { arriveMode = it }, { if (it) arriveLabel else departLabel })
                 if (arriveMode) Text(stringResource(R.string.departure_arrive_note), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
-                TimePicker(state = tp)
+                // Cadran plus sombre que la fenêtre pour qu'il se détache ; l'heure choisie en aplat d'accent avec son encre (le blanc par défaut y était illisible).
+                TimePicker(
+                    state = tp,
+                    colors = TimePickerDefaults.colors(
+                        clockDialColor = c.background, selectorColor = c.accent,
+                        clockDialSelectedContentColor = c.onAccent, clockDialUnselectedContentColor = c.textPrimary,
+                        timeSelectorSelectedContainerColor = c.accent, timeSelectorSelectedContentColor = c.onAccent,
+                        timeSelectorUnselectedContainerColor = c.background, timeSelectorUnselectedContentColor = c.textPrimary,
+                    ),
+                )
             }
         },
     )

@@ -35,6 +35,10 @@ Typographie (`MaterialTheme.typography`, Inter seule) : `displayMedium` (durée 
 
 Formes : `RoadlyShapes.Tile` 12, `Chip` 14, `Button` 16, `Card` 22, `Panel` 24, `Pill` cercle, `Sheet` 28 haut. Espacements : `RoadlySpacing.xxs/xs/s/sm/m/l/xl/xxl`, `touchTarget` 48, `touchTargetDriving` 56, `screenEdge` 12. Durées : `RoadlyMotion.fast/normal/slow`.
 
+Composants Material bruts (`AlertDialog`, menus, sélecteurs de date et d'heure) : `RoadlyTheme` renseigne les conteneurs (`surfaceContainer*`), les contours et les formes de `MaterialTheme` d'après les tokens ci-dessus. Une fenêtre d'alerte écrite sans rien préciser sort donc en graphite, coins de 24, boutons à la couleur de marque. Un composant qui pose du texte sur l'accent (cadran de `TimePicker`) précise `onAccent` lui-même : le blanc par défaut de Material y est illisible.
+
+Paysage : le bouton d'action principal d'un écran reste épinglé hors de la zone qui défile (« Rouler » sur l'écran d'itinéraires) ; une pile de boutons ronds qui dépasse la hauteur passe en ligne (accueil).
+
 Effets (`theme/Effects.kt`) : `Modifier.softShadow(shape, color)` (ombre toujours neutre), `brandGradient()` (aplat de marque, conservé pour les appelants qui attendent un `Brush`), `Modifier.glassHighlight()`.
 
 ## Tailles et adaptation à l'écran
