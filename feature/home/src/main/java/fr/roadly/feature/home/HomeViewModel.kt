@@ -109,17 +109,27 @@ class HomeViewModel @Inject constructor(
     val stationTags: StateFlow<List<StationTag>> = _stationTags
     private var stationsLoadedAround: GeoPoint? = null
     private var stationsRequestedAround: GeoPoint? = null
+    /** Vrai entre l'activation de la bascule et le premier chargement réussi : ce chargement propose un cadrage. */
+    private var frameOnNextLoad = false
+    private val _stationsToFrame = MutableStateFlow<List<GeoPoint>?>(null)
+    /**
+     * Stations les plus proches à faire entrer dans l'écran juste après l'activation : en ville, la première station est souvent à
+     * plus d'un kilomètre et la carte, zoomée sur la rue, serait restée vide. L'écran ne recadre que si aucune étiquette n'est visible.
+     */
+    val stationsToFrame: StateFlow<List<GeoPoint>?> = _stationsToFrame
+    fun consumeStationsFrame() { _stationsToFrame.value = null }
     private var stationsJob: Job? = null
 
     fun toggleMapStations() {
         viewModelScope.launch {
             val on = !prefs.mapStations.first()
             prefs.setMapStations(on)
+            frameOnNextLoad = on
             if (!on) clearStations()
         }
     }
 
-    private fun clearStations() { stationsJob?.cancel(); stationsLoadedAround = null; _stationTags.value = emptyList() }
+    private fun clearStations() { stationsJob?.cancel(); stationsLoadedAround = null; _stationTags.value = emptyList(); _stationsToFrame.value = null }
 
     /**
      * La carte est centrée sur [center] au zoom [zoom] (relevé périodique de l'accueil). Charge les stations autour si la bascule est active, que le zoom laisse la
@@ -140,7 +150,12 @@ class HomeViewModel @Inject constructor(
             val result = provider.nearby(center, StationsOnMap.RADIUS_KM, StationsOnMap.LIMIT)
             if (result is Outcome.Success) {
                 stationsLoadedAround = center
-                _stationTags.value = StationsOnMap.tags(result.value, fuel)
+                val tags = StationsOnMap.tags(result.value, fuel)
+                _stationTags.value = tags
+                if (frameOnNextLoad) {
+                    frameOnNextLoad = false
+                    if (tags.isNotEmpty()) _stationsToFrame.value = listOf(center) + tags.take(StationsOnMap.FRAME_COUNT).map { it.station.point }
+                }
             }
         }
     }

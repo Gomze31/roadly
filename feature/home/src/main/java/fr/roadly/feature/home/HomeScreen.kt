@@ -105,6 +105,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -176,6 +179,7 @@ fun HomeScreen(
     val parked by vm.parkedVehicle.collectAsStateWithLifecycle()
     val stationsOn by vm.mapStations.collectAsStateWithLifecycle()
     val stationTags by vm.stationTags.collectAsStateWithLifecycle()
+    val stationsToFrame by vm.stationsToFrame.collectAsStateWithLifecycle()
     val freeDriveLimit by vm.freeDriveLimitKmh.collectAsStateWithLifecycle()
     val walk by vm.walkToCar.collectAsStateWithLifecycle()
     val aerial by vm.mapAerial.collectAsStateWithLifecycle()
@@ -258,6 +262,18 @@ fun HomeScreen(
     // S4 : trajet à pied vers la voiture garée, tracé et cadré au-dessus de la fiche (qui couvre le bas de l'écran).
     val density = LocalDensity.current
     val screenHeightPx = with(density) { LocalConfiguration.current.screenHeightDp.dp.roundToPx() }
+    // Activation des stations : si aucune étiquette ne tombe dans l'écran, la carte recule pour montrer les plus proches.
+    val screenWidthPx = with(density) { LocalConfiguration.current.screenWidthDp.dp.roundToPx() }
+    LaunchedEffect(stationsToFrame) {
+        val points = stationsToFrame ?: return@LaunchedEffect
+        vm.consumeStationsFrame()
+        val visible = points.drop(1).any { p -> map.toScreen(p)?.let { it.x in 0f..screenWidthPx.toFloat() && it.y in 0f..screenHeightPx.toFloat() } == true }
+        if (!visible) {
+            vm.onUserGesture()
+            val side = with(density) { 64.dp.roundToPx() }
+            map.fitBounds(points, side, (screenHeightPx * 0.28f).toInt(), side, (screenHeightPx * 0.30f).toInt())
+        }
+    }
     LaunchedEffect(walk) {
         val route = (walk as? WalkToCar.Ready)?.route
         map.setRoutes(listOfNotNull(route), route?.id)
@@ -267,6 +283,8 @@ fun HomeScreen(
         }
     }
 
+    var headerBounds by remember { mutableStateOf(Rect.Zero) }
+    var panelBounds by remember { mutableStateOf(Rect.Zero) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscape = maxWidth > maxHeight
         if (state.styleUrl.isNotEmpty()) {
@@ -279,7 +297,7 @@ fun HomeScreen(
                 onCameraIdle = vm::onCameraIdle,
             )
             // Sous les panneaux : une étiquette qui glisse derrière la recherche ou la fiche du bas est couverte, pas mêlée à eux.
-            if (stationsOn) StationTagsOverlay(map, stationTags, onPick = vm::onStationPicked)
+            if (stationsOn) StationTagsOverlay(map, stationTags, blocked = listOf(headerBounds, panelBounds), onPick = vm::onStationPicked)
         }
 
         // Haut : bannière hors-ligne, barre de recherche (micro, flèche), carte « Départ » (repliable).
@@ -288,6 +306,8 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(RoadlySpacing.s),
         ) {
             if (!state.isOnline) OfflineBanner()
+            // Emprise de la recherche et de la carte « Départ » : les étiquettes de stations ne sont pas dessinées dessous.
+            Column(Modifier.onGloballyPositioned { headerBounds = it.boundsInRoot() }, verticalArrangement = Arrangement.spacedBy(RoadlySpacing.s)) {
             HomeSearchPill(onSearch = onSearch, onVoice = listen)
             DepartureCard(departurePlan, onClick = { showDeparture = true })
             // « Me prévenir » : proposé dès qu'une heure est choisie (ou qu'un rappel est déjà posé).
@@ -299,6 +319,7 @@ fun HomeScreen(
                     reminderTargets, reminderTarget, onSelect = { pickedReminderTarget = it }, reminder = reminder, problem = reminderProblem,
                     onToggle = onReminderToggle, onOpenSettings = onOpenAppSettings,
                 )
+            }
             }
             // Colonnes latérales sous la recherche : carburant et boussole à gauche, outils à droite.
             Row(Modifier.fillMaxWidth().padding(top = RoadlySpacing.xs), verticalAlignment = Alignment.Top) {
@@ -390,6 +411,7 @@ fun HomeScreen(
                 RoundIconButton(Icons.Default.Warning, stringResource(R.string.home_report), onClick = { showReport = true }, size = 56.dp, iconTint = c.warning)
             }
             Spacer(Modifier.height(RoadlySpacing.sm))
+            Box(Modifier.onGloballyPositioned { panelBounds = it.boundsInRoot() }) {
             when (state.permission) {
                 LocationPermissionState.GRANTED -> BottomPanel(
                     state, isGuiding, onNavigateToRoute, onDefine = onSearch, onResumeGuidance = onResumeGuidance, onPosition = { showPosition = true },
@@ -406,6 +428,7 @@ fun HomeScreen(
                     },
                 )
                 else -> PermissionPanel(state.permission, onRequestLocationPermission, onOpenAppSettings)
+            }
             }
         }
     }
@@ -424,7 +447,7 @@ fun HomeScreen(
         GlassBottomSheet(onDismiss = vm::onDismissPicked) {
             Column(Modifier.padding(horizontal = RoadlySpacing.l).padding(bottom = RoadlySpacing.l).navigationBarsPadding()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconTile(Icons.Default.Place, style = IconTileStyle.BrandFilled, size = 44.dp)
+                    IconTile(if (vm.stationFor(p) != null) Icons.Default.LocalGasStation else Icons.Default.Place, style = IconTileStyle.BrandFilled, size = 44.dp)
                     Spacer(Modifier.width(RoadlySpacing.sm))
                     Column(Modifier.weight(1f)) {
                         Text(p.name, style = MaterialTheme.typography.titleLarge, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)

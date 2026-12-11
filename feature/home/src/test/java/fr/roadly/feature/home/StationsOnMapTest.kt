@@ -68,6 +68,20 @@ class StationsOnMapTest {
         assertEquals(listOf("a", "b"), StationsOnMap.declutter(placed, cheapest = { false }, price = { prices.getValue(it) }).map { it.first })
     }
 
+    @Test fun `une étiquette hors de l'écran ou sous un panneau n'est pas gardée`() {
+        val box = TagBox(0f, 0f, 80f, 40f)
+        val placed = listOf(
+            "visible" to box.copy(centerX = 500f, centerY = 1000f),
+            "hors écran" to box.copy(centerX = -30f, centerY = 1000f),
+            "sous la recherche" to box.copy(centerX = 500f, centerY = 150f),
+            "au bord du panneau" to box.copy(centerX = 500f, centerY = 210f),
+        )
+        val search = TagBox(centerX = 540f, centerY = 100f, width = 1000f, height = 200f)
+        assertEquals(listOf("visible"), StationsOnMap.visible(placed, 1080f, 2400f, listOf(search)).map { it.first })
+        // Sans panneau connu (emprise vide), seul l'écran limite.
+        assertEquals(3, StationsOnMap.visible(placed, 1080f, 2400f, listOf(TagBox(0f, 0f, 0f, 0f))).size)
+    }
+
     @Test fun `des étiquettes bord à bord ne se recouvrent pas`() {
         assertFalse(TagBox(0f, 0f, 50f, 20f).overlaps(TagBox(50f, 0f, 50f, 20f)))
         assertTrue(TagBox(0f, 0f, 50f, 20f).overlaps(TagBox(49f, 0f, 50f, 20f)))

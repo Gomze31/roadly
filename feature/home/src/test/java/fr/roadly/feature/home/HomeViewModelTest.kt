@@ -144,6 +144,10 @@ class HomeViewModelTest {
         assertEquals(1, calls)
         assertEquals(listOf("a", "b"), vm.stationTags.value.map { it.station.id })
         assertEquals("b", vm.stationTags.value.single { it.cheapest }.station.id)
+        // Premier chargement après l'activation : cadrage proposé sur le centre et les stations les plus proches, une seule fois.
+        assertEquals(listOf(toulouse, GeoPoint(43.60, 1.44), GeoPoint(43.60, 1.44)), vm.stationsToFrame.value)
+        vm.consumeStationsFrame()
+        assertNull(vm.stationsToFrame.value)
         // Même endroit : pas de nouvelle requête.
         vm.onCameraSettled(toulouse, 14.0); advanceUntilIdle()
         assertEquals(1, calls)

@@ -22,10 +22,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -56,17 +61,22 @@ private val TAG_HEIGHT = 48.dp
  * quand deux étiquettes se recouvriraient, la moins chère reste. À composer juste au-dessus de la carte, sous les panneaux.
  */
 @Composable
-internal fun StationTagsOverlay(map: MapController, tags: List<StationTag>, onPick: (StationTag) -> Unit) {
+internal fun StationTagsOverlay(map: MapController, tags: List<StationTag>, blocked: List<Rect>, onPick: (StationTag) -> Unit) {
     if (tags.isEmpty()) return
+    var viewport by remember { mutableStateOf(IntSize.Zero) }
     val tick by map.cameraTick.collectAsStateWithLifecycle()
     val density = LocalDensity.current
     val widthPx = with(density) { TAG_WIDTH.toPx() }
     val heightPx = with(density) { TAG_HEIGHT.toPx() }
-    val shown = remember(tick, tags) {
+    val shown = remember(tick, tags, blocked, viewport) {
         val placed = tags.mapNotNull { tag -> map.toScreen(tag.station.point)?.let { tag to TagBox(it.x, it.y, widthPx, heightPx) } }
-        StationsOnMap.declutter(placed, cheapest = { it.cheapest }, price = { it.eurPerLitre })
+        val panels = blocked.map { TagBox(it.center.x, it.center.y, it.width, it.height) }
+        val visible = StationsOnMap.visible(placed, viewport.width.toFloat(), viewport.height.toFloat(), panels)
+        // La moins chère est choisie parmi les étiquettes lisibles à l'écran, pas parmi toutes les stations chargées.
+        val cheapestId = visible.minByOrNull { it.first.eurPerLitre }?.first?.station?.id
+        StationsOnMap.declutter(visible.map { (tag, box) -> tag.copy(cheapest = tag.station.id == cheapestId) to box }, cheapest = { it.cheapest }, price = { it.eurPerLitre })
     }
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().onSizeChanged { viewport = it }) {
         shown.forEach { (tag, box) ->
             key(tag.station.id) {
                 StationPriceTag(

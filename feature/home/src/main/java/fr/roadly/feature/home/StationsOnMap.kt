@@ -27,6 +27,8 @@ object StationsOnMap {
     const val MIN_ZOOM = 11.0
     const val RADIUS_KM = 8
     const val LIMIT = 40
+    /** Nombre de stations, parmi les plus proches, que le cadrage d'activation fait entrer dans l'écran. */
+    const val FRAME_COUNT = 4
     /** La carte doit avoir glissé de cette part du rayon chargé pour qu'une nouvelle requête parte. */
     private const val RELOAD_SHARE = 0.4
     private const val KM_PER_DEG = 111.32
@@ -50,6 +52,13 @@ object StationsOnMap {
         val dLonKm = (center.lon - loadedAround.lon) * KM_PER_DEG * cos(Math.toRadians(center.lat))
         return dLatKm * dLatKm + dLonKm * dLonKm > (RADIUS_KM * RELOAD_SHARE) * (RADIUS_KM * RELOAD_SHARE)
     }
+
+    /**
+     * Étiquettes réellement lisibles : centre dans l'écran ([width] × [height] px) et hors des panneaux ([blocked]). Une étiquette
+     * qui glisse sous un panneau transparaissait à travers le verre ; elle n'est plus dessinée, et ne peut plus être « la moins chère ».
+     */
+    fun <T> visible(placed: List<Pair<T, TagBox>>, width: Float, height: Float, blocked: List<TagBox>): List<Pair<T, TagBox>> =
+        placed.filter { (_, box) -> box.centerX in 0f..width && box.centerY in 0f..height && blocked.none { it.overlaps(box) } }
 
     /**
      * Étiquettes à dessiner parmi celles placées à l'écran : la moins chère d'abord, puis par prix croissant ; une étiquette qui en
