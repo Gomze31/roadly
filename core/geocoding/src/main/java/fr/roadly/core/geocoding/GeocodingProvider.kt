@@ -19,6 +19,27 @@ interface GeocodingProvider {
     suspend fun reverse(point: GeoPoint): Outcome<Place?>
 }
 
+/** Lieu et emprise au sol (m², 0 pour un simple point) : un hypermarché se reconnaît à sa surface, pas à son nom. */
+data class SizedPlace(val place: Place, val areaM2: Double, /** Station, parking, distributeur… d'un établissement, pas l'établissement lui-même. */ val annex: Boolean = false, /** Le lieu est une grande ville (`place=city`). */ val majorCity: Boolean = false, /** Quartier et lieu-dit, pour le tri seulement : « carrefour purpan » désigne un Carrefour dont l'adresse ne dit pas « Purpan ». */ val neighbourhood: String = "")
+
+/** Commune candidate ; [major] : grande ville (`place=city` dans OpenStreetMap), dont le nom désigne souvent toute l'agglomération. */
+data class CityCandidate(val place: Place, val major: Boolean)
+
+/**
+ * Recherche d'un établissement autour d'une ville : « ikea toulouse » désigne le magasin de Roques, dont l'adresse ne contient pas
+ * « Toulouse ». Le fournisseur qui sait le faire trouve la ville, puis cherche l'établissement dans un rayon autour d'elle.
+ */
+interface CityScopedSearch {
+    /** Communes répondant à ce nom, celles proches de [near] favorisées : il y a un Castanet dans le Tarn et un Castanet-Tolosan près de Toulouse. */
+    suspend fun cities(name: String, near: GeoPoint?): Outcome<List<CityCandidate>>
+
+    /** Lieux répondant à [query] dans un carré de [radiusKm] autour de [center], les plus proches du centre favorisés. */
+    suspend fun searchAround(query: String, center: GeoPoint, radiusKm: Double, limit: Int = 10): Outcome<List<SizedPlace>>
+
+    /** Comme `search`, avec l'emprise de chaque lieu. */
+    suspend fun searchSized(query: String, near: GeoPoint?, limit: Int = 10): Outcome<List<SizedPlace>>
+}
+
 /** Qualifier Hilt : Base Adresse Nationale. */
 @Qualifier @Retention(AnnotationRetention.BINARY) annotation class BanGeocoder
 
