@@ -33,8 +33,10 @@ const brg=(a,b)=>{const t=Math.PI/180,y=Math.sin((b[0]-a[0])*t)*Math.cos(b[1]*t)
     for(let k=0;k<12;k++){const e=c[c.length-1];const h=brg(c[c.length-2],e);const nx=all.find(a=>a!==best.c&&a.length>1&&Math.hypot(a[0][0]-e[0],a[0][1]-e[1])<2e-5&&Math.abs(((brg(a[0],a[1])-h+540)%360)-180)<25);if(!nx)break;c=c.concat(nx.slice(1));all.splice(all.indexOf(nx),1);}
     const i=Math.max(0,Math.floor(c.length*0.15)),ahead=c.slice(i),cut=Math.max(2,Math.floor(ahead.length*0.6));
     const line=(id,coords,color,w)=>{map.addSource(id,{type:'geojson',data:{type:'Feature',geometry:{type:'LineString',coordinates:coords}}});map.addLayer({id,type:'line',source:id,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':color,'line-width':w}});};
-    line('r0',ahead,dark?'#050814':'#FFFFFF',mode==='nav'?20:11);
-    line('r1',ahead,dark?'#4D9BFF':'#2F7BF6',mode==='nav'?13:7);
+    // Panneaux sombres sur carte claire (écran d'itinéraires) : l'app garde le tracé de nuit, volt cerné de noir.
+    const nuit=dark||mode==='plan';
+    line('r0',ahead,nuit?'#050607':'#C2EA2A',mode==='nav'?20:11);
+    line('r1',ahead,nuit?'#C8F031':'#14171A',mode==='nav'?13:7);
     if(mode==='nav'){
       if(zone){line('z0',ahead.slice(0,cut),'#FFFFFF',20);line('z1',ahead.slice(0,cut),'#FF4D4F',14);}
       const img=new Image(88,132);img.src='data:image/svg+xml;base64,'+btoa(${JSON.stringify(car)});await img.decode();map.addImage('roadly-car',img,{pixelRatio:2});
@@ -44,7 +46,7 @@ const brg=(a,b)=>{const t=Math.PI/180,y=Math.sin((b[0]-a[0])*t)*Math.cos(b[1]*t)
       for(const id of ['roadly_poi_major','roadly_poi_other'])map.setLayoutProperty(id,'visibility','none');
     } else {
       const b=new maplibregl.LngLatBounds();ahead.forEach(p=>b.extend(p));
-      map.fitBounds(b,{padding:{top:innerHeight*0.3,bottom:innerHeight*0.5,left:60,right:60},animate:false});
+      map.fitBounds(b,{padding:{top:innerHeight*0.2,bottom:innerHeight*0.66,left:60,right:60},animate:false});
     }
     await idle();
   }

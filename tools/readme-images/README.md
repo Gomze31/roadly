@@ -35,3 +35,11 @@ cours sur le tracé. `node tools/readme-images/reduire.js 720 <fichiers>` ramèn
 
 Le guidage est rendu deux fois, sur fond noir puis blanc : la différence donne la transparence exacte des panneaux et de
 leurs ombres. Les autres écrans, rendus sur un aplat clair, sont détourés par couleur.
+
+## Images du site
+
+Les images de `site/assets/img/` sont les mêmes, converties en WebP : `node tools/readme-images/webp.js 0 <entrée.png> <sortie.webp> …`.
+`og.png` et `og.webp` sont l'image d'en-tête ramenée à 1200 px : `node tools/readme-images/webp.js 1200 hero.png og.png hero.png og.webp`.
+`aerial-view` est une capture de téléphone (photos aériennes de l'IGN), que ces outils ne refont pas.
+
+MapLibre GL JS : version 5 (`npm install maplibre-gl@5`), la 6 ne fournit plus `dist/maplibre-gl.js`. Sous Windows, `NODE_PATH` doit pointer sur le `node_modules` du dossier de travail.
