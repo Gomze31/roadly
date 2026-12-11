@@ -33,6 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Build
@@ -348,7 +349,9 @@ private fun SettingsPageContent(page: SettingsPage, state: SettingsUiState, vm: 
                 ToggleRow(stringResource(R.string.settings_probationary), checked = probationary, onCheckedChange = vm::setProbationaryLicence, icon = Icons.Default.Speed, subtitle = stringResource(R.string.settings_probationary_subtitle), divider = false)
             }
             SettingsGroup(stringResource(R.string.settings_group_rain)) {
-                ToggleRow(stringResource(R.string.settings_rain_limit), checked = state.alerts.rainLowersLimit, onCheckedChange = vm::setRainLowersLimit, icon = Icons.Default.WaterDrop, subtitle = stringResource(R.string.settings_rain_limit_subtitle), divider = false)
+                ToggleRow(stringResource(R.string.settings_rain_limit), checked = state.alerts.rainLowersLimit, onCheckedChange = vm::setRainLowersLimit, icon = Icons.Default.WaterDrop, subtitle = stringResource(R.string.settings_rain_limit_subtitle))
+                val rainScreenLock by vm.rainScreenLock.collectAsStateWithLifecycle()
+                ToggleRow(stringResource(R.string.settings_rain_lock), checked = rainScreenLock, onCheckedChange = vm::setRainScreenLock, icon = Icons.Default.Lock, subtitle = stringResource(R.string.settings_rain_lock_subtitle), divider = false)
             }
         }
         SettingsPage.SCOOTER -> ScooterSettingsGroup(scooterVm)

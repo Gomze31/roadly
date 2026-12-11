@@ -285,6 +285,11 @@ private fun NavigationContent(
         ReportResultPillNav(reportMessage, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 120.dp))
         // Image dans l'image : la carte continue sous une carte opaque lisible à petite taille (manœuvre, distance, rue, arrivée).
         if (fr.roadly.core.designsystem.theme.LocalPictureInPicture.current) PipGuidance(full, Modifier.fillMaxSize())
+        // Protection anti-pluie : au-dessus de tout, elle absorbe les touches des gouttes (sans objet dans la vignette, non tactile).
+        else {
+            val rainLock by vm.rainScreenLock.collectAsStateWithLifecycle()
+            RainLockOverlay(rainLock, state.raining, state.speedKmh, Modifier.fillMaxSize())
+        }
     }
 
     val communityEnabled by vm.communityEnabled.collectAsStateWithLifecycle()

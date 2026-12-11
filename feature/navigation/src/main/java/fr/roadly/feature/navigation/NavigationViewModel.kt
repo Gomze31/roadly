@@ -257,6 +257,9 @@ class NavigationViewModel @Inject constructor(
     fun rememberCamera(snapshot: CameraSnapshot?) { if (snapshot != null) lastCamera = snapshot }
 
     /** C2 : niveau de détail de la carte — réglage, réduit automatiquement au-delà de 90 km/h (retour sous 80 km/h). */
+    /** Protection anti-pluie de l'écran (Réglages › Véhicule › Pluie). */
+    val rainScreenLock: StateFlow<Boolean> = prefs.rainScreenLock.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
     val mapDetail: StateFlow<MapDetail> = combine(prefs.mapDetail, session.state) { setting, s -> setting to (s as? NavigationState.Guiding)?.speedKmh }
         .scan(MapDetail.NORMAL) { current, (setting, speed) -> MapDetailPolicy.effective(setting, speed, current) }
         .distinctUntilChanged()

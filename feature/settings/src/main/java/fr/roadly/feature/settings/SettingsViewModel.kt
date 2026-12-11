@@ -219,6 +219,9 @@ class SettingsViewModel @Inject constructor(
     }
     fun setMapDetail(value: MapDetail) { viewModelScope.launch { prefs.setMapDetail(value) } }
     fun setRainLowersLimit(value: Boolean) { viewModelScope.launch { prefs.setRainLowersLimit(value) } }
+    /** Protection anti-pluie de l'écran de guidage. */
+    val rainScreenLock: StateFlow<Boolean> = prefs.rainScreenLock.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    fun setRainScreenLock(value: Boolean) { viewModelScope.launch { prefs.setRainScreenLock(value) } }
     fun refreshVigilance() {
         if (_vigilanceRefresh.value == RefreshState.Loading) return
         viewModelScope.launch {

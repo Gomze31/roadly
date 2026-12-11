@@ -117,6 +117,9 @@ interface UserPreferencesRepository {
     /** Limitation abaissée par temps de pluie (R413-2) quand une limitation est connue. */
     val rainLowersLimit: Flow<Boolean>
     suspend fun setRainLowersLimit(value: Boolean)
+    /** Protection anti-pluie : l'écran de guidage ignore les touches quand il pleut et qu'on roule. */
+    val rainScreenLock: Flow<Boolean> get() = kotlinx.coroutines.flow.flowOf(false)
+    suspend fun setRainScreenLock(value: Boolean) = Unit
     /** « Partir sans choisir l'itinéraire » : le guidage démarre sur l'itinéraire recommandé, sauf avertissement à lire. */
     val immediateDeparture: Flow<Boolean> get() = kotlinx.coroutines.flow.flowOf(false)
     suspend fun setImmediateDeparture(value: Boolean) = Unit
@@ -197,6 +200,7 @@ class DataStoreUserPreferencesRepository @Inject constructor(private val store: 
     private val kEvBattery = androidx.datastore.preferences.core.doublePreferencesKey("ev.battery.kwh")
     private val kEvCharge = androidx.datastore.preferences.core.intPreferencesKey("ev.charge.pct")
     private val kRainLimit = booleanPreferencesKey("rain.lowers.limit")
+    private val kRainScreenLock = booleanPreferencesKey("rain.screen.lock")
     private val kProbationary = booleanPreferencesKey("licence.probationary")
     private val kImmediateDeparture = booleanPreferencesKey("route.immediate.departure")
     private val kMap3d = booleanPreferencesKey("map.3d")
@@ -271,6 +275,8 @@ class DataStoreUserPreferencesRepository @Inject constructor(private val store: 
     override suspend fun setEvChargePct(value: Int?) { store.edit { if (value == null) it.remove(kEvCharge) else it[kEvCharge] = value.coerceIn(0, 100) } }
     override val rainLowersLimit: Flow<Boolean> = store.data.map { it[kRainLimit] ?: GuidanceDefaults.RAIN_LOWERS_LIMIT }
     override suspend fun setRainLowersLimit(value: Boolean) { store.edit { it[kRainLimit] = value } }
+    override val rainScreenLock: Flow<Boolean> = store.data.map { it[kRainScreenLock] ?: false }
+    override suspend fun setRainScreenLock(value: Boolean) { store.edit { it[kRainScreenLock] = value } }
     override val probationaryLicence: Flow<Boolean> = store.data.map { it[kProbationary] ?: false }
     override suspend fun setProbationaryLicence(value: Boolean) { store.edit { it[kProbationary] = value } }
     override val immediateDeparture: Flow<Boolean> = store.data.map { it[kImmediateDeparture] ?: false }

@@ -157,6 +157,8 @@
     <string name="settings_probationary">Permis probatoire</string>
     <string name="settings_probationary_subtitle">110 au lieu de 130, 100 au lieu de 110, 80 au lieu de 90 : la limitation affichée, annoncée et surveillée est la vôtre.</string>
     <string name="settings_rain_limit">Limitation abaissée par pluie</string>
+    <string name="settings_rain_lock">Protection anti-pluie de l\'écran</string>
+    <string name="settings_rain_lock_subtitle">Pendant le guidage, l\'écran ignore les touches quand il pleut et que vous roulez à plus de 15 km/h. Un appui maintenu sur la pastille rend la main.</string>
     <string name="settings_rain_limit_subtitle">130 → 110, 110 → 100, 90 → 80 quand Open-Meteo signale de la pluie et qu\'une limitation est connue.</string>
 
     <string name="settings_route_prefs">Préférences d\'itinéraire</string>
