@@ -56,10 +56,10 @@ private fun StatSamples() {
     }
 }
 
-@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF070A18)
+@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF0A0B0D)
 @Composable
 private fun StatNightPreview() { RoadlyTheme(darkTheme = true) { StatSamples() } }
 
-@Preview(name = "Jour", showBackground = true, backgroundColor = 0xFFF3F5FA)
+@Preview(name = "Jour", showBackground = true, backgroundColor = 0xFFF2F3F5)
 @Composable
 private fun StatDayPreview() { RoadlyTheme(darkTheme = false) { StatSamples() } }

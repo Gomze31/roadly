@@ -1,10 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Marque Roadly : la route devant soi. Deux bords de chaussée qui convergent vers l'horizon (ils dessinent aussi un chevron
+  « en avant »), et la ligne médiane en volt. Tout tient dans la zone sûre de 66 dp : aucun masque de lanceur ne la rogne.
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#F5A524"
-        android:pathData="M54,30 L76,70 L54,60 L32,70 Z" />
+        android:fillColor="#F4F5F6"
+        android:pathData="M33,78 L41,78 L53.2,30 L50,30 Z" />
+    <path
+        android:fillColor="#F4F5F6"
+        android:pathData="M75,78 L67,78 L54.8,30 L58,30 Z" />
+    <path
+        android:fillColor="#C8F031"
+        android:pathData="M51.2,78 L56.8,78 L56.2,66 L51.8,66 Z" />
+    <path
+        android:fillColor="#C8F031"
+        android:pathData="M52.1,59 L55.9,59 L55.5,50 L52.5,50 Z" />
 </vector>

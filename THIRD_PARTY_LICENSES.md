@@ -25,8 +25,7 @@ Leur remplacement par l'API de localisation d'Android est décrit dans `docs/ROA
 
 - Le code tiers embarqué **à l'intérieur** d'un artefact. La bibliothèque native de MapLibre contient ses propres
   dépendances ; leurs mentions sont publiées par le projet MapLibre Native et n'ont pas été vérifiées ici.
-- Les polices : Inter et Nunito, SIL Open Font License 1.1 (`core/designsystem/LICENSE-Inter-OFL.txt`,
-  `core/designsystem/licenses/Nunito-OFL.txt`).
+- La police Inter, SIL Open Font License 1.1 (`core/designsystem/LICENSE-Inter-OFL.txt`).
 - Les données et services en ligne (OpenStreetMap sous ODbL, OpenFreeMap, Base Adresse Nationale et IGN sous Licence
   Ouverte 2.0, etc.) : voir `NOTICE` et `docs/SERVICES.md`.
 

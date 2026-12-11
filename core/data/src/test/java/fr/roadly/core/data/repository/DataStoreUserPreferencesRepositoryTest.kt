@@ -61,6 +61,9 @@ class DataStoreUserPreferencesRepositoryTest {
         repo.setSpeedAlertToleranceKmh(10); assertEquals(10, repo.speedAlertToleranceKmh.first())
         repo.setSpeedAlertToleranceKmh(7); assertEquals(10, repo.speedAlertToleranceKmh.first())
         repo.setSpeedAlertToleranceKmh(0); assertEquals(0, repo.speedAlertToleranceKmh.first())
+        // Pas de 1 km/h jusqu'à 5 ; au-delà seul 10 reste accepté.
+        repo.setSpeedAlertToleranceKmh(3); assertEquals(3, repo.speedAlertToleranceKmh.first())
+        repo.setSpeedAlertToleranceKmh(6); assertEquals(3, repo.speedAlertToleranceKmh.first())
     }
 
     @Test fun `voice switch and over speed sound persist`() = runTest {

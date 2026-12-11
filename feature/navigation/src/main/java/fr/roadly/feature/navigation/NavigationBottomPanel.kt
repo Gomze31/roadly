@@ -282,7 +282,7 @@ private val samplePanel = NavigationUiState(
     remainingDurationSplit = SplitValue("19", "min"), remainingDistanceSplit = SplitValue("4,6", "km"),
 )
 
-@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF070A18, widthDp = 440)
+@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF0A0B0D, widthDp = 440)
 @Composable
 private fun BottomPanelNightPreview() {
     RoadlyTheme(darkTheme = true, drivingMode = true) {
@@ -290,7 +290,7 @@ private fun BottomPanelNightPreview() {
     }
 }
 
-@Preview(name = "Jour", showBackground = true, backgroundColor = 0xFFF3F5FA, widthDp = 440)
+@Preview(name = "Jour", showBackground = true, backgroundColor = 0xFFF2F3F5, widthDp = 440)
 @Composable
 private fun BottomPanelDayPreview() {
     RoadlyTheme(darkTheme = false, drivingMode = true) {

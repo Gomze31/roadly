@@ -35,16 +35,17 @@ fun IconTile(
 ) {
     val c = LocalRoadlyColors.current
     val (bg, fg) = when (style) {
-        IconTileStyle.Brand -> c.surfaceElevated to c.brand
+        // Tuile courante : neutre. La couleur est réservée à ce qui est actif ou à ce qui alerte, pas à chaque ligne d'une liste.
+        IconTileStyle.Brand -> c.surfaceElevated to c.textPrimary
         IconTileStyle.BrandFilled -> c.brand to c.onBrandAuto
-        IconTileStyle.Accent -> c.accentSoft to c.accent
+        IconTileStyle.Accent -> c.accentSoft to c.accentTint
         IconTileStyle.Warning -> c.warning.copy(alpha = 0.18f) to c.warning
         IconTileStyle.Danger -> c.dangerSoft to c.danger
         IconTileStyle.Neutral -> c.glassBorder to c.textSecondary
     }
-    // Pastilles rondes (référence visuelle) ; l'icône garde sa taille relative.
-    Box(modifier.size(size).background(bg, RoadlyShapes.Pill), contentAlignment = Alignment.Center) {
-        Icon(icon, contentDescription = contentDescription, tint = fg, modifier = Modifier.size(size * 0.55f))
+    // Tuile carrée aux coins de la grille ([RoadlyShapes.Tile]) ; l'icône garde sa taille relative.
+    Box(modifier.size(size).background(bg, RoadlyShapes.Tile), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = contentDescription, tint = fg, modifier = Modifier.size(size * 0.52f))
     }
 }
 
@@ -69,10 +70,10 @@ private fun IconTileSamples() {
     }
 }
 
-@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF070A18)
+@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF0A0B0D)
 @Composable
 private fun IconTileNightPreview() { RoadlyTheme(darkTheme = true) { IconTileSamples() } }
 
-@Preview(name = "Jour", showBackground = true, backgroundColor = 0xFFF3F5FA)
+@Preview(name = "Jour", showBackground = true, backgroundColor = 0xFFF2F3F5)
 @Composable
 private fun IconTileDayPreview() { RoadlyTheme(darkTheme = false) { IconTileSamples() } }

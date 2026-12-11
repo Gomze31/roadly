@@ -69,6 +69,7 @@ import java.util.Locale
 /** Replay : tracé enregistré sur la carte, marqueur animé, timeline, vitesse de lecture ×1 à ×8, « Y retourner ». */
 @Composable
 fun ReplayScreen(isDark: Boolean, onBack: () -> Unit, onNavigateTo: (Place) -> Unit, vm: ReplayViewModel = hiltViewModel()) {
+    fr.roadly.core.designsystem.component.SystemBarIcons(darkIcons = !isDark)
     val state by vm.uiState.collectAsStateWithLifecycle()
     val c = LocalRoadlyColors.current
     val map = rememberMapController()

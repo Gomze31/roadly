@@ -75,7 +75,7 @@ private fun ReliabilityBars(r: Reliability) {
     }
 }
 
-@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF070A18)
+@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF0A0B0D)
 @Composable
 private fun DangerZonePillPreview() {
     RoadlyTheme(darkTheme = true, drivingMode = true) {

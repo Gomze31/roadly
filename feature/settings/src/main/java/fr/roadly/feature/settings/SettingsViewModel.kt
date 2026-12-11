@@ -118,6 +118,8 @@ class SettingsViewModel @Inject constructor(
     val announcementMode: StateFlow<fr.roadly.core.data.repository.AnnouncementMode> =
         prefs.announcementMode.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), fr.roadly.core.data.repository.AnnouncementMode.ALL)
     fun setAnnouncementMode(value: fr.roadly.core.data.repository.AnnouncementMode) { viewModelScope.launch { prefs.setAnnouncementMode(value) } }
+    val immediateDeparture: StateFlow<Boolean> = prefs.immediateDeparture.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    fun setImmediateDeparture(value: Boolean) { viewModelScope.launch { prefs.setImmediateDeparture(value) } }
     val probationaryLicence: StateFlow<Boolean> = prefs.probationaryLicence.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     fun setProbationaryLicence(value: Boolean) { viewModelScope.launch { prefs.setProbationaryLicence(value) } }
     /** Zones à faibles émissions (frontière sur la carte, alerte selon la vignette Crit'Air). */
@@ -167,7 +169,7 @@ class SettingsViewModel @Inject constructor(
 
     fun clearVehicle() { viewModelScope.launch { vehicleRepo.clear() } }
     fun setTheme(mode: ThemeMode) { viewModelScope.launch { prefs.setThemeMode(mode) } }
-    /** Teinte du cockpit (personnalisation) ; AZUR = défaut (clé retirée). */
+    /** Teinte du cockpit (personnalisation) ; VOLT = défaut (clé retirée). */
     val tint: StateFlow<String?> = prefs.cockpitTint.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     fun setTint(name: String?) { viewModelScope.launch { prefs.setCockpitTint(name) } }
     fun clearHistory() { viewModelScope.launch { recents.clear() } }

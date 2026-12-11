@@ -56,6 +56,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -147,11 +151,19 @@ fun RouteScreen(
     // l'assistant vocal : reconnaissance vocale du système, réponse calculée sur les données du moteur.
     val listen = rememberVoiceInput("Votre question", onText = vm::onAssistantText)
 
+    // Réglage « Partir sans choisir l'itinéraire » : même chemin que le bouton de départ (autorisations comprises).
+    val immediateStart by vm.immediateStart.collectAsStateWithLifecycle()
+    LaunchedEffect(immediateStart) { if (immediateStart) { vm.consumeImmediateStart(); onStartNavigation(vm::startGuidance) } }
+    fr.roadly.core.designsystem.component.SystemBarIcons(darkIcons = !isDark)
     LaunchedEffect(isDark) { vm.setDarkTheme(isDark) }
     LaunchedEffect(c.routeActive, c.routeInactive, c.routeCasing) { map.setRouteColors(c.routeActive.toHex(), c.routeInactive.toHex(), c.routeCasing.toHex()) }
     val phase = state.phase
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // Premier contact avec l'écran : l'utilisateur choisit lui-même, le départ immédiat est abandonné (le geste n'est pas consommé).
+    val cancelImmediate = Modifier.pointerInput(Unit) {
+        awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); vm.cancelImmediateStart() }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().then(cancelImmediate)) {
         val landscape = maxWidth > maxHeight
         // Incidents officiels de l'itinéraire choisi sur la carte (icônes des signalements).
         LaunchedEffect((phase as? RouteUiState.Content)?.traffic, (phase as? RouteUiState.Content)?.activeId) {
@@ -228,7 +240,7 @@ fun RouteScreen(
             }
         }
         val panelModifier = if (landscape) {
-            Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(0.48f).statusBarsPadding().navigationBarsPadding().padding(RoadlySpacing.screenEdge).verticalScroll(rememberScrollState())
+            Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(0.48f).statusBarsPadding().navigationBarsPadding().padding(RoadlySpacing.screenEdge)
         } else {
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(RoadlySpacing.screenEdge)
         }
@@ -238,22 +250,22 @@ fun RouteScreen(
                 Box(Modifier.onGloballyPositioned { headerBounds = it.boundsInRoot() }) { header() }
                 // Boutons latéraux : stations à gauche, repli du panneau à droite.
                 Row(Modifier.fillMaxWidth().padding(top = RoadlySpacing.sm), verticalAlignment = Alignment.Top) {
-                    SideRoundButton(Icons.Default.LocalGasStation, stringResource(R.string.route_fuel), tint = c.accent, onClick = onSearchFuel)
+                    SideRoundButton(Icons.Default.LocalGasStation, stringResource(R.string.route_fuel), tint = c.textPrimary, onClick = onSearchFuel)
                     Spacer(Modifier.weight(1f))
                     if (content != null && content.scooter == null) {
                         val angle by animateFloatAsState(if (panelCollapsed) 180f else 0f, label = "chevron")
                         SideRoundButton(
                             Icons.Default.KeyboardArrowDown, stringResource(if (panelCollapsed) R.string.route_expand else R.string.route_collapse),
-                            tint = c.brand, onClick = { panelCollapsed = !panelCollapsed }, iconModifier = Modifier.rotate(angle),
+                            tint = c.textPrimary, onClick = { panelCollapsed = !panelCollapsed }, iconModifier = Modifier.rotate(angle),
                         )
                     }
                 }
             }
         }
 
-        Column(panelModifier.onGloballyPositioned { panelBounds = it.boundsInRoot() }, verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm)) {
+        // Paysage : l'en-tête et le panneau défilent ensemble, « Rouler » reste épinglé en bas, toujours sous le pouce.
+        val panelBody: @Composable () -> Unit = {
             if (landscape) header()
-            if (landscape) Spacer(Modifier.weight(1f))
             when (val s = phase) {
                 RouteUiState.Loading -> GlassPanel(Modifier.fillMaxWidth()) { LoadingRow(stringResource(R.string.route_loading)) }
                 is RouteUiState.NoOrigin -> GlassPanel(Modifier.fillMaxWidth()) {
@@ -299,9 +311,16 @@ fun RouteScreen(
                             },
                         )
                     }
-                    RollButton(onClick = { onStartNavigation(vm::startGuidance) })
                 }
             }
+        }
+        Column(panelModifier.onGloballyPositioned { panelBounds = it.boundsInRoot() }, verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm)) {
+            if (landscape) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm)) { panelBody() }
+            } else {
+                panelBody()
+            }
+            if ((phase as? RouteUiState.Content)?.scooter == null && phase is RouteUiState.Content) RollButton(onClick = { onStartNavigation(vm::startGuidance) })
         }
     }
 

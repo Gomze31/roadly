@@ -161,6 +161,75 @@ class RouteViewModelTest {
         }
     }
 
+    @Test fun `immediate departure asks the screen to start once the recommended route is known, only when the option is on`() = runTest {
+        location.lastKnown = LocationFix(GeoPoint(48.8, 2.3), null, null, 5f, 0L)
+        val off = vm()
+        off.uiState.test { advanceUntilIdle(); cancelAndIgnoreRemainingEvents() }
+        assertFalse(off.immediateStart.value)
+
+        prefs.setImmediateDeparture(true)
+        val on = vm()
+        on.uiState.test { advanceUntilIdle(); cancelAndIgnoreRemainingEvents() }
+        assertTrue(on.immediateStart.value)
+        on.consumeImmediateStart()
+        assertFalse(on.immediateStart.value)
+        assertTrue(on.startGuidance())
+    }
+
+    @Test fun `immediate departure survives a recomputation right after opening, and a touch cancels it`() = runTest {
+        location.lastKnown = LocationFix(GeoPoint(48.8, 2.3), null, null, 5f, 0L)
+        prefs.setImmediateDeparture(true)
+        // Le calcul est relancé pendant le délai de stabilité (ici : la position de départ change) : la décision porte sur le dernier résultat.
+        val recomputed = vm()
+        recomputed.uiState.test {
+            runCurrent()
+            location.emit(LocationFix(GeoPoint(48.81, 2.31), null, null, 5f, 0L))
+            advanceUntilIdle(); cancelAndIgnoreRemainingEvents()
+        }
+        assertTrue(recomputed.immediateStart.value)
+
+        val touched = vm()
+        touched.uiState.test {
+            runCurrent()
+            touched.cancelImmediateStart()
+            advanceUntilIdle(); cancelAndIgnoreRemainingEvents()
+        }
+        assertFalse(touched.immediateStart.value)
+    }
+
+    @Test fun `immediate departure never fires for a planned departure`() = runTest {
+        location.lastKnown = LocationFix(GeoPoint(48.8, 2.3), null, null, 5f, 0L)
+        prefs.setImmediateDeparture(true)
+        val planner = fr.roadly.core.data.repository.DeparturePlanner()
+        planner.set(fr.roadly.core.data.repository.DeparturePlan(System.currentTimeMillis() + 3_600_000, arrive = false))
+        val d = StandardTestDispatcher(testScheduler)
+        val dispatchers = object : DispatcherProvider {
+            override val io: CoroutineDispatcher = d; override val default: CoroutineDispatcher = d; override val main: CoroutineDispatcher = d
+        }
+        session = NavigationSession(location, routing, NoopSpeedLimitProvider(), FakeSpeechService(), prefs, FakeNavigationServiceController(), { testScheduler.currentTime }, NoopVigilanceZoneProvider(), NoopRainProvider(), NoopTripRecorder(), dispatchers, backgroundScope)
+        val v = RouteViewModel(handle, RouteAlternativesUseCase(routing), vehicle, location, config, prefs, GuidanceActions(session, RouteAlternativesUseCase(routing), routing, location, prefs, vehicle, NavigationClock { testScheduler.currentTime }), routing, departurePlanner = planner)
+        v.uiState.test { advanceUntilIdle(); cancelAndIgnoreRemainingEvents() }
+        assertFalse(v.immediateStart.value)
+    }
+
+    @Test fun `immediate departure rules - anything to read keeps the choice screen`() = runTest {
+        location.lastKnown = LocationFix(GeoPoint(48.8, 2.3), null, null, 5f, 0L)
+        val v = vm()
+        v.uiState.test {
+            advanceUntilIdle()
+            val s = expectMostRecentItem().phase as RouteUiState.Content
+            fun allowed(c: RouteUiState.Content = s, ev: fr.roadly.core.routing.EvArrival? = null, planned: Boolean = false, custom: Boolean = false) =
+                ImmediateDeparture.allowed(c, emptyList(), emptyList(), ev, planned, custom)
+            assertTrue(allowed())
+            assertTrue(allowed(ev = fr.roadly.core.routing.EvArrival(10.0, 60)))
+            assertFalse(allowed(ev = fr.roadly.core.routing.EvArrival(40.0, 5)))
+            assertFalse(allowed(planned = true))
+            assertFalse(allowed(custom = true))
+            assertFalse(allowed(c = s.copy(arriveAtEpochMs = 1L)))
+            assertFalse(allowed(c = s.copy(stops = listOf(fr.roadly.core.model.Place("p", "Arrêt", null, GeoPoint(48.85, 2.35), fr.roadly.core.model.PlaceKind.COORDINATES, "local")))))
+        }
+    }
+
     @Test fun `a departure planned on the home card is applied, then cleared when guidance starts`() = runTest {
         location.lastKnown = LocationFix(GeoPoint(48.8, 2.3), null, null, 5f, 0L)
         val planner = fr.roadly.core.data.repository.DeparturePlanner()

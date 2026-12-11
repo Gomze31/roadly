@@ -18,6 +18,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -67,7 +68,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // L'application dessine sous les barres du système, sans voile : chaque écran règle la couleur de leurs icônes
+        // (SystemBarIcons), selon qu'elles reposent sur la carte ou sur un écran pleine page.
+        val clear = android.graphics.Color.TRANSPARENT
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(clear, clear), navigationBarStyle = SystemBarStyle.auto(clear, clear))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
             val mode by themeVm.themeMode.collectAsStateWithLifecycle()

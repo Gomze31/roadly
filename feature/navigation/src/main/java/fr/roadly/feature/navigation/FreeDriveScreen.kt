@@ -122,8 +122,9 @@ private const val FREE_DRIVE_TILT = 45.0
 fun FreeDriveScreen(isDark: Boolean, onExit: () -> Unit, vm: FreeDriveViewModel = hiltViewModel()) {
     // Interface : même clair / sombre que l'app (sombre en permanence sauf choix « Clair ») ; la carte suit [isDark].
     val uiDark = LocalRoadlyColors.current.isDark
+    fr.roadly.core.designsystem.component.SystemBarIcons(darkIcons = !isDark)
     val tint = LocalRoadlyColors.current.brand
-    val cockpit = CockpitTint.entries.firstOrNull { (if (uiDark) it.night else it.day).first == tint } ?: CockpitTint.AZUR
+    val cockpit = CockpitTint.entries.firstOrNull { (if (uiDark) it.night else it.day).first == tint } ?: CockpitTint.VOLT
     RoadlyTheme(darkTheme = uiDark, drivingMode = true, tint = cockpit) { FreeDriveContent(isDark, onExit, vm) }
 }
 

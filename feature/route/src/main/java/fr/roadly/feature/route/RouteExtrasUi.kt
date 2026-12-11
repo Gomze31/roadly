@@ -1,5 +1,6 @@
 package fr.roadly.feature.route
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -143,10 +144,10 @@ internal fun ParkingButton(onClick: () -> Unit, modifier: Modifier = Modifier, c
     val c = LocalRoadlyColors.current
     val label = stringResource(R.string.route_parking_action)
     Box(
-        modifier.size(48.dp).clip(RoadlyShapes.Pill).border(1.5.dp, (if (chosen) c.success else c.brand).copy(alpha = 0.55f), RoadlyShapes.Pill)
+        modifier.size(48.dp).clip(RoadlyShapes.Button).background(c.surfaceElevated).border(1.dp, if (chosen) c.success.copy(alpha = 0.6f) else c.glassBorder, RoadlyShapes.Button)
             .clickable(onClickLabel = label, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(Icons.Default.LocalParking, contentDescription = label, tint = if (chosen) c.success else c.brand, modifier = Modifier.size(22.dp)) }
+    ) { Icon(Icons.Default.LocalParking, contentDescription = label, tint = if (chosen) c.success else c.textPrimary, modifier = Modifier.size(22.dp)) }
 }
 
 /** Parkings autour de la destination, du plus proche au plus éloigné ; un appui en fait l'arrivée du trajet. */

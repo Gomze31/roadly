@@ -1,3 +1,4 @@
+<!-- Petite icône des notifications : la marque Roadly (bords de chaussée et ligne médiane), en blanc comme l'exige Android. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -5,5 +6,5 @@
     android:viewportHeight="24">
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M12,2L4.5,20.29l0.71,0.71L12,18l6.79,3 0.71,-0.71z" />
+        android:pathData="M3.6,21.6 L6.8,21.6 L11.68,2.4 L10.4,2.4 Z M20.4,21.6 L17.2,21.6 L12.32,2.4 L13.6,2.4 Z M10.88,21.6 L13.12,21.6 L12.88,16.8 L11.12,16.8 Z M11.24,14 L12.76,14 L12.6,10.4 L11.4,10.4 Z" />
 </vector>

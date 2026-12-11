@@ -135,10 +135,10 @@ internal fun ThenRow(then: ThenUi, modifier: Modifier = Modifier) {
     }
 }
 
-@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF070A18)
+@Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF0A0B0D)
 @Composable
 private fun ThenRowNightPreview() { RoadlyTheme(darkTheme = true, drivingMode = true) { ThenRow(ThenUi(ManeuverType.TURN_RIGHT, "Rue Louis Plana")) } }
 
-@Preview(name = "Jour", showBackground = true, backgroundColor = 0xFFF3F5FA)
+@Preview(name = "Jour", showBackground = true, backgroundColor = 0xFFF2F3F5)
 @Composable
 private fun ThenRowDayPreview() { RoadlyTheme(darkTheme = false, drivingMode = true) { ThenRow(ThenUi(ManeuverType.ROUNDABOUT_EXIT, "Rue Médiane")) } }

@@ -340,13 +340,27 @@ private fun SettingsEntries(entries: List<SettingsEntry>, state: SettingsUiState
 private fun SettingsPageContent(page: SettingsPage, state: SettingsUiState, vm: SettingsViewModel, scooterVm: ScooterSettingsViewModel, updatesVm: UpdatesViewModel) {
     when (page) {
         // Page dédiée : l'éditeur du véhicule est déplié d'emblée.
-        SettingsPage.VEHICLE -> DrivingGroup(state, vm, startExpanded = true)
+        SettingsPage.VEHICLE -> {
+            DrivingGroup(state, vm, startExpanded = true)
+            // Ce qui tient au conducteur et au temps qu'il fait change la limitation affichée : rangé avec le véhicule.
+            val probationary by vm.probationaryLicence.collectAsStateWithLifecycle()
+            SettingsGroup(stringResource(R.string.settings_group_young_driver)) {
+                ToggleRow(stringResource(R.string.settings_probationary), checked = probationary, onCheckedChange = vm::setProbationaryLicence, icon = Icons.Default.Speed, subtitle = stringResource(R.string.settings_probationary_subtitle), divider = false)
+            }
+            SettingsGroup(stringResource(R.string.settings_group_rain)) {
+                ToggleRow(stringResource(R.string.settings_rain_limit), checked = state.alerts.rainLowersLimit, onCheckedChange = vm::setRainLowersLimit, icon = Icons.Default.WaterDrop, subtitle = stringResource(R.string.settings_rain_limit_subtitle), divider = false)
+            }
+        }
         SettingsPage.SCOOTER -> ScooterSettingsGroup(scooterVm)
         SettingsPage.GUIDANCE -> {
             val navigation by vm.navigation.collectAsStateWithLifecycle()
             NavigationGroup(navigation, vm)
         }
         SettingsPage.ROUTES -> {
+            val immediate by vm.immediateDeparture.collectAsStateWithLifecycle()
+            SettingsGroup(stringResource(R.string.settings_group_immediate), footer = stringResource(R.string.settings_immediate_footer)) {
+                ToggleRow(stringResource(R.string.settings_immediate), checked = immediate, onCheckedChange = vm::setImmediateDeparture, icon = Icons.Default.Navigation, subtitle = stringResource(R.string.settings_immediate_sub), divider = false)
+            }
             RoutePreferencesGroup(state.routePreferences, onTolls = vm::setAvoidTolls, onHighways = vm::setAvoidHighways, onFerries = vm::setAvoidFerries, onTunnels = vm::setAvoidTunnels, onUnpaved = vm::setAvoidUnpaved)
             val zfe by vm.zfeEnabled.collectAsStateWithLifecycle()
             SettingsGroup(stringResource(R.string.settings_group_local_rules), footer = stringResource(R.string.settings_zfe_footer)) {
@@ -356,18 +370,15 @@ private fun SettingsPageContent(page: SettingsPage, state: SettingsUiState, vm: 
         SettingsPage.SPEED -> {
             val coach by vm.coach.collectAsStateWithLifecycle()
             val roadHazards by vm.roadHazardVoice.collectAsStateWithLifecycle()
-            val probationary by vm.probationaryLicence.collectAsStateWithLifecycle()
-            SpeedAlertGroup(state.voice.toleranceKmh, onSelect = vm::setSpeedTolerance)
+            SpeedAlertGroup(state.voice.toleranceKmh, onSelect = vm::setSpeedTolerance, overSpeedSound = state.voice.overSpeedSound, onOverSpeedSound = vm::setOverSpeedSound)
             DriverAidGroup(
-                state.alerts, onRain = vm::setRainLowersLimit,
                 limitDropVoice = coach.first, onLimitDropVoice = vm::setLimitDropVoice, breakReminder = coach.second, onBreakReminder = vm::setBreakReminder,
                 roadHazardVoice = roadHazards, onRoadHazardVoice = vm::setRoadHazardVoice,
-                probationary = probationary, onProbationary = vm::setProbationaryLicence,
             )
         }
         SettingsPage.VOICE -> {
             val brief by vm.voiceBrief.collectAsStateWithLifecycle()
-            VoiceGroup(state.voice, onEnabled = vm::setVoiceEnabled, onVolume = vm::setVoiceVolume, onOverSpeedSound = vm::setOverSpeedSound, onTest = vm::testVoice,
+            VoiceGroup(state.voice, onEnabled = vm::setVoiceEnabled, onVolume = vm::setVoiceVolume, onTest = vm::testVoice,
                 brief = brief, onBrief = vm::setVoiceBrief,
                 timing = vm.announcementTiming.collectAsStateWithLifecycle().value, onTiming = vm::setAnnouncementTiming,
                 mode = vm.announcementMode.collectAsStateWithLifecycle().value, onMode = vm::setAnnouncementMode)
@@ -567,7 +578,7 @@ private fun AppearanceGroup(current: ThemeMode, onSelect: (ThemeMode) -> Unit) {
 
 @Composable
 private fun VoiceGroup(
-    voice: VoiceSettings, onEnabled: (Boolean) -> Unit, onVolume: (Int) -> Unit, onOverSpeedSound: (Boolean) -> Unit, onTest: (String) -> Unit,
+    voice: VoiceSettings, onEnabled: (Boolean) -> Unit, onVolume: (Int) -> Unit, onTest: (String) -> Unit,
     brief: Boolean = false, onBrief: (Boolean) -> Unit = {},
     timing: AnnouncementTiming = AnnouncementTiming.NORMAL, onTiming: (AnnouncementTiming) -> Unit = {},
     mode: AnnouncementMode = AnnouncementMode.ALL, onMode: (AnnouncementMode) -> Unit = {},
@@ -631,7 +642,6 @@ private fun VoiceGroup(
             modifier = Modifier.padding(start = RowContentInset, end = RoadlySpacing.m, bottom = RoadlySpacing.xs),
         )
         RowDivider(inset = RowContentInset)
-        ToggleRow(stringResource(R.string.settings_speed_sound), checked = voice.overSpeedSound, onCheckedChange = onOverSpeedSound, icon = Icons.Default.Speed)
         ListRow(
             stringResource(R.string.settings_voice_test),
             icon = Icons.AutoMirrored.Filled.VolumeUp,
@@ -646,15 +656,18 @@ private fun VoiceGroup(
 // ── Alertes de vitesse ──────────────────────────────────────────────────────
 
 @Composable
-private fun SpeedAlertGroup(toleranceKmh: Int, onSelect: (Int) -> Unit) {
+private fun SpeedAlertGroup(toleranceKmh: Int, onSelect: (Int) -> Unit, overSpeedSound: Boolean = false, onOverSpeedSound: (Boolean) -> Unit = {}) {
     SettingsGroup(stringResource(R.string.settings_speed_alerts), footer = stringResource(R.string.settings_speed_limit_note)) {
-        ListRow(stringResource(R.string.settings_speed_tolerance), icon = Icons.Default.Speed, iconStyle = IconTileStyle.Warning, divider = false)
+        ListRow(stringResource(R.string.settings_speed_tolerance), subtitle = stringResource(R.string.settings_speed_tolerance_sub), icon = Icons.Default.Speed, iconStyle = IconTileStyle.Warning, divider = false)
         val options = GuidanceDefaults.ALLOWED_TOLERANCES_KMH
-        val labels = options.associateWith { stringResource(R.string.settings_speed_tolerance_value, it) }
+        // Sept choix sur une ligne : « +3 », l'unité est dans le titre de la ligne.
+        val labels = options.associateWith { stringResource(R.string.settings_speed_tolerance_short, it) }
         SegmentedControl(
             options = options, selected = toleranceKmh, onSelect = onSelect, label = { labels.getValue(it) },
-            modifier = Modifier.padding(start = RoadlySpacing.m, end = RoadlySpacing.m, bottom = RoadlySpacing.m),
+            modifier = Modifier.padding(start = RoadlySpacing.m, end = RoadlySpacing.m, bottom = RoadlySpacing.s),
         )
+        RowDivider(inset = RowContentInset)
+        ToggleRow(stringResource(R.string.settings_speed_sound), checked = overSpeedSound, onCheckedChange = onOverSpeedSound, icon = Icons.AutoMirrored.Filled.VolumeUp, subtitle = stringResource(R.string.settings_speed_sound_subtitle), divider = false)
     }
 }
 
@@ -672,17 +685,13 @@ private fun vigilanceSummary(alerts: AlertSettings, refresh: RefreshState): Stri
     }
 }
 
-/** Aides à la conduite : pluie, annonce des baisses de limitation, rappel de pause (Radar Intelligence a son propre écran). */
+/** Aides à la conduite : annonce des baisses de limitation, dangers de la route, rappel de pause (Radar Intelligence a son propre écran). */
 @Composable
 private fun DriverAidGroup(
-    alerts: AlertSettings, onRain: (Boolean) -> Unit,
     limitDropVoice: Boolean = true, onLimitDropVoice: (Boolean) -> Unit = {}, breakReminder: Boolean = true, onBreakReminder: (Boolean) -> Unit = {},
     roadHazardVoice: Boolean = true, onRoadHazardVoice: (Boolean) -> Unit = {},
-    probationary: Boolean = false, onProbationary: (Boolean) -> Unit = {},
 ) {
     SettingsGroup(stringResource(R.string.settings_group_driver_aids)) {
-        ToggleRow(stringResource(R.string.settings_probationary), checked = probationary, onCheckedChange = onProbationary, icon = Icons.Default.Speed, subtitle = stringResource(R.string.settings_probationary_subtitle))
-        ToggleRow(stringResource(R.string.settings_rain_limit), checked = alerts.rainLowersLimit, onCheckedChange = onRain, icon = Icons.Default.WaterDrop, subtitle = stringResource(R.string.settings_rain_limit_subtitle))
         ToggleRow(stringResource(R.string.settings_limit_drop), checked = limitDropVoice, onCheckedChange = onLimitDropVoice, icon = Icons.Default.Speed, subtitle = stringResource(R.string.settings_limit_drop_subtitle))
         ToggleRow(stringResource(R.string.settings_road_hazard_voice), checked = roadHazardVoice, onCheckedChange = onRoadHazardVoice, icon = Icons.Default.Warning, subtitle = stringResource(R.string.settings_road_hazard_voice_subtitle))
         ToggleRow(stringResource(R.string.settings_break_reminder), checked = breakReminder, onCheckedChange = onBreakReminder, icon = Icons.Default.LocalCafe, subtitle = stringResource(R.string.settings_break_reminder_subtitle), divider = false)
@@ -759,11 +768,11 @@ private fun TintGroup(current: String?, onSelect: (String?) -> Unit) {
         Row(Modifier.padding(start = RoadlySpacing.m, end = RoadlySpacing.m, bottom = RoadlySpacing.m), horizontalArrangement = Arrangement.spacedBy(RoadlySpacing.sm)) {
             CockpitTint.entries.forEach { t ->
                 val color = if (c.isDark) t.night.second else t.day.first
-                val selected = (current ?: CockpitTint.AZUR.name) == t.name
+                val selected = (current ?: CockpitTint.VOLT.name) == t.name
                 Box(
                     Modifier.size(44.dp).clip(RoadlyShapes.Pill).background(color)
                         .border(if (selected) 3.dp else 0.dp, if (selected) c.textPrimary else androidx.compose.ui.graphics.Color.Transparent, RoadlyShapes.Pill)
-                        .clickable(role = Role.RadioButton) { onSelect(if (t == CockpitTint.AZUR) null else t.name) },
+                        .clickable(role = Role.RadioButton) { onSelect(if (t == CockpitTint.VOLT) null else t.name) },
                     contentAlignment = Alignment.Center,
                 ) { if (selected) Icon(Icons.Default.Check, contentDescription = t.name, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(20.dp)) }
             }
