@@ -178,7 +178,9 @@ class RouteViewModel @Inject constructor(
                     is Outcome.Success -> {
                         val (options, effectiveDepart) = if (a != null) shiftToArrival(r.value, a) else r.value to d
                         // L'option active doit toujours exister dans la liste affichée.
-                        if (activeId.value == null || options.none { it.route.id == activeId.value }) activeId.value = options.first().route.id
+                        if (activeId.value == null || options.none { it.route.id == activeId.value }) {
+                            activeId.value = (DefaultRouteChoice.pick(options, prefs.preferShortestRoute.first()) ?: options.first()).route.id
+                        }
                         computedWith = p
                         computedVehicle = v
                         // CO₂ : seulement quand les litres sont connus (consommation saisie) et qu'un facteur existe pour le carburant.

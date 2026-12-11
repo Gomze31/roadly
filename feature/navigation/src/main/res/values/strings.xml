@@ -21,6 +21,11 @@
     <string name="nav_expand_banner">Déplier le bandeau</string>
     <string name="nav_report">Signaler</string>
     <string name="nav_report_sent">Signalement envoyé, merci !</string>
+    <string name="nav_report_vote_sent">Avis enregistré, merci !</string>
+    <string name="nav_report_vote_failed">Avis impossible pour le moment.</string>
+    <string name="nav_report_prompt_question">Signalé ici. Toujours là ?</string>
+    <string name="nav_report_prompt_yes">Toujours là</string>
+    <string name="nav_report_prompt_no">Plus là</string>
     <string name="nav_report_rate_limited">Un signalement par minute au maximum.</string>
     <string name="nav_report_failed">Signalement impossible pour le moment.</string>
     <string name="nav_horizon_title">La route à venir</string>
@@ -41,6 +46,9 @@
     <string name="nav_danger_remaining">encore %1$s</string>
     <string name="nav_rain">Pluie</string>
     <string name="nav_rain_lowered">Limitation abaissée (pluie)</string>
+    <string name="nav_rain_lock_title">Écran protégé de la pluie</string>
+    <string name="nav_rain_lock_hint">Maintenez ici pour reprendre la main</string>
+    <string name="nav_rain_lock_description">Écran protégé de la pluie. Maintenez une seconde pour reprendre la main pendant vingt secondes.</string>
     <string name="nav_probationary_lowered">Limitation du permis probatoire</string>
     <string name="nav_next_limit">dans %1$s</string>
     <string name="free_title">Conduite libre</string>

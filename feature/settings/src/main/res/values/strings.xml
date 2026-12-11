@@ -129,6 +129,10 @@
     <string name="settings_group_young_driver">Jeune conducteur</string>
     <string name="settings_group_immediate">Départ immédiat</string>
     <string name="settings_immediate">Partir sans choisir l\'itinéraire</string>
+    <string name="settings_group_route_default">Itinéraire proposé d\'abord</string>
+    <string name="settings_route_fastest">Le plus rapide</string>
+    <string name="settings_route_shortest">Le plus court</string>
+    <string name="settings_route_default_footer">Les autres itinéraires restent proposés sur l\'écran de choix. Le départ immédiat suit celui-ci.</string>
     <string name="settings_immediate_sub">Le guidage démarre directement sur l\'itinéraire recommandé.</string>
     <string name="settings_immediate_footer">Les itinéraires s\'affichent comme d\'habitude s\'il y a un avertissement à lire (zone à faibles émissions, incident, batterie trop juste), une heure de départ choisie, des arrêts, ou en trottinette et à vélo. Sur le téléphone seulement, pas sur Android Auto.</string>
     <string name="settings_group_rain">Pluie</string>
@@ -157,6 +161,8 @@
     <string name="settings_probationary">Permis probatoire</string>
     <string name="settings_probationary_subtitle">110 au lieu de 130, 100 au lieu de 110, 80 au lieu de 90 : la limitation affichée, annoncée et surveillée est la vôtre.</string>
     <string name="settings_rain_limit">Limitation abaissée par pluie</string>
+    <string name="settings_rain_lock">Protection anti-pluie de l\'écran</string>
+    <string name="settings_rain_lock_subtitle">Pendant le guidage, l\'écran ignore les touches quand il pleut et que vous roulez à plus de 15 km/h. Un appui maintenu sur la pastille rend la main.</string>
     <string name="settings_rain_limit_subtitle">130 → 110, 110 → 100, 90 → 80 quand Open-Meteo signale de la pluie et qu\'une limitation est connue.</string>
 
     <string name="settings_route_prefs">Préférences d\'itinéraire</string>

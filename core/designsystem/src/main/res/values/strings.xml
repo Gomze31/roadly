@@ -4,6 +4,15 @@
     <string name="report_title">Signaler</string>
     <string name="report_unavailable">Les signalements entre conducteurs arrivent avec le service communautaire Roadly (en préparation). Rien n\'est envoyé pour l\'instant.</string>
     <string name="report_accident">Accident</string>
+    <string name="report_vote_age_now">Signalé à l\'instant</string>
+    <plurals name="report_vote_age">
+        <item quantity="one">Signalé il y a %d minute</item>
+        <item quantity="other">Signalé il y a %d minutes</item>
+    </plurals>
+    <string name="report_vote_counts">Confirmé %1$d fois · démenti %2$d fois</string>
+    <string name="report_vote_still_there">Toujours là</string>
+    <string name="report_vote_gone">Plus là</string>
+    <string name="report_vote_mine">C\'est votre signalement : les autres conducteurs le confirment ou le démentent.</string>
     <string name="report_jam">Bouchon</string>
     <string name="report_obstacle">Obstacle</string>
     <string name="report_closed">Route fermée</string>

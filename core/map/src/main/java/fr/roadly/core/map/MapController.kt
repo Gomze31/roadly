@@ -128,6 +128,9 @@ class MapController(internal val context: Context) {
 
     var onRouteClick: ((String) -> Unit)? = null
 
+    /** Signalement communautaire touché sur la carte (son identifiant) : il passe avant le tracé, plus petit et posé dessus. */
+    var onReportClick: ((String) -> Unit)? = null
+
     /** Incrémenté à chaque mouvement de caméra : les étiquettes Compose posées sur la carte se recalculent. */
     private val _cameraTick = kotlinx.coroutines.flow.MutableStateFlow(0)
     val cameraTick: kotlinx.coroutines.flow.StateFlow<Int> = _cameraTick
@@ -148,6 +151,7 @@ class MapController(internal val context: Context) {
         map = null
         styleReady = false
         onRouteClick = null
+        onReportClick = null
     }
 
     internal fun attach(map: MapLibreMap) {
@@ -170,6 +174,8 @@ class MapController(internal val context: Context) {
         map.addOnMapClickListener { latLng ->
             val m = this.map ?: return@addOnMapClickListener false
             val pt = m.projection.toScreenLocation(latLng)
+            val report = onReportClick?.let { m.queryRenderedFeatures(pt, MapIds.LYR_REPORTS).firstOrNull()?.getStringProperty("id") }
+            if (report != null) { onReportClick?.invoke(report); return@addOnMapClickListener true }
             val hit = m.queryRenderedFeatures(pt, MapIds.LYR_ROUTE_INACTIVE, MapIds.LYR_ROUTE_ACTIVE).firstOrNull()
             val id = hit?.getStringProperty("id")
             if (id != null) { onRouteClick?.invoke(id); true } else false
