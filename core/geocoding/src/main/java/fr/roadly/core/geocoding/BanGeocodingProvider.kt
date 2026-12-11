@@ -66,6 +66,8 @@ class BanGeocodingProvider internal constructor(
         const val MIN_INTERVAL_MS = 1_000L
         const val BACKOFF_MS = 5_000L
         const val BACKOFF_MAX_MS = 60_000L
+        /** Score BAN (0 à 1) en dessous duquel un résultat est écarté. Une adresse en cours de frappe dépasse 0,5 ; le bruit reste vers 0,3. */
+        const val MIN_SCORE = 0.4
     }
 
     /** Convertit le GeoJSON BAN en lieux ; les entités sans coordonnées exploitables sont ignorées. */
@@ -75,6 +77,8 @@ class BanGeocodingProvider internal constructor(
             val coords = f.geometry?.coordinates ?: return@mapNotNull null
             if (coords.size < 2) return@mapNotNull null
             val p = f.properties
+            // Correspondance trop faible : la BAN renvoie toujours quelque chose, par exemple des rues de Labège pour « carrefour labege ».
+            if (p.score != null && p.score < MIN_SCORE) return@mapNotNull null
             val kind = when (p.type) { "housenumber" -> PlaceKind.ADDRESS; "street", "locality" -> PlaceKind.STREET; "municipality" -> PlaceKind.CITY; else -> PlaceKind.ADDRESS }
             val name = if (kind == PlaceKind.CITY) (p.city ?: p.label.orEmpty()) else (p.name ?: p.label.orEmpty())
             val address = listOfNotNull(p.postcode, p.city).joinToString(" ").ifBlank { null }
@@ -97,4 +101,5 @@ class BanGeocodingProvider internal constructor(
     val city: String? = null,
     @SerialName("citycode") val cityCode: String? = null,
     val context: String? = null,
+    val score: Double? = null,
 )

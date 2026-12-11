@@ -7,11 +7,10 @@ import fr.roadly.core.model.Place
 import fr.roadly.core.model.PlaceKind
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.async
-import java.text.Normalizer
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** BAN d'abord (adresses France), Photon ensuite (POI, villes, Europe). Fusion, déduplication, repli. Pas de troncature à `limit` après fusion : à l'appelant de couper. */
+/** BAN (adresses France) et Photon (POI, villes, Europe). Fusion, déduplication, tri par pertinence ([SearchRanking]), repli. Pas de troncature à `limit` après fusion : à l'appelant de couper. */
 @Singleton
 class CompositeGeocoder @Inject constructor(
     @param:BanGeocoder private val ban: GeocodingProvider,
@@ -36,7 +35,7 @@ class CompositeGeocoder @Inject constructor(
         }
         addAll(banR); addAll(photonR)
         return when {
-            merged.isNotEmpty() -> Outcome.Success(merged)
+            merged.isNotEmpty() -> Outcome.Success(SearchRanking.rank(query, merged))
             banR is Outcome.Failure && photonR is Outcome.Failure -> Outcome.Failure(AppError.ProviderUnavailable("géocodage"))
             else -> Outcome.Success(emptyList())
         }
@@ -48,9 +47,16 @@ class CompositeGeocoder @Inject constructor(
         return photon.reverse(point)
     }
 
-    /** Doublon : à moins de 30 m et même nom une fois normalisé (casse, accents, ponctuation). */
-    private fun Place.isSameAs(o: Place): Boolean = point.distanceTo(o.point) < 30.0 && name.normalized() == o.name.normalized()
-    private fun String.normalized() = Normalizer.normalize(lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").replace(Regex("[^a-z0-9]+"), " ").trim()
+    /**
+     * Doublon : même nom une fois normalisé (casse, accents, ponctuation), et soit à moins de 30 m, soit à moins de 250 m avec la même
+     * adresse affichée. Un grand magasin est souvent saisi deux fois dans OpenStreetMap (le bâtiment et un point) : les deux lignes
+     * seraient identiques à l'écran. Un supermarché et sa station-service gardent chacun la leur, leur nature diffère.
+     */
+    private fun Place.isSameAs(o: Place): Boolean {
+        if (SearchRanking.normalize(name) != SearchRanking.normalize(o.name)) return false
+        val d = point.distanceTo(o.point)
+        return d < 30.0 || (d < 250.0 && address != null && address == o.address)
+    }
 }
 
 /** Isole un fournisseur : toute exception (hors annulation) devient un échec, pour ne pas annuler le fournisseur frère. */

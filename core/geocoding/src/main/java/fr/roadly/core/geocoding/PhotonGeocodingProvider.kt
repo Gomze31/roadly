@@ -61,11 +61,14 @@ class PhotonGeocodingProvider @Inject constructor(
                 else -> PlaceKind.POI
             }
             val name = p.name ?: listOfNotNull(p.houseNumber, p.street).joinToString(" ").ifBlank { p.city ?: "Lieu" }
-            val address = listOfNotNull(
+            val where = listOfNotNull(
                 if (p.name != null) listOfNotNull(p.houseNumber, p.street).joinToString(" ").ifBlank { null } else null,
                 listOfNotNull(p.postcode, p.city).joinToString(" ").ifBlank { null },
                 p.country,
             ).joinToString(", ").ifBlank { null }
+            // Nature du lieu en tête (« Supermarché · 31670 Labège ») : deux « Carrefour » voisins se distinguent dans la liste.
+            val category = if (kind == PlaceKind.POI) PlaceCategory.label(p.osmKey, p.osmValue) else null
+            val address = listOfNotNull(category, where).joinToString(" · ").ifBlank { null }
             Place(id = "photon:${p.osmType ?: "x"}${p.osmId ?: "${c[1]},${c[0]}"}", name = name, address = address, point = GeoPoint(c[1], c[0]), kind = kind, source = id)
         })
     } catch (e: Exception) {
