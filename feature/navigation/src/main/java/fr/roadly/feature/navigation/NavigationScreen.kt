@@ -283,6 +283,10 @@ private fun NavigationContent(
             PortraitOverlay(full, bannerExpanded, { bannerExpanded = !bannerExpanded }, { showReport = true }, onChangeDestination, vm, assistantButton, assistantPanel, junctionSlot)
         }
         ReportResultPillNav(reportMessage, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 120.dp))
+        // « Toujours là ? » à l'approche d'un signalement d'un autre conducteur ; disparaît seule sans réponse.
+        LaunchedEffect(reportsAhead) { vm.onReportsAhead(reportsAhead) }
+        val reportPrompt by vm.reportPrompt.collectAsStateWithLifecycle()
+        reportPrompt?.let { ReportPromptCard(it, onAnswer = vm::answerReportPrompt, modifier = Modifier.align(Alignment.Center).padding(horizontal = RoadlySpacing.screenEdge)) }
         // Image dans l'image : la carte continue sous une carte opaque lisible à petite taille (manœuvre, distance, rue, arrivée).
         if (fr.roadly.core.designsystem.theme.LocalPictureInPicture.current) PipGuidance(full, Modifier.fillMaxSize())
         // Protection anti-pluie : au-dessus de tout, elle absorbe les touches des gouttes (sans objet dans la vignette, non tactile).
@@ -837,10 +841,16 @@ private fun Color.toHex(): String = String.format(Locale.ROOT, "#%06X", 0xFFFFFF
 private fun ReportResultPillNav(message: String?, modifier: Modifier = Modifier) {
     val c = LocalRoadlyColors.current
     AnimatedVisibility(message != null, modifier = modifier) {
-        val ok = message == "sent"
+        val ok = message == "sent" || message == "voted"
         GlassPanel(contentPadding = 10.dp, shape = RoadlyShapes.Chip) {
             Text(
-                stringResource(when { ok -> R.string.nav_report_sent; message == "error:RateLimited" -> R.string.nav_report_rate_limited; else -> R.string.nav_report_failed }),
+                stringResource(when {
+                    message == "voted" -> R.string.nav_report_vote_sent
+                    ok -> R.string.nav_report_sent
+                    message == "error:RateLimited" -> R.string.nav_report_rate_limited
+                    message?.startsWith("vote-error:") == true -> R.string.nav_report_vote_failed
+                    else -> R.string.nav_report_failed
+                }),
                 style = MaterialTheme.typography.labelLarge, color = if (ok) c.success else c.danger,
             )
         }

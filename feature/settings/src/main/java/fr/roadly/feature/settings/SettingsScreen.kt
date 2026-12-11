@@ -364,6 +364,14 @@ private fun SettingsPageContent(page: SettingsPage, state: SettingsUiState, vm: 
             SettingsGroup(stringResource(R.string.settings_group_immediate), footer = stringResource(R.string.settings_immediate_footer)) {
                 ToggleRow(stringResource(R.string.settings_immediate), checked = immediate, onCheckedChange = vm::setImmediateDeparture, icon = Icons.Default.Navigation, subtitle = stringResource(R.string.settings_immediate_sub), divider = false)
             }
+            val preferShortest by vm.preferShortestRoute.collectAsStateWithLifecycle()
+            SettingsGroup(stringResource(R.string.settings_group_route_default), footer = stringResource(R.string.settings_route_default_footer)) {
+                val labels = mapOf(false to stringResource(R.string.settings_route_fastest), true to stringResource(R.string.settings_route_shortest))
+                SegmentedControl(
+                    options = listOf(false, true), selected = preferShortest, onSelect = vm::setPreferShortestRoute, label = { labels.getValue(it) },
+                    modifier = Modifier.padding(horizontal = RoadlySpacing.m, vertical = RoadlySpacing.s),
+                )
+            }
             RoutePreferencesGroup(state.routePreferences, onTolls = vm::setAvoidTolls, onHighways = vm::setAvoidHighways, onFerries = vm::setAvoidFerries, onTunnels = vm::setAvoidTunnels, onUnpaved = vm::setAvoidUnpaved)
             val zfe by vm.zfeEnabled.collectAsStateWithLifecycle()
             SettingsGroup(stringResource(R.string.settings_group_local_rules), footer = stringResource(R.string.settings_zfe_footer)) {

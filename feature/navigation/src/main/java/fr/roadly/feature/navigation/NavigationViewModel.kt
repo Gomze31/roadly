@@ -202,6 +202,40 @@ class NavigationViewModel @Inject constructor(
         }
     }
 
+    private val askedReports = mutableSetOf<String>()
+    private val _reportPrompt = MutableStateFlow<CommunityReport?>(null)
+    /** Signalement sur lequel le guidage demande « toujours là ? » ; null = pas de question à l'écran. */
+    val reportPrompt: StateFlow<CommunityReport?> = _reportPrompt
+    private var reportPromptJob: Job? = null
+
+    /** Les signalements devant soi ont changé : pose la question sur le plus proche à portée, une fois par signalement. */
+    fun onReportsAhead(ahead: List<ReportAheadUi>) {
+        if (_reportPrompt.value != null) return
+        val next = ReportPrompt.next(ahead, askedReports) ?: return
+        askedReports += next.id
+        _reportPrompt.value = next
+        reportPromptJob?.cancel()
+        reportPromptJob = viewModelScope.launch {
+            delay(ReportPrompt.SHOWN_MS)
+            if (_reportPrompt.value?.id == next.id) _reportPrompt.value = null
+        }
+    }
+
+    /** Réponse à la question : le vote part, la carte se ferme, le résultat s'affiche 4 s. */
+    fun answerReportPrompt(confirm: Boolean) {
+        val report = _reportPrompt.value ?: return
+        reportPromptJob?.cancel()
+        _reportPrompt.value = null
+        viewModelScope.launch {
+            _reportMessage.value = when (val r = community.vote(report.id, confirm)) {
+                is Outcome.Success -> "voted"
+                is Outcome.Failure -> "vote-error:" + r.error.javaClass.simpleName
+            }
+            delay(4_000)
+            _reportMessage.value = null
+        }
+    }
+
     private val reportsProjector = ReportsAheadProjector()
 
     /** Signalements projetés sur le tracé courant, devant soi (≤ 60 m du tracé, ≤ 5 km) : alimentent l'Horizon. C3 : projection en cache par tracé. */

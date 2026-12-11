@@ -26,4 +26,8 @@ class ReportVoteTest {
         assertTrue(ReportVote.canVote(report(0L)))
         assertFalse(ReportVote.canVote(report(0L, mine = true)))
     }
+
+    @Test fun `un incident officiel ne se vote pas`() {
+        assertFalse(ReportVote.canVote(report(0L).copy(id = "bf:123")))
+    }
 }

@@ -30,8 +30,8 @@ object ReportVote {
     /** Âge en minutes entières, jamais négatif (horloges du téléphone et du serveur légèrement décalées). */
     fun ageMinutes(report: CommunityReport, nowEpochMs: Long): Int = ((nowEpochMs - report.createdAtEpochMs) / 60_000L).coerceAtLeast(0L).toInt()
 
-    /** On ne vote pas sur son propre signalement : le serveur le refuse aussi. */
-    fun canVote(report: CommunityReport): Boolean = !report.mine
+    /** On ne vote ni sur son propre signalement (le serveur le refuse aussi), ni sur un incident officiel. */
+    fun canVote(report: CommunityReport): Boolean = !report.mine && !report.official
 }
 
 /**

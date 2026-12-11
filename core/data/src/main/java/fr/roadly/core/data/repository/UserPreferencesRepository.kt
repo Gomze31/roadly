@@ -123,6 +123,9 @@ interface UserPreferencesRepository {
     /** « Partir sans choisir l'itinéraire » : le guidage démarre sur l'itinéraire recommandé, sauf avertissement à lire. */
     val immediateDeparture: Flow<Boolean> get() = kotlinx.coroutines.flow.flowOf(false)
     suspend fun setImmediateDeparture(value: Boolean) = Unit
+    /** Itinéraire présenté d'abord sur l'écran de choix, et suivi par le départ immédiat : le plus rapide ou le plus court. */
+    val preferShortestRoute: Flow<Boolean> get() = kotlinx.coroutines.flow.flowOf(false)
+    suspend fun setPreferShortestRoute(value: Boolean) = Unit
     /** Permis probatoire (R413-5) : 110 au lieu de 130, 100 au lieu de 110, 80 au lieu de 90, par tous les temps. */
     val probationaryLicence: Flow<Boolean> get() = kotlinx.coroutines.flow.flowOf(false)
     suspend fun setProbationaryLicence(value: Boolean) = Unit
@@ -203,6 +206,7 @@ class DataStoreUserPreferencesRepository @Inject constructor(private val store: 
     private val kRainScreenLock = booleanPreferencesKey("rain.screen.lock")
     private val kProbationary = booleanPreferencesKey("licence.probationary")
     private val kImmediateDeparture = booleanPreferencesKey("route.immediate.departure")
+    private val kPreferShortest = booleanPreferencesKey("route.prefer.shortest")
     private val kMap3d = booleanPreferencesKey("map.3d")
     private val kJunction3d = booleanPreferencesKey("map.junction3d")
     private val kSimulateDrive = booleanPreferencesKey("test.simulateDrive")
@@ -281,6 +285,8 @@ class DataStoreUserPreferencesRepository @Inject constructor(private val store: 
     override suspend fun setProbationaryLicence(value: Boolean) { store.edit { it[kProbationary] = value } }
     override val immediateDeparture: Flow<Boolean> = store.data.map { it[kImmediateDeparture] ?: false }
     override suspend fun setImmediateDeparture(value: Boolean) { store.edit { it[kImmediateDeparture] = value } }
+    override val preferShortestRoute: Flow<Boolean> = store.data.map { it[kPreferShortest] ?: false }
+    override suspend fun setPreferShortestRoute(value: Boolean) { store.edit { it[kPreferShortest] = value } }
     override val map3dEnabled: Flow<Boolean> = store.data.map { it[kMap3d] ?: GuidanceDefaults.MAP_3D }
     override suspend fun setMap3dEnabled(value: Boolean) { store.edit { it[kMap3d] = value } }
     override val junction3dEnabled: Flow<Boolean> = store.data.map { it[kJunction3d] ?: GuidanceDefaults.JUNCTION_3D }
