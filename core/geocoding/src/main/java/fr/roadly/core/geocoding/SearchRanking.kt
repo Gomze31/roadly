@@ -66,6 +66,26 @@ internal object PlaceCategory {
         "highway/bus_stop" to "Arrêt de bus",
     )
 
+    /**
+     * Annexe d'un établissement (sa station, son parking, son distributeur, ses bureaux) : à nom égal, elle passe après l'établissement
+     * lui-même. Pour « carrefour labege », Photon plaçait le point de vente de gaz en bouteille avant le supermarché.
+     */
+    fun isAnnex(osmKey: String?, osmValue: String?): Boolean = osmKey == "office" || "$osmKey/$osmValue" in ANNEXES
+
+    private val ANNEXES = setOf(
+        "shop/gas", "amenity/fuel", "amenity/parking", "amenity/atm", "amenity/vending_machine", "amenity/car_wash",
+        "amenity/charging_station", "amenity/recycling", "amenity/parking_entrance", "amenity/bicycle_parking",
+    )
+
+    /**
+     * Parmi les lieux de même nom, ceux pour lesquels [annex] est faux passent devant. Les rangs occupés par ce nom dans la liste ne
+     * changent pas : un parking cherché par son nom n'est pas rétrogradé derrière des lieux qui s'appellent autrement.
+     */
+    fun <T> mainFirst(items: List<T>, name: (T) -> String, annex: (T) -> Boolean): List<T> {
+        val queues = items.groupBy { SearchRanking.normalize(name(it)) }.mapValues { (_, group) -> ArrayDeque(group.sortedBy(annex)) }
+        return items.map { queues.getValue(SearchRanking.normalize(name(it))).removeFirst() }
+    }
+
     /** Repli par famille quand la valeur précise n'est pas connue. */
     private val KEY_LABELS = mapOf("shop" to "Commerce", "office" to "Bureau", "craft" to "Artisan")
 }

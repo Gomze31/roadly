@@ -50,7 +50,7 @@ class PhotonGeocodingProvider @Inject constructor(
     /** Convertit le GeoJSON Photon en lieux ; le type (ville, rue, adresse, POI) est déduit des clés OSM. */
     private fun parse(body: String): Outcome<List<Place>> = try {
         val fc = json.decodeFromString(PhotonFeatureCollection.serializer(), body)
-        Outcome.Success(fc.features.mapNotNull { f ->
+        val found = fc.features.mapNotNull { f ->
             val c = f.geometry?.coordinates ?: return@mapNotNull null
             if (c.size < 2) return@mapNotNull null
             val p = f.properties
@@ -69,8 +69,10 @@ class PhotonGeocodingProvider @Inject constructor(
             // Nature du lieu en tête (« Supermarché · 31670 Labège ») : deux « Carrefour » voisins se distinguent dans la liste.
             val category = if (kind == PlaceKind.POI) PlaceCategory.label(p.osmKey, p.osmValue) else null
             val address = listOfNotNull(category, where).joinToString(" · ").ifBlank { null }
-            Place(id = "photon:${p.osmType ?: "x"}${p.osmId ?: "${c[1]},${c[0]}"}", name = name, address = address, point = GeoPoint(c[1], c[0]), kind = kind, source = id)
-        })
+            Place(id = "photon:${p.osmType ?: "x"}${p.osmId ?: "${c[1]},${c[0]}"}", name = name, address = address, point = GeoPoint(c[1], c[0]), kind = kind, source = id) to
+                PlaceCategory.isAnnex(p.osmKey, p.osmValue)
+        }
+        Outcome.Success(PlaceCategory.mainFirst(found, name = { it.first.name }, annex = { it.second }).map { it.first })
     } catch (e: Exception) {
         Outcome.Failure(AppError.Parse(e.message ?: "photon"))
     }

@@ -69,6 +69,15 @@ class SearchRankingTest {
         assertNull(PlaceCategory.label(null, null))
     }
 
+    @Test fun `à nom égal l'établissement passe avant ses annexes, sans déplacer les autres noms`() {
+        val items = listOf("Carrefour" to "gaz", "Parking Capitole" to "parking", "carrefour" to "supermarché", "Capitole" to "mairie", "Carrefour" to "station")
+        val ordered = PlaceCategory.mainFirst(items, name = { it.first }, annex = { it.second in setOf("gaz", "parking", "station") })
+        assertEquals(listOf("supermarché", "parking", "gaz", "mairie", "station"), ordered.map { it.second })
+        assertEquals(true, PlaceCategory.isAnnex("shop", "gas"))
+        assertEquals(true, PlaceCategory.isAnnex("office", "financial_advisor"))
+        assertEquals(false, PlaceCategory.isAnnex("shop", "supermarket"))
+    }
+
     @Test fun `recherche fusionnée, le supermarché saisi deux fois ne donne qu'une ligne et sa station garde la sienne`() = runTest {
         val streets = listOf(place("Route de Labège", "31400 Toulouse"), place("Rue Carmin", "31670 Labège", lat = 43.55))
         val photon = listOf(
