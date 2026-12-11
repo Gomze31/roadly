@@ -374,14 +374,14 @@ private fun HeadStat(label: String, value: String, modifier: Modifier = Modifier
 @Composable
 internal fun StatusPill(text: String, icon: ImageVector, color: Color, onClick: (() -> Unit)? = null) {
     Row(
-        Modifier.clip(RoadlyShapes.Pill).background(color.copy(alpha = 0.12f)).border(1.5.dp, color.copy(alpha = 0.75f), RoadlyShapes.Pill)
+        Modifier.clip(RoadlyShapes.Chip).background(color.copy(alpha = 0.14f))
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(7.dp))
-        Text(text, style = ButtonLabel.copy(fontSize = 14.sp), color = color, maxLines = 1)
+        Text(text, style = ButtonLabel.copy(fontSize = 14.sp), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

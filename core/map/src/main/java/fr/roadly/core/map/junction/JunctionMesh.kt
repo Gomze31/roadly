@@ -27,16 +27,16 @@ data class JunctionPalette(
 ) {
     companion object {
         val NIGHT = JunctionPalette(
-            skyTop = 0xFF04060F.toInt(), skyHorizon = 0xFF141C36.toInt(), ground = 0xFF0C1122.toInt(), groundGrid = 0xFF18203A.toInt(),
-            motorway = 0xFF38425A.toInt(), road = 0xFF323B52.toInt(), minorRoad = 0xFF2A3247.toInt(), marking = 0xFFE6ECF8.toInt(),
-            barrier = 0xFF8490A8.toInt(), deck = 0xFF46506A.toInt(), grass = 0xFF1C2A22.toInt(), building = 0xFF27314F.toInt(),
-            path = 0xFF4D9BFF.toInt(), pathGlow = 0xFF3A84F7.toInt(), laneActive = 0xFF4D9BFF.toInt(), fog = 0xFF141C36.toInt(), night = true,
+            skyTop = 0xFF050607.toInt(), skyHorizon = 0xFF1C1F24.toInt(), ground = 0xFF0E1012.toInt(), groundGrid = 0xFF1C1F24.toInt(),
+            motorway = 0xFF40444C.toInt(), road = 0xFF393D44.toInt(), minorRoad = 0xFF30333A.toInt(), marking = 0xFFF4F5F6.toInt(),
+            barrier = 0xFF8E939B.toInt(), deck = 0xFF4C5058.toInt(), grass = 0xFF1C2A22.toInt(), building = 0xFF2A2D33.toInt(),
+            path = 0xFFC8F031.toInt(), pathGlow = 0xFFA6CC1F.toInt(), laneActive = 0xFFC8F031.toInt(), fog = 0xFF1C1F24.toInt(), night = true,
         )
         val DAY = JunctionPalette(
             skyTop = 0xFF8FB8E8.toInt(), skyHorizon = 0xFFE6EEF7.toInt(), ground = 0xFFDDE3D6.toInt(), groundGrid = 0xFFCDD5C4.toInt(),
             motorway = 0xFF6E7380.toInt(), road = 0xFF7C808B.toInt(), minorRoad = 0xFF8E929C.toInt(), marking = 0xFFFFFFFF.toInt(),
             barrier = 0xFFB9BCC4.toInt(), deck = 0xFF9EA2AB.toInt(), grass = 0xFF9DBB86.toInt(), building = 0xFFDDE3EE.toInt(),
-            path = 0xFF1F63E0.toInt(), pathGlow = 0xFF3A84F7.toInt(), laneActive = 0xFF1F63E0.toInt(), fog = 0xFFE6EEF7.toInt(), night = false,
+            path = 0xFFC2EA2A.toInt(), pathGlow = 0xFF8FB01A.toInt(), laneActive = 0xFFC2EA2A.toInt(), fog = 0xFFE6EEF7.toInt(), night = false,
         )
     }
 }

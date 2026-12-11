@@ -240,7 +240,7 @@ fun RouteScreen(
             }
         }
         val panelModifier = if (landscape) {
-            Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(0.48f).statusBarsPadding().navigationBarsPadding().padding(RoadlySpacing.screenEdge).verticalScroll(rememberScrollState())
+            Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(0.48f).statusBarsPadding().navigationBarsPadding().padding(RoadlySpacing.screenEdge)
         } else {
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(RoadlySpacing.screenEdge)
         }
@@ -263,9 +263,9 @@ fun RouteScreen(
             }
         }
 
-        Column(panelModifier.onGloballyPositioned { panelBounds = it.boundsInRoot() }, verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm)) {
+        // Paysage : l'en-tête et le panneau défilent ensemble, « Rouler » reste épinglé en bas, toujours sous le pouce.
+        val panelBody: @Composable () -> Unit = {
             if (landscape) header()
-            if (landscape) Spacer(Modifier.weight(1f))
             when (val s = phase) {
                 RouteUiState.Loading -> GlassPanel(Modifier.fillMaxWidth()) { LoadingRow(stringResource(R.string.route_loading)) }
                 is RouteUiState.NoOrigin -> GlassPanel(Modifier.fillMaxWidth()) {
@@ -311,9 +311,16 @@ fun RouteScreen(
                             },
                         )
                     }
-                    RollButton(onClick = { onStartNavigation(vm::startGuidance) })
                 }
             }
+        }
+        Column(panelModifier.onGloballyPositioned { panelBounds = it.boundsInRoot() }, verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm)) {
+            if (landscape) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm)) { panelBody() }
+            } else {
+                panelBody()
+            }
+            if ((phase as? RouteUiState.Content)?.scooter == null && phase is RouteUiState.Content) RollButton(onClick = { onStartNavigation(vm::startGuidance) })
         }
     }
 

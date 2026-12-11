@@ -90,7 +90,7 @@ class HomeScreenshots {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                     SpeedBadge(0.0, null)
                     Spacer(Modifier.weight(1f))
-                    RoundIconButton(Icons.Default.Warning, "", {}, size = 64.dp, iconTint = c.accentTint)
+                    RoundIconButton(Icons.Default.Warning, "", {}, size = 64.dp, iconTint = c.warning)
                 }
                 Spacer(Modifier.padding(6.dp))
                 BottomPanel(HomeUiState(permission = LocationPermissionState.GRANTED, address = "Allées Jean Jaurès, Toulouse"), isGuiding = false, onNavigateToRoute = {}, onDefine = {}, onResumeGuidance = {}, onPosition = {})

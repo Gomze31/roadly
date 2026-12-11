@@ -288,7 +288,8 @@ fun HomeScreen(
             }
             // Colonnes latérales sous la recherche : carburant et boussole à gauche, outils à droite.
             Row(Modifier.fillMaxWidth().padding(top = RoadlySpacing.xs), verticalAlignment = Alignment.Top) {
-                Column(verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm)) {
+                // Paysage : quatre boutons empilés sortaient de l'écran (constaté sur le HONOR), ils passent en ligne.
+                val leftTools: @Composable () -> Unit = {
                     RoundIconButton(Icons.Default.LocalGasStation, stringResource(R.string.home_stations), onClick = { onSearchCategory(PoiCategory.FUEL) }, size = 52.dp)
                     CompassButton(bearingDeg = state.mapBearingDeg, onClick = map::resetBearing)
                     // Plan / photos aériennes (IGN), comme le bouton « calques » des autres GPS.
@@ -306,6 +307,11 @@ fun HomeScreen(
                     ) {
                         RoundIconButton(Icons.Default.Speed, stringResource(R.string.home_free_drive), onClick = onFreeDrive, size = 52.dp)
                     }
+                }
+                if (landscape) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(RoadlySpacing.sm), verticalAlignment = Alignment.CenterVertically) { leftTools() }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm)) { leftTools() }
                 }
                 Spacer(Modifier.weight(1f))
                 Column(verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm), horizontalAlignment = Alignment.End) {

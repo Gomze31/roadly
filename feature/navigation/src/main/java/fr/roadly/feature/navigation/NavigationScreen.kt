@@ -721,7 +721,7 @@ private fun VigilanceButton(vm: NavigationViewModel) {
 @Composable
 private fun ReportButton(onClick: () -> Unit) {
     val c = LocalRoadlyColors.current
-    RoundIconButton(Icons.Default.Warning, stringResource(R.string.nav_report), onClick = onClick, size = 60.dp, iconTint = c.accentTint)
+    RoundIconButton(Icons.Default.Warning, stringResource(R.string.nav_report), onClick = onClick, size = 60.dp, iconTint = c.warning)
 }
 
 @Composable
