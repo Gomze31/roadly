@@ -111,6 +111,9 @@ interface UserPreferencesRepository {
     /** Fond de carte en photos aériennes de l'IGN (sinon le plan). */
     val mapAerial: Flow<Boolean> get() = kotlinx.coroutines.flow.flowOf(false)
     suspend fun setMapAerial(value: Boolean) = Unit
+    /** Stations-service et leur prix affichés sur la carte de l'accueil. */
+    val mapStations: Flow<Boolean> get() = kotlinx.coroutines.flow.flowOf(false)
+    suspend fun setMapStations(value: Boolean) = Unit
     /** Limitation abaissée par temps de pluie (R413-2) quand une limitation est connue. */
     val rainLowersLimit: Flow<Boolean>
     suspend fun setRainLowersLimit(value: Boolean)
@@ -187,6 +190,7 @@ class DataStoreUserPreferencesRepository @Inject constructor(private val store: 
     private val kBreakReminder = booleanPreferencesKey("coach.break.reminder")
     private val kRoadHazardVoice = booleanPreferencesKey("coach.road.hazard.voice")
     private val kMapAerial = booleanPreferencesKey("map.aerial")
+    private val kMapStations = booleanPreferencesKey("map.stations")
     private val kVoiceBrief = booleanPreferencesKey("voice.brief")
     private val kAnnouncementTiming = stringPreferencesKey("voice.announcement.timing")
     private val kAnnouncementMode = stringPreferencesKey("voice.announcement.mode")
@@ -259,6 +263,8 @@ class DataStoreUserPreferencesRepository @Inject constructor(private val store: 
     override suspend fun setAnnouncementMode(value: AnnouncementMode) { store.edit { it[kAnnouncementMode] = value.key } }
     override val mapAerial: Flow<Boolean> = store.data.map { it[kMapAerial] ?: false }
     override suspend fun setMapAerial(value: Boolean) { store.edit { it[kMapAerial] = value } }
+    override val mapStations: Flow<Boolean> = store.data.map { it[kMapStations] ?: false }
+    override suspend fun setMapStations(value: Boolean) { store.edit { it[kMapStations] = value } }
     override val evBatteryKwh: Flow<Double?> = store.data.map { it[kEvBattery] }
     override suspend fun setEvBatteryKwh(value: Double?) { store.edit { if (value == null || value <= 0.0) it.remove(kEvBattery) else it[kEvBattery] = value } }
     override val evChargePct: Flow<Int?> = store.data.map { it[kEvCharge] }

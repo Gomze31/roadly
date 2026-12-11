@@ -95,10 +95,76 @@ class HomeViewModel @Inject constructor(
     private val mobility: fr.roadly.core.data.repository.MobilityPreferencesRepository? = null,
     /** Rappel « Il est temps de partir » (null dans les tests existants : bascule « Me prévenir » inactive). */
     private val reminders: fr.roadly.core.data.repository.DepartureReminders? = null,
+    /** Prix des carburants (null dans les tests existants : pas d'étiquette de station sur la carte). */
+    private val fuelStations: fr.roadly.core.data.fuel.FuelStationProvider? = null,
 ) : ViewModel() {
     /** Fond de carte en photos aériennes IGN : bascule rapide depuis l'accueil (même réglage que dans Réglages › Navigation). */
     val mapAerial: StateFlow<Boolean> = prefs.mapAerial.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     fun toggleMapAerial() { viewModelScope.launch { prefs.setMapAerial(!prefs.mapAerial.first()) } }
+
+    /** Stations-service et prix sur la carte : bascule depuis le bouton « Stations » de l'accueil. */
+    val mapStations: StateFlow<Boolean> = prefs.mapStations.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    private val _stationTags = MutableStateFlow<List<StationTag>>(emptyList())
+    /** Étiquettes de prix à poser sur la carte ; vide quand la bascule est coupée, que la carte est trop dézoomée ou que la source ne répond pas. */
+    val stationTags: StateFlow<List<StationTag>> = _stationTags
+    private var stationsLoadedAround: GeoPoint? = null
+    private var stationsRequestedAround: GeoPoint? = null
+    /** Vrai entre l'activation de la bascule et le premier chargement réussi : ce chargement propose un cadrage. */
+    private var frameOnNextLoad = false
+    private val _stationsToFrame = MutableStateFlow<List<GeoPoint>?>(null)
+    /**
+     * Stations les plus proches à faire entrer dans l'écran juste après l'activation : en ville, la première station est souvent à
+     * plus d'un kilomètre et la carte, zoomée sur la rue, serait restée vide. L'écran ne recadre que si aucune étiquette n'est visible.
+     */
+    val stationsToFrame: StateFlow<List<GeoPoint>?> = _stationsToFrame
+    fun consumeStationsFrame() { _stationsToFrame.value = null }
+    private var stationsJob: Job? = null
+
+    fun toggleMapStations() {
+        viewModelScope.launch {
+            val on = !prefs.mapStations.first()
+            prefs.setMapStations(on)
+            frameOnNextLoad = on
+            if (!on) clearStations()
+        }
+    }
+
+    private fun clearStations() { stationsJob?.cancel(); stationsLoadedAround = null; _stationTags.value = emptyList(); _stationsToFrame.value = null }
+
+    /**
+     * La carte est centrée sur [center] au zoom [zoom] (relevé périodique de l'accueil). Charge les stations autour si la bascule est active, que le zoom laisse la
+     * place aux étiquettes et que la carte a vraiment bougé depuis le dernier chargement. Une panne de la source laisse les
+     * étiquettes déjà affichées : mieux vaut des prix d'il y a quelques minutes qu'une carte qui se vide.
+     */
+    fun onCameraSettled(center: GeoPoint, zoom: Double) {
+        val provider = fuelStations ?: return
+        if (!mapStations.value) return
+        if (zoom < StationsOnMap.MIN_ZOOM) { clearStations(); return }
+        if (!StationsOnMap.shouldReload(stationsLoadedAround, center)) return
+        // Une requête déjà en route pour cette zone n'est pas doublée par le relevé suivant.
+        if (stationsJob?.isActive == true && !StationsOnMap.shouldReload(stationsRequestedAround, center)) return
+        stationsRequestedAround = center
+        stationsJob?.cancel()
+        stationsJob = viewModelScope.launch {
+            val fuel = StationsOnMap.fuelFor(vehicles.profile.first()?.fuel)
+            val result = provider.nearby(center, StationsOnMap.RADIUS_KM, StationsOnMap.LIMIT)
+            if (result is Outcome.Success) {
+                stationsLoadedAround = center
+                val tags = StationsOnMap.tags(result.value, fuel)
+                _stationTags.value = tags
+                if (frameOnNextLoad) {
+                    frameOnNextLoad = false
+                    if (tags.isNotEmpty()) _stationsToFrame.value = listOf(center) + tags.take(StationsOnMap.FRAME_COUNT).map { it.station.point }
+                }
+            }
+        }
+    }
+
+    /** Étiquette touchée : la station devient le point choisi, sa fiche propose l'itinéraire. */
+    fun onStationPicked(tag: StationTag) { picked.value = tag.station.toPlace() }
+
+    /** Station correspondant au point choisi, pour afficher ses prix dans la fiche ; null si le point n'est pas une station. */
+    fun stationFor(place: Place): fr.roadly.core.model.FuelStation? = _stationTags.value.firstOrNull { "fuel:${it.station.id}" == place.id }?.station
 
     /** Départ planifié sur la carte « Départ » ; null = partir maintenant. */
     val departurePlan: StateFlow<DeparturePlan?> = departurePlanner?.plan ?: MutableStateFlow(null)
