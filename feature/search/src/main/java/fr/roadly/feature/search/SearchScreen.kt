@@ -121,7 +121,8 @@ fun SearchScreen(onBack: () -> Unit, onNavigateToRoute: (Place) -> Unit, onPick:
             GlassIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.search_back), onClick = onBack)
             Spacer(Modifier.width(RoadlySpacing.s))
             GlassSearchBar(
-                value = state.query, onValueChange = vm::onQueryChange, placeholder = stringResource(if (onPick != null) R.string.search_placeholder_stop else R.string.search_placeholder),
+                // Jamais state.query (asynchrone) : voir SearchViewModel.queryText.
+                value = vm.queryText, onValueChange = vm::onQueryChange, placeholder = stringResource(if (onPick != null) R.string.search_placeholder_stop else R.string.search_placeholder),
                 onClear = vm::onClear, focusRequester = focus, modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(RoadlySpacing.s))

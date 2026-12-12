@@ -140,6 +140,17 @@ class SearchViewModelTest {
         assertEquals(0, geocoder.queries.size)
     }
 
+    @Test fun `field text follows each keystroke at once, even before the state flow emits`() = runTest {
+        // Dictée du clavier : un texte de champ en retard d'une émission fait abandonner la composition (texte effacé).
+        val vm = vm()
+        vm.uiState.test {
+            vm.onQueryChange("Tou"); assertEquals("Tou", vm.queryText)
+            vm.onQueryChange("Toulouse"); assertEquals("Toulouse", vm.queryText)
+            vm.onClear(); assertEquals("", vm.queryText)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     @Test fun `query is debounced 300 ms then results shown`() = runTest {
         geocoder.next = Outcome.Success(listOf(paris))
         val vm = vm()

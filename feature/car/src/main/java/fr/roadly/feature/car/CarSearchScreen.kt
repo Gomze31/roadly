@@ -1,5 +1,6 @@
 package fr.roadly.feature.car
 
+import android.os.SystemClock
 import androidx.car.app.CarContext
 import androidx.car.app.CarToast
 import androidx.car.app.Screen
@@ -27,19 +28,23 @@ internal enum class CarSearchAssign { HOME, WORK }
 /**
  * État affiché par la recherche de la voiture, sans dépendance Android (testé sur JVM).
  *
- * Constat en voiture : pendant une dictée, le champ se vidait dès que la phrase s'allongeait. Cause : le gabarit était renvoyé à
- * l'hôte à chaque texte partiel avec un texte initial, un état du clavier et un état de chargement différents ; l'hôte
- * réinitialisait alors le champ — et la dictée en cours — avec un texte déjà périmé. Règles appliquées ici :
- * - [initialText] et [showKeyboard] ne changent jamais pendant la vie de l'écran ;
+ * Constat en voiture : pendant une dictée, le champ se remplissait puis se vidait. Cause : chaque gabarit renvoyé à l'hôte
+ * porte un texte initial que l'hôte remet dans le champ. Une première correction gardait ce texte constant (vide) : l'hôte
+ * remettait alors le champ à vide dès que l'écran se redessinait en cours de dictée (passage à 3 lettres, chargement,
+ * résultats). Règles appliquées ici :
+ * - [initialText] est le dernier texte reçu de l'hôte : un redessin remet dans le champ ce qui y est déjà ;
+ * - l'écran ne se redessine pas tant que le texte bouge encore ([CarSearchRenderGate]), donc jamais avec un texte périmé ;
+ * - [showKeyboard] ne change jamais pendant la vie de l'écran ;
  * - l'indicateur de chargement ne remplace la liste que s'il n'y a rien d'autre à montrer ;
  * - un texte partiel ne redessine rien ([onText] renvoie faux) tant que la liste affichée reste la même.
  */
 internal class CarSearchModel(initialQuery: String?, private val minQuery: Int = MIN_QUERY) {
-    val initialText: String = initialQuery.orEmpty()
     val showKeyboard: Boolean = initialQuery.isNullOrBlank()
 
-    var query: String = initialText
+    var query: String = initialQuery.orEmpty()
         private set
+    /** Texte renvoyé à l'hôte avec le gabarit : celui que l'hôte nous a donné en dernier. */
+    val initialText: String get() = query
     var results: List<Place> = emptyList()
         private set
     var recents: List<Place> = emptyList()
@@ -91,6 +96,23 @@ internal class CarSearchModel(initialQuery: String?, private val minQuery: Int =
 }
 
 /**
+ * Retient les redessins tant que l'hôte envoie encore du texte (dictée ou frappe) : un redessin n'a lieu que [quietMs]
+ * après le dernier texte partiel, ou tout de suite après une validation. Sans dépendance Android (horloge passée en paramètre).
+ */
+internal class CarSearchRenderGate(private val quietMs: Long = QUIET_MS) {
+    private var lastTextAt: Long? = null
+
+    fun onText(now: Long) { lastTextAt = now }
+
+    fun onSubmit() { lastTextAt = null }
+
+    /** Attente avant de pouvoir redessiner, en millisecondes (0 : tout de suite). */
+    fun waitBeforeRender(now: Long): Long = lastTextAt?.let { (it + quietMs - now).coerceAtLeast(0) } ?: 0
+
+    companion object { const val QUIET_MS = 1_200L }
+}
+
+/**
  * Recherche d'adresse ou de lieu (BAN + Photon, comme sur le téléphone), autour de la position du véhicule.
  * [assign] : le lieu choisi est aussi enregistré comme domicile ou travail (ligne « à définir » de l'accueil).
  */
@@ -102,21 +124,45 @@ internal class CarSearchScreen(
     private val assign: CarSearchAssign? = null,
 ) : Screen(carContext) {
     private val model = CarSearchModel(initialQuery)
+    private val gate = CarSearchRenderGate()
     private var job: Job? = null
+    private var renderJob: Job? = null
 
     init {
         if (!initialQuery.isNullOrBlank()) search(initialQuery, 0)
-        lifecycleScope.launch { deps.recents.observe().collect { if (model.onRecents(it.take(MAX_RESULTS))) invalidate() } }
+        lifecycleScope.launch { deps.recents.observe().collect { if (model.onRecents(it.take(MAX_RESULTS))) render() } }
+    }
+
+    /** Redessine, mais pas tant que l'hôte envoie encore du texte : voir [CarSearchModel] et [CarSearchRenderGate]. */
+    private fun render() {
+        renderJob?.cancel()
+        if (gate.waitBeforeRender(SystemClock.elapsedRealtime()) == 0L) { invalidate(); return }
+        renderJob = lifecycleScope.launch {
+            // Revérifie après chaque attente : un texte partiel arrivé entre-temps repousse encore le redessin.
+            while (true) {
+                val wait = gate.waitBeforeRender(SystemClock.elapsedRealtime())
+                if (wait == 0L) break
+                delay(wait)
+            }
+            invalidate()
+        }
+    }
+
+    private fun onTextFromHost(text: String, submitted: Boolean) {
+        if (submitted) gate.onSubmit() else gate.onText(SystemClock.elapsedRealtime())
+        search(text, if (submitted) 0 else DEBOUNCE_MS)
+        // Validation : afficher sans attendre (même si la liste n'a pas changé, le texte renvoyé doit être le dernier).
+        if (submitted) render()
     }
 
     private fun search(text: String, debounceMs: Long) {
         job?.cancel()
-        if (model.onText(text)) invalidate()
+        if (model.onText(text)) render()
         val q = text.trim()
         if (model.short) return
         job = lifecycleScope.launch {
             delay(debounceMs)
-            if (model.onSearchStarted()) invalidate()
+            if (model.onSearchStarted()) render()
             val places = when (val r = deps.geocoder.search(q, near = deps.location.lastKnown?.point, limit = MAX_RESULTS)) {
                 is Outcome.Success -> r.value
                 is Outcome.Failure -> {
@@ -124,7 +170,7 @@ internal class CarSearchScreen(
                     emptyList()
                 }
             }
-            if (model.onResults(q, places)) invalidate()
+            if (model.onResults(q, places)) render()
         }
     }
 
@@ -135,12 +181,12 @@ internal class CarSearchScreen(
             null -> R.string.car_search_hint
         }
         val builder = SearchTemplate.Builder(object : SearchTemplate.SearchCallback {
-            override fun onSearchTextChanged(searchText: String) = search(searchText, DEBOUNCE_MS)
-            override fun onSearchSubmitted(searchText: String) = search(searchText, 0)
+            override fun onSearchTextChanged(searchText: String) = onTextFromHost(searchText, submitted = false)
+            override fun onSearchSubmitted(searchText: String) = onTextFromHost(searchText, submitted = true)
         })
             .setHeaderAction(Action.BACK)
             .setSearchHint(carContext.getString(hint))
-            // Constants pendant toute la vie de l'écran : voir [CarSearchModel].
+            // Dernier texte reçu de l'hôte (jamais un texte périmé, voir [CarSearchModel]) ; clavier constant.
             .setInitialSearchText(model.initialText)
             .setShowKeyboardByDefault(model.showKeyboard)
         if (model.loading) return builder.setLoading(true).build()
