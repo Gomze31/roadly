@@ -126,14 +126,33 @@ class CarDrivePassTest {
     private fun place(id: String) = Place(id, id, null, GeoPoint(43.6, 1.44), PlaceKind.ADDRESS, "test")
 
     @Test
-    fun `pendant la dictée, texte initial et clavier ne changent jamais`() {
+    fun `le texte renvoyé à l'hôte est le dernier reçu, jamais un champ vide, et le clavier ne change pas`() {
         val m = CarSearchModel(initialQuery = null)
+        assertEquals("", m.initialText)
         m.onText("12 rue de")
         m.onSearchStarted()
         m.onResults("12 rue de", listOf(place("a")))
         m.onText("12 rue de la république toulouse")
-        assertEquals("", m.initialText)
+        // Un redessin remet dans le champ ce que l'utilisateur a dit, pas le texte vide du départ (c'est ce qui l'effaçait).
+        assertEquals("12 rue de la république toulouse", m.initialText)
         assertTrue(m.showKeyboard)
+        assertEquals("toulouse", CarSearchModel(initialQuery = "toulouse").initialText)
+    }
+
+    @Test
+    fun `aucun redessin tant que la dictée continue, tout de suite après validation`() {
+        val g = CarSearchRenderGate(quietMs = 1_200)
+        assertEquals(0, g.waitBeforeRender(now = 0))
+        g.onText(now = 1_000)
+        assertEquals(1_200, g.waitBeforeRender(now = 1_000))
+        assertEquals(400, g.waitBeforeRender(now = 1_800))
+        // Un nouveau mot repousse le redessin.
+        g.onText(now = 2_000)
+        assertEquals(1_200, g.waitBeforeRender(now = 2_000))
+        assertEquals(0, g.waitBeforeRender(now = 3_200))
+        g.onText(now = 4_000)
+        g.onSubmit()
+        assertEquals(0, g.waitBeforeRender(now = 4_000))
     }
 
     @Test

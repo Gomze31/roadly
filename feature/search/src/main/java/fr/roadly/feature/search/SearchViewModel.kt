@@ -1,5 +1,8 @@
 package fr.roadly.feature.search
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -272,9 +275,19 @@ class SearchViewModel @Inject constructor(
         }
     }
 
-    fun onQueryChange(value: String) { category.value = null; query.value = value }
+    /**
+     * Texte du champ de recherche, en état Compose lu et écrit sans délai.
+     *
+     * Constat sur téléphone : avec la dictée du clavier, le texte apparaissait puis s'effaçait. Cause : le champ affichait
+     * [SearchUiState.query], qui passe par un `combine` asynchrone ; entre la frappe et l'émission suivante, le champ recevait
+     * l'ancien texte et le clavier abandonnait sa composition (la phrase dictée). Le champ lit donc cette valeur, jamais [uiState].
+     */
+    var queryText: String by mutableStateOf(query.value)
+        private set
 
-    fun onClear() { query.value = ""; category.value = null }
+    fun onQueryChange(value: String) { category.value = null; queryText = value; query.value = value }
+
+    fun onClear() { queryText = ""; query.value = ""; category.value = null }
 
     /** Une puce de catégorie : sélection exclusive, nouvelle pression = désélection. */
     fun onCategory(cat: PoiCategory) { category.value = if (category.value == cat) null else cat }
