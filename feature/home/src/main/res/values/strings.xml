@@ -63,6 +63,8 @@
     <string name="home_report">Signaler</string>
     <string name="home_free_drive">Conduite libre</string>
     <string name="report_sent">Signalement envoyé, merci !</string>
+    <string name="report_vote_sent">Avis enregistré, merci !</string>
+    <string name="report_vote_failed">Avis impossible pour le moment.</string>
     <string name="report_rate_limited">Un signalement par minute au maximum.</string>
     <string name="report_failed">Signalement impossible pour le moment.</string>
     <string name="home_compass">Remettre le nord en haut</string>

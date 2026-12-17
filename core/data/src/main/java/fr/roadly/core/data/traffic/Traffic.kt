@@ -177,7 +177,7 @@ fun TrafficKind.reportKind(): fr.roadly.core.model.ReportKind = when (this) {
 }
 
 fun TrafficHit.asReport(nowMs: Long): fr.roadly.core.model.CommunityReport = fr.roadly.core.model.CommunityReport(
-    id = "bf:" + event.id, kind = event.kind.reportKind(), point = point,
+    id = fr.roadly.core.model.CommunityReport.OFFICIAL_ID_PREFIX + event.id, kind = event.kind.reportKind(), point = point,
     createdAtEpochMs = event.startEpochMs ?: nowMs, expiresAtEpochMs = event.endEpochMs ?: (nowMs + TrafficRepository.MAX_AGE_MS),
     confirmations = 0, denials = 0, mine = false,
 )

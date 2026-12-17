@@ -229,6 +229,26 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    private val _pickedReport = MutableStateFlow<CommunityReport?>(null)
+    /** Signalement touché sur la carte, dont la fiche de vote est ouverte ; null = aucune. */
+    val pickedReport: StateFlow<CommunityReport?> = _pickedReport
+    fun onReportTapped(id: String) { _pickedReport.value = reports.value.firstOrNull { it.id == id } }
+    fun dismissReport() { _pickedReport.value = null }
+
+    /** Vote sur le signalement ouvert : « toujours là » ([confirm]) ou « plus là ». La fiche se ferme, le résultat s'affiche brièvement. */
+    fun voteOnReport(confirm: Boolean) {
+        val report = _pickedReport.value ?: return
+        _pickedReport.value = null
+        viewModelScope.launch {
+            _reportMessage.value = when (val r = community.vote(report.id, confirm)) {
+                is Outcome.Success -> "voted"
+                is Outcome.Failure -> "vote-error:" + r.error.javaClass.simpleName
+            }
+            delay(4_000)
+            _reportMessage.value = null
+        }
+    }
+
     private val cameraMode = MutableStateFlow(CameraMode.CENTERED)
     private val address = MutableStateFlow<String?>(null)
     private val picked = MutableStateFlow<Place?>(null)

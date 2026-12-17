@@ -120,6 +120,41 @@ class HomeViewModelTest {
     private fun TestScope.vm(session: NavigationSession = session()) =
         HomeViewModel(location, favorites, geocoder, connectivity, config, PermissionEvents(), session, NoopCommunity, prefs, RouteAlternativesUseCase(routing), vehicles, fr.roadly.core.data.testing.FakeDriveMemoryRepository())
 
+    @Test fun `tapping a report opens its sheet and a vote reaches the community service`() = runTest {
+        fun report(id: String, mine: Boolean) = fr.roadly.core.model.CommunityReport(id, fr.roadly.core.model.ReportKind.ACCIDENT, GeoPoint(48.85, 2.35), 0L, 1_800_000L, 1, 0, mine)
+        val votes = mutableListOf<Pair<String, Boolean>>()
+        var voteResult: Outcome<fr.roadly.core.model.CommunityReport> = Outcome.Success(report("r1", mine = false))
+        val community = object : fr.roadly.core.data.community.CommunityRepository {
+            override val isConfigured = kotlinx.coroutines.flow.flowOf(true)
+            override suspend fun report(kind: fr.roadly.core.model.ReportKind, at: GeoPoint, headingDeg: Float?) = Outcome.Failure(AppError.Network)
+            override suspend fun nearby(box: fr.roadly.core.model.BoundingBox) = Outcome.Success(listOf(report("r1", mine = false), report("r2", mine = true)))
+            override suspend fun vote(reportId: String, confirm: Boolean): Outcome<fr.roadly.core.model.CommunityReport> { votes += reportId to confirm; return voteResult }
+            override suspend fun profile() = Outcome.Failure(AppError.Network)
+            override suspend fun leaderboard(limit: Int) = Outcome.Failure(AppError.Network)
+        }
+        val vm = HomeViewModel(location, favorites, geocoder, connectivity, config, PermissionEvents(), session(), community, prefs, RouteAlternativesUseCase(routing), vehicles, fr.roadly.core.data.testing.FakeDriveMemoryRepository())
+        location.emit(fix(48.85, 2.35)); advanceUntilIdle()
+        // La liste se rafraîchit en boucle : on avance sans attendre le repos.
+        backgroundScope.launch { vm.reports.collect {} }; runCurrent()
+        assertEquals(listOf("r1", "r2"), vm.reports.value.map { it.id })
+        // Identifiant inconnu (signalement expiré entre-temps) : pas de fiche.
+        vm.onReportTapped("disparu")
+        assertNull(vm.pickedReport.value)
+        vm.onReportTapped("r1")
+        assertEquals("r1", vm.pickedReport.value?.id)
+        vm.voteOnReport(confirm = false); runCurrent()
+        assertEquals(listOf("r1" to false), votes)
+        assertNull(vm.pickedReport.value)
+        assertEquals("voted", vm.reportMessage.value)
+        // Vote refusé par le serveur : le message le dit, sans confondre avec un envoi de signalement.
+        voteResult = Outcome.Failure(AppError.RateLimited)
+        vm.onReportTapped("r1"); vm.voteOnReport(confirm = true); runCurrent()
+        assertEquals("vote-error:RateLimited", vm.reportMessage.value)
+        // Sans fiche ouverte, un vote ne part pas.
+        vm.voteOnReport(confirm = true); runCurrent()
+        assertEquals(2, votes.size)
+    }
+
     @Test fun `stations on the map load only when enabled, zoomed in, and after a real move`() = runTest {
         fun station(id: String, price: Double) = fr.roadly.core.model.FuelStation(
             id, "Station $id", null, GeoPoint(43.60, 1.44), listOf(fr.roadly.core.model.FuelPrice(fr.roadly.core.model.FuelType.DIESEL, price, null)), open24h = false, services = emptyList(),

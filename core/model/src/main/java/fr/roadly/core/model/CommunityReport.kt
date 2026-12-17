@@ -14,4 +14,11 @@ data class CommunityReport(
     val denials: Int,
     /** Émis par cet appareil (pas de vote possible). */
     val mine: Boolean,
-)
+) {
+    /** Incident d'une source officielle (Bison Futé) présenté comme un signalement : il ne se confirme ni ne se dément. */
+    val official: Boolean get() = id.startsWith(OFFICIAL_ID_PREFIX)
+
+    companion object {
+        const val OFFICIAL_ID_PREFIX = "bf:"
+    }
+}

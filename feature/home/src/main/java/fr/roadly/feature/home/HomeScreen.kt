@@ -130,6 +130,7 @@ import fr.roadly.core.designsystem.component.IconTile
 import fr.roadly.core.designsystem.component.IconTileStyle
 import fr.roadly.core.designsystem.component.OfflineBanner
 import fr.roadly.core.designsystem.component.ReportSheet
+import fr.roadly.core.designsystem.component.ReportVoteSheet
 import fr.roadly.core.designsystem.component.RoadlyMark
 import fr.roadly.core.designsystem.component.SystemBarIcons
 import fr.roadly.core.designsystem.component.RoundButtonStyle
@@ -436,6 +437,10 @@ fun HomeScreen(
     val communityEnabled by vm.communityEnabled.collectAsStateWithLifecycle()
     val reports by vm.reports.collectAsStateWithLifecycle()
     LaunchedEffect(reports) { map.setReports(reports) }
+    // Toucher un signalement sur la carte ouvre sa fiche : âge, avis déjà donnés, « Toujours là » / « Plus là ».
+    DisposableEffect(map) { map.onReportClick = vm::onReportTapped; onDispose { map.onReportClick = null } }
+    val pickedReport by vm.pickedReport.collectAsStateWithLifecycle()
+    pickedReport?.let { ReportVoteSheet(it, nowEpochMs = System.currentTimeMillis(), onVote = vm::voteOnReport, onDismiss = vm::dismissReport) }
     if (showReport) ReportSheet(onDismiss = { showReport = false }, enabled = communityEnabled, onSelect = vm::report)
     if (showRouteOptions) RouteOptionsSheet(routePreferences, onChange = vm::setRoutePreferences, onDismiss = { showRouteOptions = false })
     if (showDeparture) DepartureDialog(departurePlan, onPlan = { vm.setDeparturePlan(it); showDeparture = false }, onDismiss = { showDeparture = false })
@@ -702,15 +707,17 @@ private fun Color.toHex(): String = String.format(Locale.ROOT, "#%06X", 0xFFFFFF
 internal fun ReportResultPill(message: String?, modifier: Modifier = Modifier) {
     val c = LocalRoadlyColors.current
     AnimatedVisibility(message != null, modifier = modifier, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
-        val ok = message == "sent"
+        val ok = message == "sent" || message == "voted"
         GlassPanel(contentPadding = 10.dp, shape = RoadlyShapes.Chip) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(if (ok) Icons.Default.CheckCircle else Icons.Default.ErrorOutline, contentDescription = null, tint = if (ok) c.success else c.danger, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
                     stringResource(when {
+                        message == "voted" -> R.string.report_vote_sent
                         ok -> R.string.report_sent
                         message == "error:RateLimited" -> R.string.report_rate_limited
+                        message?.startsWith("vote-error:") == true -> R.string.report_vote_failed
                         else -> R.string.report_failed
                     }),
                     style = MaterialTheme.typography.labelLarge, color = c.textPrimary,
