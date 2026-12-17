@@ -89,6 +89,7 @@ sealed interface CarJunctionVisual {
 
 data class CarGuidanceModel(
     val current: CarStep,
+    val currentRoad: String?,
     val distanceToCurrentM: Double,
     val next: CarStep?,
     val remainingDistanceM: Double,
@@ -175,6 +176,8 @@ object CarGuidanceMapper {
         // Rond-point abordé : sa sortie est déjà dite par l'entrée ; « ensuite » montre ce qui vient après l'anneau.
         val nextIndex = if (current.type == ManeuverType.ROUNDABOUT_ENTER && maneuvers.getOrNull(index + 1)?.type == ManeuverType.ROUNDABOUT_EXIT) index + 2 else index + 1
         return CarGuidanceModel(
+            // Le nom de la manœuvre à venir désigne la voie après le virage.
+            currentRoad = maneuvers.getOrNull(index - 1)?.streetName?.takeIf { it.isNotBlank() },
             current = step(current, maneuvers.getOrNull(index + 1)),
             distanceToCurrentM = distance,
             next = maneuvers.getOrNull(nextIndex)?.let { step(it, maneuvers.getOrNull(nextIndex + 1)) },
@@ -309,9 +312,9 @@ object CarGuidanceMapper {
      * qu'affichés, minute d'arrivée, recalcul. Deux états de même clé donnent le même résumé à l'écran : il n'est pas renvoyé.
      */
     fun tripKey(routeId: String, stepIndex: Int, model: CarGuidanceModel?, destinationName: String?): Any =
-        if (model == null || model.rerouting) listOf(routeId, "loading")
+        if (model == null || model.rerouting || model.gpsLost) listOf(routeId, "loading")
         else listOf(
-            routeId, stepIndex, model.current, destinationName,
+            routeId, stepIndex, model.current, model.currentRoad, model.lanes, destinationName,
             CarDistances.maneuver(model.distanceToCurrentM), CarDistances.remaining(model.remainingDistanceM),
             model.etaEpochMs / 60_000, (model.remainingDurationS / 60).toLong(),
         )

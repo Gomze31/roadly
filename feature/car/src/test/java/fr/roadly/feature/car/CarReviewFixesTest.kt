@@ -117,6 +117,15 @@ class CarReviewFixesTest {
 
     // --- 6. Résumé de trajet : renvoyé seulement quand il change ---
 
+    @Test fun `trip distinguishes current road from upcoming street and reacts to lane and signal changes`() {
+        val g = guiding(listOf(maneuver(ManeuverType.DEPART, street = "D 12"), maneuver(ManeuverType.TURN_RIGHT)))
+        val model = CarGuidanceMapper.map(g)!!
+        assertEquals("D 12", model.currentRoad)
+        assertEquals("Rue A", model.current.road)
+        assertNotEquals(tripKey(g), tripKey(g.copy(gpsLost = true)))
+        assertNotEquals(tripKey(guiding(distanceToNextM = 30.0)), tripKey(guiding(distanceToNextM = 30.0, lanes = listOf(left))))
+    }
+
     private fun tripKey(g: NavigationState.Guiding, destination: String? = "Maison") =
         CarGuidanceMapper.tripKey(g.route.id, g.progress.nextManeuverIndex, CarGuidanceMapper.map(g), destination)
 

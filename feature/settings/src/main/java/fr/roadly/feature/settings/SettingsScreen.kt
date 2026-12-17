@@ -400,7 +400,7 @@ private fun SettingsPageContent(page: SettingsPage, state: SettingsUiState, vm: 
             AppearanceGroup(state.themeMode, onSelect = vm::setTheme)
             TintGroup(tint, onSelect = vm::setTint)
         }
-        SettingsPage.ANDROID_AUTO -> AndroidAutoGroup()
+        SettingsPage.ANDROID_AUTO -> AndroidAutoGroup(vm.carScreen)
         SettingsPage.UPDATES -> UpdatesGroup(updatesVm)
         SettingsPage.DATA -> {
             BackupGroup()

@@ -72,6 +72,31 @@ class CarSessionTest {
         assertEquals(1, w.nav.navigationStartedCount)
     }
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test fun `directions continue when the central guidance screen is popped and clear on arrival`() {
+        val w = world()
+        w.session(state = Lifecycle.State.RESUMED)
+        w.startGuidance()
+        val first = w.nav.tripsSent.single()
+        assertEquals("Rue d'Essai", first.steps.single().road.toString())
+        assertEquals(null, first.currentRoad)
+        assertEquals(fr.roadly.core.navigation.CarDirections.SENT, w.deps.carScreen.directions.value)
+        w.screens.pop()
+        w.idle()
+        assertTrue(w.screens.top is CarHomeScreen)
+        w.emit(w.fixAtPoint(2))
+        assertTrue(w.nav.tripsSent.size > 1)
+        assertTrue(w.nav.tripsSent.last().stepTravelEstimates.single().remainingDistance!!.displayDistance <
+            first.stepTravelEstimates.single().remainingDistance!!.displayDistance)
+        for (index in 3..w.route.geometry.lastIndex) {
+            w.scheduler.advanceTimeBy(7300L)
+            w.emit(w.fixAtPoint(index))
+        }
+        assertEquals(NavigationState.Arrived(w.route), w.navigation.state.value)
+        assertEquals(fr.roadly.core.navigation.CarDirections.IDLE, w.deps.carScreen.directions.value)
+        assertEquals(1, w.nav.navigationEndedCount)
+    }
+
     // --- AA-3 : service de premier plan `location` jamais démarré sans l'autorisation ---
 
     @Test fun `with the location permission the visible car screen starts the location service`() {

@@ -168,7 +168,7 @@ internal class CarHomeScreen(
         }
         if (guiding) {
             add(row(Icons.Default.Navigation, deps.guidance.destinationName ?: carContext.getString(R.string.car_destination), null) {
-                screenManager.push(CarGuidanceScreen(carContext, deps, renderer, carContext.getCarService(androidx.car.app.navigation.NavigationManager::class.java)))
+                screenManager.push(CarGuidanceScreen(carContext, deps, renderer))
             })
         }
         // Domicile et travail d'abord, toujours présents : un lieu pas encore défini se choisit ici (constat en voiture : aucun

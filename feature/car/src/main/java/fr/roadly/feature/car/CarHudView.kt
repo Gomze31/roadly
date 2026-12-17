@@ -55,8 +55,8 @@ internal class CarHudView(context: Context) : View(context) {
         val zoneBottom = model.zone?.let { drawZone(canvas, it, a, margin) }
         // Signal perdu : dit en haut de la zone libre, sous la pastille de zone s'il y en a une (la vitesse, elle, disparaît).
         if (model.gpsLost) drawGpsLost(canvas, a, (zoneBottom ?: a.top.toFloat()) + margin)
-        drawSpeed(canvas, a, margin)
-        model.roadName?.let { drawRoadName(canvas, it, a, margin) }
+        val availableStart = drawSpeed(canvas, a, margin)
+        model.roadName?.let { drawRoadName(canvas, it, a, margin, availableStart) }
     }
 
     /** Pastille « Signal GPS perdu », centrée, dont le haut est à [top]. */
@@ -101,48 +101,48 @@ internal class CarHudView(context: Context) : View(context) {
         return top + h
     }
 
-    /**
-     * Bulle ronde (vitesse, « km/h ») en bas à gauche ; le panneau de limitation la chevauche en haut à droite, comme sur le téléphone.
-     * Sans vitesse, le panneau seul prend la place de la bulle.
-     */
-    private fun drawSpeed(canvas: Canvas, a: SurfaceArea, margin: Float) {
-        val bubble = BUBBLE_DP * dp
-        val sign = SIGN_DP * dp
-        val left = a.left + margin
-        val bottom = a.bottom - margin
+    /** Vitesse et limitation côte à côte, sans chevauchement même à trois chiffres. */
+    private fun drawSpeed(canvas: Canvas, a: SurfaceArea, margin: Float): Float {
         val speed = model.speedKmh
+        val limit = model.limitKmh
+        val left = a.left + margin
+        if (speed == null && limit == null) return left
+        val bottom = a.bottom - margin
+        val sign = SIGN_DP * dp
+        val h = PANEL_HEIGHT_DP * dp
+        val cy = bottom - h / 2
+        val speedWidth = if (speed == null) 0f else 78 * dp
+        val right = left + speedWidth + if (limit == null) 0f else sign + 10 * dp
         if (speed != null) {
-            val cx = left + bubble / 2
-            val cy = bottom - bubble / 2
+            rect.set(left, bottom - h, right, bottom)
             fill.color = PANEL
-            canvas.drawCircle(cx, cy, bubble / 2, fill)
-            canvas.drawCircle(cx, cy, bubble / 2 - stroke.strokeWidth / 2, stroke)
+            canvas.drawRoundRect(rect, 20 * dp, 20 * dp, fill)
+            canvas.drawRoundRect(rect, 20 * dp, 20 * dp, stroke)
+            val cx = left + speedWidth / 2
             speedText.color = if (model.overLimit) OVER_RED else WHITE
-            val numberBase = cy + 4 * dp
-            canvas.drawText(speed.toString(), cx, numberBase, speedText)
-            canvas.drawText(context.getString(R.string.car_kmh), cx, numberBase + unitText.textSize + 3 * dp, unitText)
+            val base = cy + 4 * dp
+            canvas.drawText(speed.toString(), cx, base, speedText)
+            canvas.drawText(context.getString(R.string.car_kmh), cx, base + unitText.textSize + 3 * dp, unitText)
         }
-        model.limitKmh?.let { limit ->
-            // Centre du panneau sur la diagonale haut-droite de la bulle, assez loin pour ne jamais couvrir les chiffres.
-            val off = bubble / 2 * SIGN_OFFSET
-            val sx = if (speed != null) left + bubble / 2 + off else left + sign / 2
-            val sy = if (speed != null) bottom - bubble / 2 - off else bottom - sign / 2
+        if (limit != null) {
+            val sx = left + speedWidth + sign / 2
             fill.color = WHITE
-            canvas.drawCircle(sx, sy, sign / 2, fill)
-            canvas.drawCircle(sx, sy, sign / 2 - ring.strokeWidth / 2, ring)
-            canvas.drawText(limit.toString(), sx, sy - (limitText.ascent() + limitText.descent()) / 2, limitText)
+            canvas.drawCircle(sx, cy, sign / 2, fill)
+            canvas.drawCircle(sx, cy, sign / 2 - ring.strokeWidth / 2, ring)
+            canvas.drawText(limit.toString(), sx, cy - (limitText.ascent() + limitText.descent()) / 2, limitText)
         }
-        // Prochaine limitation : à droite de la bulle et de son panneau.
-        drawNextLimit(canvas, left + bubble * (0.5f + SIGN_OFFSET / 2) + sign / 2 + 10 * dp, bottom)
+        if (model.roadName == null) drawNextLimit(canvas, right + margin, bottom, a.right - margin)
+        return right + margin
     }
 
     /** Prochaine limitation différente : petit panneau et distance, à droite de la vitesse (« 70 · 300 m »). */
-    private fun drawNextLimit(canvas: Canvas, left: Float, bottom: Float) {
+    private fun drawNextLimit(canvas: Canvas, left: Float, bottom: Float, maxRight: Float) {
         val kmh = model.nextLimitKmh ?: return
         val meters = model.nextLimitDistanceM ?: return
         val size = NEXT_LIMIT_SIZE_DP * dp
         val label = Formatters.maneuverDistance(meters.toDouble())
         val w = size + 8 * dp + detail.measureText(label) + 14 * dp
+        if (left + w > maxRight) return
         rect.set(left, bottom - size - 8 * dp, left + w, bottom)
         fill.color = PANEL
         canvas.drawRoundRect(rect, rect.height() / 2, rect.height() / 2, fill)
@@ -157,13 +157,14 @@ internal class CarHudView(context: Context) : View(context) {
     }
 
     /** Conduite libre : nom de la voie suivie, en bas au centre de la zone libre. */
-    private fun drawRoadName(canvas: Canvas, name: String, a: SurfaceArea, margin: Float) {
+    private fun drawRoadName(canvas: Canvas, name: String, a: SurfaceArea, margin: Float, start: Float) {
         val padH = 18 * dp
-        val maxW = a.width * 0.5f
+        val maxW = minOf(a.width * 0.5f, a.right - margin - start)
+        if (maxW < 2 * padH + title.textSize) return
         val text = android.text.TextUtils.ellipsize(name, android.text.TextPaint(title), maxW - 2 * padH, android.text.TextUtils.TruncateAt.END).toString()
         val w = title.measureText(text) + 2 * padH
         val h = title.textSize + 18 * dp
-        val left = a.centerX - w / 2
+        val left = maxOf(start, a.centerX - w / 2)
         val top = a.bottom - margin - h
         rect.set(left, top, left + w, top + h)
         fill.color = ROAD_PILL
@@ -175,16 +176,11 @@ internal class CarHudView(context: Context) : View(context) {
         private const val MARGIN_DP = 12
         private const val NEXT_LIMIT_SIZE_DP = 36
         const val ROAD_PILL = 0xF22B1A66.toInt()
-        /** Diamètre de la bulle de vitesse et du panneau de limitation (dp). */
-        private const val BUBBLE_DP = 76
-        private const val SIGN_DP = 46
-        /** Décalage du centre du panneau par rapport au centre de la bulle, en rayons de bulle (sur chaque axe). */
-        private const val SIGN_OFFSET = 0.95f
-        /** Dépassement du panneau au-dessus de la bulle (dp), arrondi au supérieur (voir [drawSpeed]). */
-        private val SIGN_OVERHANG_DP = kotlin.math.ceil(SIGN_DP / 2f + BUBBLE_DP / 2f * SIGN_OFFSET - BUBBLE_DP / 2f).toInt()
+        private const val PANEL_HEIGHT_DP = 68
+        private const val SIGN_DP = 52
 
         /** Hauteur réservée en bas à gauche de la zone libre (limitation, vitesse et marge) : l'attribution de la carte passe au-dessus. */
-        fun bottomStartHeightPx(context: Context): Int = ((BUBBLE_DP + SIGN_OVERHANG_DP + MARGIN_DP) * context.resources.displayMetrics.density).toInt()
+        fun bottomStartHeightPx(context: Context): Int = ((PANEL_HEIGHT_DP + MARGIN_DP) * context.resources.displayMetrics.density).toInt()
 
         private const val WHITE = 0xFFFFFFFF.toInt()
         const val BLACK = 0xFF111111.toInt()

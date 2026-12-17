@@ -36,7 +36,7 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
     private lateinit var renderer: CarMapRenderer
     private lateinit var navigationManager: NavigationManager
     private val dark = MutableStateFlow(true)
-    private var navigationStarted = false
+    private var publisher: CarTripPublisher? = null
     private var lastNav: NavigationState? = null
     private var lastFree: FreeDriveState? = null
 
@@ -69,8 +69,7 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
             override fun onDestroy(owner: LifecycleOwner) {
                 deps.carScreen.set(false)
                 deps.location.setCarDisplayActive(false)
-                if (navigationStarted) navigationManager.navigationEnded()
-                navigationStarted = false
+                endNavigation()
                 renderer.release()
             }
         })
@@ -115,14 +114,15 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
         val sm = carContext.getCarService(androidx.car.app.ScreenManager::class.java)
         when (state) {
             is NavigationState.Guiding -> {
-                if (!navigationStarted) {
+                if (publisher == null) {
                     navigationManager.navigationStarted()
-                    navigationStarted = true
+                    publisher = CarTripPublisher(carContext, deps, navigationManager)
                 }
+                publisher?.update(state)
                 // Nouveau guidage (ou session ouverte pendant un guidage) : écran de guidage au-dessus de l'accueil.
                 if (previous !is NavigationState.Guiding && sm.top !is CarGuidanceScreen) {
                     sm.popToRoot()
-                    sm.push(CarGuidanceScreen(carContext, deps, renderer, navigationManager))
+                    sm.push(CarGuidanceScreen(carContext, deps, renderer))
                 }
             }
             is NavigationState.Arrived, is NavigationState.Failed -> endNavigation()
@@ -134,9 +134,10 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
     }
 
     private fun endNavigation() {
-        if (!navigationStarted) return
+        if (publisher == null) return
+        publisher = null
+        deps.carScreen.report(fr.roadly.core.navigation.CarDirections.IDLE)
         navigationManager.navigationEnded()
-        navigationStarted = false
     }
 
     private fun onFreeDriveState(state: FreeDriveState) {

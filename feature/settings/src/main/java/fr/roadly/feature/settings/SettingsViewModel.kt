@@ -94,6 +94,7 @@ class SettingsViewModel @Inject constructor(
     private val speech: SpeechService,
     private val vigilanceRepo: VigilanceRepository,
     private val communityConfig: CommunityConfigRepository,
+    val carScreen: fr.roadly.core.navigation.CarScreenPresence,
 ) : ViewModel() {
     /** Réglages → Communauté : URL et clé du projet Supabase de l'exploitant. */
     val community: StateFlow<CommunityConfig> = communityConfig.config.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CommunityConfig())

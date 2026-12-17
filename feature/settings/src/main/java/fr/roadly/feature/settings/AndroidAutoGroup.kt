@@ -24,6 +24,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.roadly.core.navigation.CarDirections
+import fr.roadly.core.navigation.CarScreenPresence
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import fr.roadly.core.designsystem.component.GlassButton
@@ -73,7 +76,9 @@ internal object AndroidAutoProbe {
 
 /** Réglages › Android Auto : diagnostic et marche à suivre pour faire apparaître Roadly dans la voiture. */
 @Composable
-internal fun AndroidAutoGroup() {
+internal fun AndroidAutoGroup(carScreen: CarScreenPresence) {
+    val visible by carScreen.active.collectAsStateWithLifecycle()
+    val directions by carScreen.directions.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val c = LocalRoadlyColors.current
     var facts by remember { mutableStateOf(AndroidAutoProbe.facts(context)) }
@@ -82,6 +87,30 @@ internal fun AndroidAutoGroup() {
     val owner = LocalLifecycleOwner.current
     LaunchedEffect(owner) { owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { facts = AndroidAutoProbe.facts(context) } }
 
+    SettingsGroup("Guidage en voiture") {
+        ListRow(
+            "Écran central",
+            subtitle = if (visible) "Roadly est affiché dans Android Auto." else "Ouvrez Roadly sur l’écran de la voiture.",
+            icon = Icons.Default.DirectionsCar,
+            chevron = false,
+        )
+        ListRow(
+            "Derrière le volant",
+            subtitle = when (directions) {
+                CarDirections.IDLE -> "Lancez un itinéraire pour transmettre la prochaine manœuvre."
+                CarDirections.WAITING -> "Manœuvre en attente du signal GPS ou du calcul du trajet."
+                CarDirections.SENT -> "Direction et distance envoyées à Android Auto. Leur affichage dépend du véhicule."
+                CarDirections.INTERRUPTED -> "Envoi interrompu. Roadly réessaiera à la prochaine mise à jour."
+            },
+            icon = when (directions) {
+                CarDirections.SENT -> Icons.Default.CheckCircle
+                CarDirections.INTERRUPTED -> Icons.Default.Warning
+                else -> Icons.Default.DirectionsCar
+            },
+            chevron = false,
+            divider = false,
+        )
+    }
     SettingsGroup("Android Auto") {
         AndroidAutoReadiness.checks(facts).forEach { check ->
             ListRow(

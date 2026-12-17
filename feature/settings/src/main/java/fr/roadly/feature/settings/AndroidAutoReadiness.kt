@@ -48,12 +48,12 @@ object AndroidAutoReadiness {
                 CheckStatus.ACTION,
             ) else if (f.installerPackage == PLAY_STORE) AutoCheck(
                 "Roadly est marqué « installé par le Play Store »",
-                "Android Auto l'accepte. Pour garder cette marque, installez les mises à jour avec UnknownAuto, pas avec le bouton « Installer » de Roadly.",
+                "Vérifiez que Roadly est coché dans Android Auto › Personnaliser le lanceur.",
                 CheckStatus.OK,
             ) else AutoCheck(
-                "Android Auto refuse Roadly installé par APK",
-                "Depuis Android Auto 17.9, les applications de navigation installées hors Play Store sont masquées, même avec « Sources inconnues » " +
-                    "(journal Android Auto : « Package DENIED »). Réinstallez Roadly avec UnknownAuto : l'installation est alors marquée comme venant du Play Store.",
+                "Android Auto peut masquer cet APK",
+                "Pour un essai en voiture, privilégiez le partage interne Google Play. « Sources inconnues » ne suffit pas. " +
+                    "La méthode communautaire UnknownAuto ne garantit pas la compatibilité.",
                 CheckStatus.BLOCKING,
             ),
         )
@@ -72,7 +72,7 @@ object AndroidAutoReadiness {
         "Installez Shizuku depuis le Play Store, puis démarrez-le par « Débogage sans fil » en suivant ses explications (le téléphone doit être en Wi-Fi ; aucun ordinateur).",
         "Installez UnknownAuto (application libre, GitHub GitMag/UnknownAuto) et autorisez-le dans Shizuku.",
         "Téléchargez l'APK de Roadly (GitHub, dernière version) et installez-le avec UnknownAuto : la mise à jour garde vos favoris et votre historique.",
-        "Débranchez puis rebranchez le téléphone : Roadly apparaît dans la voiture (sinon Android Auto › Personnaliser le lanceur › cochez Roadly).",
+        "Débranchez puis rebranchez le téléphone : vérifiez la présence de Roadly dans Android Auto › Personnaliser le lanceur.",
         "Pour les mises à jour suivantes, passez aussi par UnknownAuto : le bouton « Installer » de Roadly retirerait la marque et Roadly disparaîtrait d'Android Auto.",
     )
 }

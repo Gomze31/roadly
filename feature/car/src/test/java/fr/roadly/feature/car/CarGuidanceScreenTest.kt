@@ -38,7 +38,7 @@ class CarGuidanceScreenTest {
     @After fun tearDown() { world?.close() }
 
     private fun CarTestWorld.screen(): CarGuidanceScreen {
-        val screen = CarGuidanceScreen(carContext, deps, CarMapRenderer(carContext), carContext.getCarService(TestNavigationManager::class.java))
+        val screen = CarGuidanceScreen(carContext, deps, CarMapRenderer(carContext))
         ScreenController(screen).moveToState(Lifecycle.State.RESUMED)
         idle()
         return screen

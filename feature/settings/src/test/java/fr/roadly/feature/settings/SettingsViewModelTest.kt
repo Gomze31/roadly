@@ -87,7 +87,7 @@ class SettingsViewModelTest {
         override suspend fun deviceId() = "dev"
     }
 
-    private fun vm() = SettingsViewModel(vehicle, prefs, config, recents, favorites, speech, vigilance, communityCfg)
+    private fun vm() = SettingsViewModel(vehicle, prefs, config, recents, favorites, speech, vigilance, communityCfg, fr.roadly.core.navigation.CarScreenPresence())
 
     @Test fun `saving vehicle parses french decimals and rejects invalid price`() = runTest {
         val vm = vm()
