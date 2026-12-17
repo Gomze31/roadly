@@ -70,7 +70,7 @@ internal object CarCameraPolicy {
     }
 
     /** Guidage : cadrage voulu pour cette position, rapproché de [previous] par paliers quand on s'éloigne d'une manœuvre. */
-    fun guidance(speedKmh: Double?, distanceToManeuverM: Double, type: ManeuverType, previous: CarCamera?): CarCamera {
+    fun guidance(speedKmh: Double?, distanceToManeuverM: Double, type: ManeuverType, previous: CarCamera?, complex: Boolean = false): CarCamera {
         val base = CarCamera(cruiseZoom(speedKmh), TILT_CRUISE, ANCHOR_CRUISE)
         val approach = approachOf(type, speedKmh)
         val target = if (approach == null) base else {
@@ -79,7 +79,8 @@ internal object CarCameraPolicy {
             val zoom = base.zoom + (maxOf(approach.zoom, base.zoom) - base.zoom) * t
             CarCamera(zoom, base.tilt + (approach.tilt - base.tilt) * t, (ANCHOR_CRUISE + (ANCHOR_APPROACH - ANCHOR_CRUISE) * t).toFloat())
         }
-        return eased(target, previous)
+        val context = if (complex) target.copy(zoom = minOf(target.zoom, base.zoom), tilt = minOf(target.tilt, 36.0)) else target
+        return eased(context, previous)
     }
 
     /** Conduite libre : croisière seule. */

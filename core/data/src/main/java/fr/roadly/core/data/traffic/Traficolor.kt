@@ -24,7 +24,7 @@ internal object Traficolor {
         }.orEmpty()
     }
 
-    fun sections(route: List<GeoPoint>, sites: List<Station> = stations): List<Section> {
+    fun sections(route: List<GeoPoint>, sites: List<Station> = stations, maxOffsetM: Double = 45.0): List<Section> {
         if (route.size < 2) return emptyList()
         val lat = route.minOf { it.lat } - .001..route.maxOf { it.lat } + .001
         val lon = route.minOf { it.lon } - .001..route.maxOf { it.lon } + .001
@@ -33,11 +33,11 @@ internal object Traficolor {
         return sites.mapNotNull { site ->
             if (site.from.lat !in lat || site.from.lon !in lon || site.to.lat !in lat || site.to.lon !in lon) return@mapNotNull null
             val a = TrafficOnRoute.project(route, cum, site.from)
-            if (a.offsetM > 45) return@mapNotNull null
+            if (a.offsetM > maxOffsetM) return@mapNotNull null
             val b = TrafficOnRoute.project(route, cum, site.to)
             val chord = site.from.distanceTo(site.to)
             // Les deux extrémités doivent être sur la route, dans le bon ordre et sans grand détour.
-            if (b.offsetM > 45 || b.alongM - a.alongM !in chord * .75..chord * 1.45) return@mapNotNull null
+            if (b.offsetM > maxOffsetM || b.alongM - a.alongM !in chord * .75..chord * 1.45) return@mapNotNull null
             Section(site, a.alongM, b.alongM)
         }.sortedBy { it.start }
     }

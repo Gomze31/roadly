@@ -30,7 +30,15 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** Service communautaire : signalements entre conducteurs. Sans configuration, tout renvoie `ProviderUnavailable`. */
+enum class ConvoySignal(val text: String) {
+    JOIN("A rejoint le convoi"), BREAK("Pause à la prochaine aire"), WAIT("Je vous attends"),
+    CATCH_UP("Je vous rejoins"), ARRIVED("Bien arrivé"), LEAVE("A quitté le convoi")
+}
+data class ConvoyMessage(val author: String, val signal: ConvoySignal, val time: Long)
+
 interface CommunityRepository {
+    suspend fun convoy(room: String, member: String, signal: ConvoySignal?): Outcome<List<ConvoyMessage>> =
+        Outcome.Failure(AppError.ProviderUnavailable("Convoi"))
     val isConfigured: Flow<Boolean>
     suspend fun report(kind: ReportKind, at: GeoPoint, headingDeg: Float?): Outcome<CommunityReport>
     suspend fun nearby(box: BoundingBox): Outcome<List<CommunityReport>>
@@ -55,6 +63,26 @@ class SupabaseCommunityRepository @Inject constructor(
         if (!cfg.isConfigured) return Outcome.Failure(AppError.ProviderUnavailable(SERVICE))
         val url = "${cfg.supabaseUrl}/rest/v1/rpc/$name".toHttpUrlOrNull() ?: return Outcome.Failure(AppError.ProviderUnavailable(SERVICE))
         return api.postJson(url, body.toString(), mapOf("apikey" to cfg.anonKey, "Authorization" to "Bearer ${cfg.anonKey}"))
+    }
+
+    override suspend fun convoy(room: String, member: String, signal: ConvoySignal?): Outcome<List<ConvoyMessage>> {
+        val body = buildJsonObject {
+            put("p_room", room)
+            put("p_member", member)
+            put("p_signal", signal?.name)
+        }
+        return when (val result = rpc("convoy_messages", body)) {
+            is Outcome.Failure -> result
+            is Outcome.Success -> try {
+                Outcome.Success(json.parseToJsonElement(result.value).jsonArray.mapNotNull { item ->
+                    val o = item.jsonObject
+                    val author = o["author"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                    val kind = ConvoySignal.entries.firstOrNull { it.name == o["signal"]?.jsonPrimitive?.contentOrNull } ?: return@mapNotNull null
+                    val at = o["sent_at"]?.jsonPrimitive?.contentOrNull?.let { OffsetDateTime.parse(it).toInstant().toEpochMilli() } ?: return@mapNotNull null
+                    ConvoyMessage(author, kind, at)
+                })
+            } catch (_: Exception) { Outcome.Failure(AppError.Parse("Convoi")) }
+        }
     }
 
     override suspend fun report(kind: ReportKind, at: GeoPoint, headingDeg: Float?): Outcome<CommunityReport> {

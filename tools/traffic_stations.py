@@ -9,6 +9,7 @@ from pathlib import Path
 from pyproj import Transformer
 
 feeds = {
+    "ST42": "TraficHyrondelle",
     "TO31": "TraficErato", "BX33": "ALIENOR", "MA13": "TraficMarius",
     "LY69": "TraficLyon", "GR38": "TraficGentiane", "DIRMC": "TraficDirmc",
     **dict.fromkeys(("LI87", "BR19", "PO86", "CH36"), "TraficLimoges"),

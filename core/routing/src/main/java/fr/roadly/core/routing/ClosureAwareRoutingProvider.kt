@@ -72,7 +72,7 @@ class ClosureAwareRoutingProvider internal constructor(
         const val MAX_ROUNDS = 2
         const val EVENTS_TIMEOUT_MS = 5_000L
 
-        internal fun box(p: GeoPoint, halfM: Double = BOX_HALF_M): List<GeoPoint> {
+        fun box(p: GeoPoint, halfM: Double = BOX_HALF_M): List<GeoPoint> {
             val dLat = halfM / 111_320.0
             val dLon = halfM / (111_320.0 * cos(Math.toRadians(p.lat)).coerceAtLeast(0.01))
             return listOf(

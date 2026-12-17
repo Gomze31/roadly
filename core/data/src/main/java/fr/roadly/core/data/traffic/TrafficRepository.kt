@@ -14,6 +14,7 @@ import javax.inject.Singleton
 data class IncidentFeed(val events: List<TrafficEvent>, val publishedAtMs: Long)
 
 interface TrafficSource {
+    suspend fun speeds(route: List<fr.roadly.core.model.GeoPoint>): List<SpeedSection> = emptyList()
     suspend fun incidents(): IncidentFeed? = IncidentFeed(events(), System.currentTimeMillis())
     suspend fun measurements(route: List<fr.roadly.core.model.GeoPoint>): List<fr.roadly.core.model.TrafficSpan> = emptyList()
     /** Événements actifs (cache de [TrafficRepository.MAX_AGE_MS]) ; dernière liste connue si le réseau échoue, vide sinon. */
@@ -31,8 +32,13 @@ class TrafficRepository @Inject constructor(private val api: ApiClient) : Traffi
     private var fetchedAt = 0L
     private var publishedAt = 0L
     private val measurements = TrafficMeasurements(api)
+    private val speedFeed = NationalSpeeds(api)
+    private val metro = MetroTraffic(api)
+    override suspend fun speeds(route: List<fr.roadly.core.model.GeoPoint>) = withContext(Dispatchers.Default) {
+        (speedFeed.along(route) + metro.along(route).speeds).sortedBy { it.fromM }
+    }
     override suspend fun measurements(route: List<fr.roadly.core.model.GeoPoint>) = withContext(Dispatchers.Default) {
-        measurements.measure(Traficolor.sections(route))
+        (measurements.measure(Traficolor.sections(route)) + metro.along(route).spans).sortedBy { it.startM }
     }
 
     override suspend fun incidents(): IncidentFeed? {

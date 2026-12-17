@@ -105,6 +105,9 @@ class NavigationSession @Inject constructor(
     private val simulation: DriveSimulation = NoDriveSimulation,
     /** Ralentisseurs OSM du tracé (une requête Overpass par tracé, après son profil). */
     private val speedBumps: SpeedBumpProvider = NoSpeedBumpProvider,
+    private val traffic: fr.roadly.core.data.traffic.TrafficSource? = null,
+    private val offline: OfflineGuidance? = null,
+    private val trips: fr.roadly.core.data.repository.TripRepository? = null,
 ) {
     /** NAV-6 : réglages lus pendant la course ; une lecture en échec rend la dernière valeur connue au lieu d'arrêter le guidage. */
     private val prefs = GuidancePreferences(userPrefs)
@@ -239,7 +242,8 @@ class NavigationSession @Inject constructor(
         job = scope.launch(confined) { current = run; run.execute() }
         scope.launch { try { simulation.start(option.route) } catch (e: CancellationException) { throw e } catch (e: Exception) { /* pas de simulation : GPS réel */ } }
         // B6 : course mémorisée pour être proposée à la reprise après la mort du processus (bouton : Étape E3).
-        persistLastGuidance(LastGuidance(option.route.geometry.last(), name, option.route.id, clock.nowMs()))
+        persistLastGuidance(LastGuidance(option.route.geometry.last(), name, option.route.id, clock.nowMs()),
+            option.route.takeIf { scooter == null })
     }
 
     /** Réglages trottinette de la course en cours (alternatives, ajout d'arrêt) ; null en voiture / moto. */
@@ -267,6 +271,22 @@ class NavigationSession @Inject constructor(
         lastOption?.let { start(it, lastPreferences, lastVehicle, lastScooter, lastDestinationName) }
     }
 
+    fun answerDetour(accept: Boolean) {
+        val expected = generation
+        scope.launch(confined) { if (expected == generation) current?.answerDetour(accept) }
+    }
+
+    fun setAutomaticDetours(enabled: Boolean) {
+        val expected = generation
+        scope.launch(confined) {
+            if (expected == generation) {
+                current?.automatic = enabled
+                val g = _state.value as? NavigationState.Guiding ?: return@launch
+                synchronized(stateLock) { if (expected == generation) _state.value = g.copy(automaticDetours = enabled) }
+            }
+        }
+    }
+
     fun setMuted(muted: Boolean) {
         _muted.value = muted
         // E1 : seul le guidage se tait ; un message de l'assistant en cours ou en file n'est ni coupé ni effacé.
@@ -277,11 +297,17 @@ class NavigationSession @Inject constructor(
         synchronized(stateLock) { _state.value = failed }
     }
 
-    /** Écrit ou efface ([value] null) la dernière course ; l'ordre est garanti par [confined], une erreur DataStore ne touche pas au guidage. */
-    private fun persistLastGuidance(value: LastGuidance?) {
+    /** Un refus explicite du routeur ne doit pas être contourné avec un ancien trajet. */
+    suspend fun recoverOffline(last: LastGuidance, origin: GeoPoint, prefs: RoutePreferences, vehicle: VehicleProfile?, error: AppError) =
+        if (error is AppError.Network || error is AppError.Timeout || error is AppError.ProviderUnavailable || error is AppError.RateLimited)
+            offline?.recover(last, origin, prefs, vehicle, clock.nowMs()) else null
+
+    private fun persistLastGuidance(value: LastGuidance?, route: Route? = null) {
+        val drive = if (value != null && route != null) SavedDrive(route, lastPreferences, lastVehicle, value.startedAtEpochMs) else null
         scope.launch(confined) {
             try {
                 userPrefs.setLastGuidance(value)
+                offline?.save(drive)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -446,6 +472,7 @@ class NavigationSession @Inject constructor(
 
         private suspend fun body() = coroutineScope {
             runScope = this
+            watchTraffic()
             speech.setVolume(prefs.voiceVolume.first())
             launch { prefs.voiceVolume.collect { speech.setVolume(it) } }
             launch {
@@ -483,6 +510,7 @@ class NavigationSession @Inject constructor(
             rawSpeedKmh = fix.speedMps?.let { it * 3.6 }
             speedKmh = smoother.update(rawSpeedKmh)
             val progress = tracker.update(fix)
+            checkTraffic(progress)
             if (tracker.hasArrived) { arrive(); return }
             // Nouvel épisode seulement une fois le tracé vraiment rejoint (pas au premier fix un peu moins écarté).
             if (!tracker.isOffRoute && progress.offRouteM <= REJOINED_M) { rerouteAnnounced = false; strayed = false; rerouteFailures = 0 }
@@ -935,6 +963,159 @@ class NavigationSession @Inject constructor(
             runScope.cancel()
         }
 
+        private suspend fun installRoute(fresh: Route, freshTracker: RouteTracker, fix: LocationFix) {
+            samples = emptyList()
+            offer = null
+            routeStartedAt = clock.elapsedMs()
+            speedJob?.cancel()
+            route = fresh
+            if (gen == generation && scooter == null) {
+                persistLastGuidance(LastGuidance(destination, lastDestinationName, fresh.id, clock.nowMs()), fresh)
+            }
+            tracker = freshTracker
+            roundabouts = RoundaboutResolver.resolveAll(fresh)
+            junctions.reset(); topologies.clear(); topologyAttempts.clear(); junction = null; branchDiagram = null
+            announced.clear()
+            announced += 0 to Tier.NOW
+            lastNextIndex = null; indexChangedAtMs = null
+            positioned.clear(); pendingConfirmation = null
+            roundaboutTracker.reset(); roundaboutLayout = null; roundaboutLive = null; exitedRoundabout = null
+            situations.reset()
+            missedManeuver.reset(); strayed = false
+            freshTracker.update(fix)
+            rerouteAnnounced = false
+            rerouteFailures = 0
+            // Nouveau tracé : nouvelles abscisses, virages et zones à recalculer.
+            // Nouvelles abscisses : les zones déjà annoncées gardent leur clé (équipement), donc pas de seconde annonce.
+            hazards = emptyList(); activeZone = null; radarActive = null; radarNext = null
+            attributes = null; routeLimitKmh = null; nextLimit = null; profileHazards = emptyList(); lightManeuvers = emptySet(); announcedCurves.clear(); bumpsAlong = emptyList(); crossingsAlong = emptyList()
+            refreshScooterAfterReroute(fresh)
+            runScope.launch { loadAttributes(fresh) }
+            runScope.launch { loadHazards() }
+            watchTraffic()
+        }
+
+        private var usual: UsualJourney? = null
+        private var samples = emptyList<fr.roadly.core.data.traffic.SpeedSection>()
+        private var speedJob: Job? = null
+        private var routeStartedAt = startedAtElapsedMs
+        private var offer: DetourOffer? = null
+        private var avoidPoint: GeoPoint? = null
+        private var nextSearchMs = 0L
+        private var searching = false
+        var automatic = false
+
+        private fun watchTraffic() {
+            val source = traffic ?: return
+            if (scooter != null) return
+            val original = route
+            usual = null
+            if (trips != null) runScope.launch {
+                try {
+                    val learned = usualJourney(trips, original, clock.nowMs())
+                    if (route === original) usual = learned
+                } catch (e: CancellationException) { throw e } catch (_: Exception) { /* Historique facultatif. */ }
+            }
+            speedJob = runScope.launch {
+                while (route === original) {
+                    try {
+                        val fresh = source.speeds(original.geometry)
+                        if (route !== original) return@launch
+                        samples = fresh
+                        val g = _state.value as? NavigationState.Guiding
+                        if (g != null && g.route === original) {
+                            publish(guiding(tracker.lastProgress ?: tracker.initialProgress(), clock.nowMs(), g.gpsLost))
+                        }
+                    } catch (e: CancellationException) { throw e } catch (_: Exception) { samples = emptyList() }
+                    delay(120_000L)
+                }
+            }
+        }
+
+        fun answerDetour(accept: Boolean) {
+            val proposal = offer ?: return
+            val point = avoidPoint ?: return
+            offer = null
+            val g = _state.value as? NavigationState.Guiding ?: return
+            if (g.route !== route || g.rerouting || g.gpsLost || gen != generation) return
+            publish(g.copy(detour = null))
+            if (accept && g.detour == proposal && proposal.expiresMs > clock.nowMs() && !searching) searchDetour(point, true, accepted = true)
+        }
+
+        private fun checkTraffic(p: RouteProgress) {
+            if (samples.isEmpty() || rerouteShown || searching || tracker.isOffRoute || p.offRouteM > 35) return
+            val now = clock.nowMs()
+            if (offer?.expiresMs?.let { it <= now } == true) offer = null
+            if (offer != null || clock.elapsedMs() < nextSearchMs || p.distanceToNextManeuverM < 250) return
+            val delay = estimateTraffic(tracker, samples, p.distanceAlongM, now)
+            if (delay.seconds < 180) return
+            val point = tracker.pointAt(delay.avoidAtM ?: return)
+            searchDetour(point, automatic)
+        }
+
+        private fun searchDetour(point: GeoPoint, apply: Boolean, accepted: Boolean = false) {
+            val source = traffic ?: return
+            val original = route
+            val start = tracker.lastProgress ?: return
+            if (start.distanceToNextManeuverM < 200 || start.extrapolated || start.offRouteM > 35) return
+            val stops = rerouteWaypoints()
+            val heading = start.bearingDeg?.takeIf { (rawSpeedKmh ?: 0.0) > 10 }
+            nextSearchMs = clock.elapsedMs() + 300_000
+            searching = true
+            runScope.launch {
+                try {
+                    val request = RouteRequest(
+                        origin = start.snapped, destination = destination, costing = costing,
+                        preferences = routePreferences, originHeadingDeg = heading, vehicle = vehicle,
+                        waypoints = stops, reroute = true,
+                        excludePolygons = listOf(fr.roadly.core.routing.ClosureAwareRoutingProvider.box(point)),
+                    )
+                    val result = kotlinx.coroutines.withTimeoutOrNull(15_000L) { routing.route(request) }
+                    val candidate = (result as? Outcome.Success)?.value?.firstOrNull() ?: return@launch
+                    if (candidate.id == original.id) return@launch
+                    val path = RouteGeometry(candidate.geometry)
+                    if ((path.project(point)?.offsetM ?: 0.0) < 35.0) return@launch
+                    var previousStop = -1.0
+                    for (stop in stops) {
+                        val projection = path.project(stop) ?: return@launch
+                        if (projection.offsetM > 80 || projection.alongM < previousStop) return@launch
+                        previousStop = projection.alongM
+                    }
+                    val nextTracker = RouteTracker(candidate)
+                    val otherSpeeds = kotlinx.coroutines.withTimeoutOrNull(12_000L) { source.speeds(candidate.geometry) } ?: return@launch
+                    val now = clock.nowMs()
+                    val current = tracker.lastProgress ?: return@launch
+                    val fix = recent.lastOrNull() ?: return@launch
+                    if (gen != generation || original !== route || rerouteShown || tracker.isOffRoute ||
+                        current.extrapolated || current.offRouteM > 35 || current.distanceToNextManeuverM < 200 ||
+                        clock.elapsedMs() - lastFixAtMs > 3000L || rerouteWaypoints() != stops) return@launch
+                    val projected = nextTracker.update(fix)
+                    if (projected.offRouteM > 35 || projected.distanceToNextManeuverM < 150 ||
+                        nextTracker.hasArrived || candidate.geometry.last().distanceTo(destination) > 100) return@launch
+                    val baseline = estimateTraffic(tracker, samples, current.distanceAlongM, now)
+                    val other = estimateTraffic(nextTracker, otherSpeeds, projected.distanceAlongM, now)
+                    if (baseline.seconds < 180 || other.measuredM < baseline.measuredM * .5) return@launch
+                    val avoid = baseline.avoidAtM ?: return@launch
+                    if (tracker.pointAt(avoid).distanceTo(point) > 80) return@launch
+                    val gain = detourGain(current.remainingDurationS + baseline.seconds,
+                        projected.remainingDurationS + other.seconds, candidate.hasToll && !route.hasToll) ?: return@launch
+                    if (apply && (automatic || accepted)) {
+                        installRoute(candidate, RouteTracker(candidate), fix)
+                        samples = otherSpeeds
+                        publish(guiding(tracker.lastProgress ?: tracker.initialProgress(), clock.nowMs(), false))
+                        say("Détour choisi. Gain estimé de $gain minutes.", routeId = candidate.id)
+                    } else {
+                        avoidPoint = point
+                        offer = DetourOffer(gain, now + 60_000L, route.id)
+                        publish(guiding(current, now, false))
+                        say("Un détour pourrait gagner $gain minutes. Dites accepter le détour avec le micro.", routeId = route.id, essential = false)
+                    }
+                } catch (e: CancellationException) { throw e } catch (_: Exception) {
+                    // Le trajet actuel continue si la comparaison échoue.
+                } finally { searching = false }
+            }
+        }
+
         private suspend fun maybeReroute(fix: LocationFix, now: Long) {
             if (rerouting) return
             val last = lastRerouteAtMs
@@ -972,27 +1153,7 @@ class NavigationSession @Inject constructor(
                 val fresh = (result as? Outcome.Success)?.value?.firstOrNull()?.copy(costing = costing)
                 val freshTracker = fresh?.let { r -> try { RouteTracker(r) } catch (e: IllegalArgumentException) { null } }
                 if (fresh != null && freshTracker != null) {
-                    route = fresh
-                    tracker = freshTracker
-                    roundabouts = RoundaboutResolver.resolveAll(fresh)
-                    junctions.reset(); topologies.clear(); topologyAttempts.clear(); junction = null; branchDiagram = null
-                    announced.clear()
-                    announced += 0 to Tier.NOW
-                    lastNextIndex = null; indexChangedAtMs = null
-                    positioned.clear(); pendingConfirmation = null
-                    roundaboutTracker.reset(); roundaboutLayout = null; roundaboutLive = null; exitedRoundabout = null
-                    situations.reset()
-                    missedManeuver.reset(); strayed = false
-                    freshTracker.update(fix)
-                    rerouteAnnounced = false
-                    rerouteFailures = 0
-                    // Nouveau tracé : nouvelles abscisses, virages et zones à recalculer.
-                    // Nouvelles abscisses : les zones déjà annoncées gardent leur clé (équipement), donc pas de seconde annonce.
-                    hazards = emptyList(); activeZone = null; radarActive = null; radarNext = null
-                    attributes = null; routeLimitKmh = null; nextLimit = null; profileHazards = emptyList(); lightManeuvers = emptySet(); announcedCurves.clear(); bumpsAlong = emptyList(); crossingsAlong = emptyList()
-                    refreshScooterAfterReroute(fresh)
-                    runScope.launch { loadAttributes(fresh) }
-                    loadHazards()
+                    installRoute(fresh, freshTracker, fix)
                 }
                 // Échec : on continue sur l'ancien tracé ; l'intervalle avant le nouvel essai court depuis la fin de celui-ci.
                 if (fresh == null || freshTracker == null) {
@@ -1120,9 +1281,17 @@ class NavigationSession @Inject constructor(
             val ms = route.maneuvers
             val next = progress.nextManeuverIndex.coerceIn(0, ms.lastIndex)
             val (limit, lowered) = effectiveLimit()
+            val delay = if (rerouteShown || gpsLost) TrafficDelay() else estimateTraffic(tracker, samples, progress.distanceAlongM, now)
+            val duration = progress.remainingDurationS + delay.seconds
             return NavigationState.Guiding(
                 route = route,
-                progress = progress,
+                progress = progress.copy(remainingDurationS = duration),
+                trafficDelay = delay,
+                scheduleDeltaS = if (hadFix && !gpsLost && !rerouteShown)
+                    ((clock.elapsedMs() - routeStartedAt) / 1000.0 + progress.remainingDurationS - route.durationSeconds).roundToInt() else null,
+                detour = offer?.takeIf { !gpsLost && !rerouteShown && it.expiresMs > now && delay.seconds >= 180 },
+                automaticDetours = automatic,
+                usual = usual,
                 speedKmh = rawSpeedKmh,
                 speedLimitKmh = limit,
                 hazards = if (profileHazards.isEmpty()) hazards else (hazards + profileHazards).sortedBy { it.startAlongM },
@@ -1134,7 +1303,7 @@ class NavigationSession @Inject constructor(
                 limitLoweredByLicence = loweredByLicence(),
                 upcoming = ms.subList(min(next + 1, ms.size), min(next + 1 + GuidanceConstants.UPCOMING_COUNT, ms.size)),
                 lanes = ms[next].lanes,
-                etaEpochMs = now + (progress.remainingDurationS * 1000).roundToLong(),
+                etaEpochMs = now + (duration * 1000).roundToLong(),
                 gpsLost = gpsLost,
                 rerouting = rerouteShown,
                 scooter = scooterUi,

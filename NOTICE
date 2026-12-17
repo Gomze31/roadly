@@ -31,6 +31,10 @@ distribue l'application ; elle est affichée dans Réglages › À propos et sur
 - Tuiles : OpenFreeMap. https://openfreemap.org
 - Adresses : Base Adresse Nationale, service de géocodage de la Géoplateforme (IGN), Licence Ouverte 2.0.
 - Photos aériennes : IGN – Géoplateforme, Licence Ouverte 2.0.
+- Rennes Métropole / Autoroutes Trafic, état du trafic en temps réel, ODbL 1.0.
+  https://data.rennesmetropole.fr/explore/dataset/etat-du-trafic-en-temps-reel/
+- Bordeaux Métropole, état du trafic, Licence Ouverte.
+  https://datahub.bordeaux-metropole.fr/explore/dataset/ci_trafi_l/
 - Incidents de circulation : Bison Futé, données publiques.
 - Traficolor et référentiel des stations de comptage (refDir.csv, extrait du 17 décembre 2026).
   Bison Futé / Point d’accès national transport.data.gouv.fr, Licence Ouverte 2.0.

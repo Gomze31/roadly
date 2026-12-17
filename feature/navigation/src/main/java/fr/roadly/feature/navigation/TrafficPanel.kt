@@ -46,12 +46,19 @@ internal fun TrafficOverlay(vm: NavigationViewModel, map: MapController, route: 
 @Composable
 internal fun TrafficPanel(vm: NavigationViewModel, landscape: Boolean, expanded: Boolean) {
     val data by vm.routeTraffic.collectAsStateWithLifecycle()
-    if (landscape && !expanded && data.notices.isEmpty()) return
-    TrafficCard(data, vm::loadAlternatives)
+    if (landscape && !expanded && data.notices.isEmpty() && data.offer == null && data.delay.seconds < 60 && (data.deltaS ?: 0) < 60) return
+    val configured by vm.communityEnabled.collectAsStateWithLifecycle()
+    TrafficCard(data, vm::loadAlternatives, vm::answerDetour, vm::setAutomaticDetours) {
+        ConvoyPanel(vm.convoy, configured)
+    }
 }
 
 @Composable
-internal fun TrafficCard(data: RouteTraffic, onAlternatives: () -> Unit = {}) {
+internal fun TrafficCard(
+    data: RouteTraffic, onAlternatives: () -> Unit = {},
+    onDetour: (Boolean) -> Unit = {}, onAutomatic: (Boolean) -> Unit = {},
+    convoy: @Composable () -> Unit = {},
+) {
     val c = LocalRoadlyColors.current
     var details by remember { mutableStateOf(false) }
     val first = data.notices.firstOrNull()
@@ -64,27 +71,56 @@ internal fun TrafficCard(data: RouteTraffic, onAlternatives: () -> Unit = {}) {
                 Box(Modifier.size(10.dp).background(dot, CircleShape))
                 Text(data.headline, Modifier.weight(1f), color = c.textPrimary, style = MaterialTheme.typography.labelLarge,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Trafic ›", color = c.textSecondary, style = MaterialTheme.typography.labelLarge)
+                Text(if (data.delay.seconds >= 60) "+${data.delay.minutes} min ›" else "Trafic ›", color = c.textSecondary, style = MaterialTheme.typography.labelLarge)
             }
             TrafficStrip(data)
+            data.offer?.let { offer ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Détour · −${offer.gainMinutes} min", Modifier.weight(1f), color = c.textPrimary)
+                    TextButton(onClick = { onDetour(false) }) { Text("Garder") }
+                    Button(onClick = { onDetour(true) }) { Text("Prendre") }
+                }
+            }
         }
     }
     if (details) GlassBottomSheet(onDismiss = { details = false }) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("Trafic sur le trajet", style = MaterialTheme.typography.headlineSmall)
-            Text("Bison Futé · réseau national non concédé", style = MaterialTheme.typography.bodyMedium)
+            Text("Bison Futé · Rennes Métropole / Autoroutes Trafic · Bordeaux Métropole", style = MaterialTheme.typography.bodyMedium)
             if (data.remainingM > 0 && data.spans.isNotEmpty()) {
                 Text("Maintenant → ${Formatters.distance(minOf(30_000.0, data.remainingM))}")
                 TrafficStrip(data)
                 Text("Gris · aucune mesure", style = MaterialTheme.typography.bodySmall)
             }
+            val delay = data.delay
+            Text(delay.label, style = MaterialTheme.typography.titleLarge)
+            delay.oldestMs?.let {
+                Text("Vitesses moyennes sur ${Formatters.distance(delay.measuredM)} · mesure la plus ancienne il y a ${age(data, it)}. Retard déjà inclus dans l’arrivée.")
+            }
+            data.usual?.let {
+                Text("Durée habituelle · ${Formatters.duration(it.medianS.toDouble())}", style = MaterialTheme.typography.titleMedium)
+                Text("Médiane de ${it.count} trajets similaires à cette heure, enregistrés sur ce téléphone. Hors calcul du trafic actuel.")
+            }
+            data.deltaS?.let { delta ->
+                val label = when {
+                    delta >= 60 -> "${delta / 60} min de retard"
+                    delta <= -60 -> "${-delta / 60} min d’avance"
+                    else -> "Moins d’une minute d’écart"
+                }
+                Text("$label depuis le dernier calcul, pauses comprises.")
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Détours automatiques pour ce trajet", Modifier.weight(1f))
+                Switch(checked = data.automatic, onCheckedChange = onAutomatic)
+            }
+            Text("Gain estimé d’au moins 3 min et 5 %. Les étapes sont conservées. Sans cette option, Roadly demande votre accord.", style = MaterialTheme.typography.bodySmall)
             Button(onClick = { details = false; onAlternatives() }, modifier = Modifier.fillMaxWidth()) {
                 Text("Comparer les itinéraires")
             }
             if (data.incidentTime == null) Text("Incidents indisponibles ou trop anciens.")
             else Text("Incidents publiés il y a ${age(data, data.incidentTime ?: 0)}.")
-            if (data.spans.isEmpty()) Text("Aucune mesure récente de circulation sur la suite du trajet.")
+            if (data.spans.isEmpty()) Text("Pas de couleurs de circulation disponibles sur la suite du trajet.")
             if (data.notices.isEmpty()) Text(data.headline)
             data.notices.sortedBy { it.distanceM }.forEach { item ->
                 HorizontalDivider()
@@ -100,6 +136,7 @@ internal fun TrafficCard(data: RouteTraffic, onAlternatives: () -> Unit = {}) {
                 }
             }
             Text("La couleur habituelle du trajet indique une absence de mesure. Les zones de vigilance restent prioritaires.")
+            convoy()
         }
     }
 }

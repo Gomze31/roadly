@@ -207,8 +207,8 @@ private fun NavigationContent(
     val buildings3d = vm.map3d.collectAsStateWithLifecycle()
     // Bâtiments : couleur de la carte (jour / nuit), l'interface restant sombre en permanence.
     val buildingsColor = (if (isDark) fr.roadly.core.designsystem.theme.RoadlyColors.Night else fr.roadly.core.designsystem.theme.RoadlyColors.Day).buildings3d
-    LaunchedEffect(cameraMode.value, powerSave.value, buildings3d.value, buildingsColor) {
-        map.setBuildings3d(buildings3d.value && cameraMode.value == CameraMode3D.FOLLOW_3D && !powerSave.value, buildingsColor.toHex())
+    LaunchedEffect(cameraMode.value, powerSave.value, buildings3d.value, buildingsColor, junctionWide(state.junction)) {
+        map.setBuildings3d(buildings3d.value && cameraMode.value == CameraMode3D.FOLLOW_3D && !powerSave.value && !junctionWide(state.junction), buildingsColor.toHex())
     }
     LaunchedEffect(c.brand) { map.setArrowColor("#FFFFFF", c.onAccent.toHex()) }
     // En voiture, le curseur est une voiture vue de dessus ; la trottinette garde la flèche.

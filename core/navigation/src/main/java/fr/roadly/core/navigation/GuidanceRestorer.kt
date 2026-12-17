@@ -84,7 +84,12 @@ class GuidanceRestorer @Inject constructor(
                 val p = prefs.routePreferences.first()
                 val v = vehicles.profile.first()
                 when (val r = alternatives.fastest(origin, last.destination, v, clock.nowMs(), p)) {
-                    is Outcome.Failure -> RestoreOutcome.ROUTE_FAILED
+                    is Outcome.Failure -> {
+                        val cached = session.recoverOffline(last, origin, p, v, r.error) ?: return@run RestoreOutcome.ROUTE_FAILED
+                        if (!idle()) return@run RestoreOutcome.SUPERSEDED
+                        actions.start(cached, p, v, emptyList(), last.destinationName)
+                        if (session.state.value is NavigationState.Guiding) RestoreOutcome.RESUMED else RestoreOutcome.ROUTE_FAILED
+                    }
                     is Outcome.Success -> {
                         if (!idle()) return@run RestoreOutcome.SUPERSEDED
                         actions.start(r.value, p, v, emptyList(), last.destinationName)

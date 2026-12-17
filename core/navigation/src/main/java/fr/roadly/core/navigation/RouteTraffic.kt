@@ -20,9 +20,16 @@ data class RouteTraffic(
     val now: Long = 0,
     val positionM: Double = 0.0,
     val remainingM: Double = 0.0,
+    val delay: TrafficDelay = TrafficDelay(),
+    val deltaS: Int? = null,
+    val offer: DetourOffer? = null,
+    val automatic: Boolean = false,
+    val usual: UsualJourney? = null,
 ) {
     val headline: String get() = notices.firstOrNull()?.text ?: when {
         routeId == null -> "Recherche du trafic…"
+        (deltaS ?: 0) >= 60 -> "Écart constaté +${(deltaS ?: 0) / 60} min"
+        delay.measuredM > 0 -> "Vitesses sur ${Formatters.distance(delay.measuredM)}"
         incidentTime == null -> "Trafic indisponible"
         else -> "Aucun incident signalé"
     }
@@ -85,7 +92,8 @@ fun routeTraffic(states: StateFlow<NavigationState>, source: TrafficSource): Flo
             val g = state as? NavigationState.Guiding
             if (g == null || g.route != route || g.rerouting || g.gpsLost) RouteTraffic()
             else trafficAhead(route.id, g.progress.distanceAlongM, spans, feed.second, feed.first, System.currentTimeMillis())
-                .copy(positionM = g.progress.distanceAlongM, remainingM = g.progress.remainingDistanceM)
+                .copy(positionM = g.progress.distanceAlongM, remainingM = g.progress.remainingDistanceM,
+                    delay = g.trafficDelay, deltaS = g.scheduleDeltaS, offer = g.detour, automatic = g.automaticDetours, usual = g.usual)
         }
     }.flowOn(Dispatchers.Default)
 
@@ -115,14 +123,17 @@ internal fun trafficSummary(data: RouteTraffic): String {
     return "$coverage · $incidents"
 }
 
-suspend fun compareTraffic(source: TrafficSource, points: List<fr.roadly.core.model.GeoPoint>): String =
+suspend fun compareTraffic(source: TrafficSource, route: fr.roadly.core.model.Route): String =
     withContext(Dispatchers.Default) {
         try {
             withTimeoutOrNull(6000L) {
+                val points = route.geometry
+                val delay = estimateTraffic(RouteTracker(route), source.speeds(points), 0.0, System.currentTimeMillis())
                 val feed = source.incidents()
                 val hits = TrafficOnRoute.along(points, feed?.events.orEmpty())
                 val spans = source.measurements(points)
-                trafficSummary(trafficAhead("", 0.0, spans, hits, feed?.publishedAtMs, System.currentTimeMillis()))
+                val info = trafficSummary(trafficAhead("", 0.0, spans, hits, feed?.publishedAtMs, System.currentTimeMillis()))
+                if (delay.measuredM > 0) "${delay.label} · ${Formatters.duration(route.durationSeconds + delay.seconds)} avec trafic mesuré\n$info" else info
             } ?: "Trafic indisponible"
         } catch (e: CancellationException) {
             throw e

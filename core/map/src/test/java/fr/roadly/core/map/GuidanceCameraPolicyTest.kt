@@ -8,6 +8,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GuidanceCameraPolicyTest {
+    @org.junit.Test fun `complex junction reduces tilt to reveal more road`() {
+        val frame = GuidanceCameraPolicy.compute(GuidanceCameraInput(100.0, 0f, 300.0,
+            fr.roadly.core.model.ManeuverType.EXIT_RIGHT, true, false, false, junctionWide = true), null)
+        org.junit.Assert.assertTrue(frame.pitch <= 40.0)
+    }
     private fun input(
         speed: Double? = 50.0, bearing: Float? = 90f, distance: Double = 2_000.0, type: ManeuverType = ManeuverType.TURN_RIGHT,
         threeD: Boolean = true, powerSave: Boolean = false, landscape: Boolean = false,

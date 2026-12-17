@@ -18,6 +18,8 @@ tiers peut se comporter autrement.
 | Favoris, domicile, travail, recherches récentes | base locale | exportables (Réglages › Données › Sauvegarde) pour les favoris |
 | Trajets et leur tracé | base locale | exportables ; un trajet en cours est aussi sauvegardé dans un fichier local pour survivre à un arrêt de l'application |
 | Véhicule, fiches trottinette, réglages | base et préférences locales | |
+| Reprise hors connexion | fichier privé hors sauvegarde Android | tracé, instructions, profil et préférences du guidage actif. Effacement demandé à l’arrêt, à l’arrivée ou à l’abandon. Reprise limitée à six heures. |
+| Durée habituelle | calcul en mémoire sur l’historique local des 90 derniers jours | aucune transmission ni nouveau fichier |
 | Dernière destination guidée | préférences locales | sert à proposer « Reprendre le guidage » |
 | Proches à appeler (nom et numéro, quatre au plus) | préférences locales | ceux que vous choisissez vous-même ; jamais envoyés, Roadly ne passe pas l'appel |
 | Jeton GitHub (facultatif, dépôt privé) | chiffré par le Keystore Android | envoyé seulement à `api.github.com` |
@@ -42,6 +44,9 @@ distance et la vitesse.
 | Prix des carburants (data.economie.gouv.fr) | cercles autour de soi ou le long du tracé | stations-service |
 | Base nationale des points de recharge (data.gouv.fr) | zones le long du tracé | bornes rapides (voiture électrique) |
 | Bison Futé, base des ZFE | fichiers nationaux téléchargés | incidents, ZFE |
+| Rennes Métropole, Bordeaux Métropole | adresse IP et métropole concernée, téléchargement de son flux complet sans transmettre le tracé | circulation urbaine |
+| Bison Futé QTV | fichier national de vitesses moyennes, sans coordonnées du véhicule | retard estimé |
+| Convoi facultatif | code du groupe, identifiant aléatoire par participation, message prédéfini et adresse IP auprès du serveur communautaire configuré | pas de position ni d’identité civile. Messages consultables pendant six heures, purgés au prochain envoi. Toute personne ayant le code peut participer. |
 | Bison Futé Traficolor | adresse IP et flux régionaux demandés selon les tronçons traversés. Les coordonnées et le tracé restent sur le téléphone pour cette comparaison | circulation mesurée pendant le guidage et comparaison des variantes |
 | GitHub | rien de votre position ; votre adresse IP | recherche et téléchargement des mises à jour |
 | Service communautaire | position d'un signalement, zone de 0,1° autour de soi, identifiant d'appareil aléatoire | **seulement si vous le configurez** ; aucun n'est configuré par défaut |

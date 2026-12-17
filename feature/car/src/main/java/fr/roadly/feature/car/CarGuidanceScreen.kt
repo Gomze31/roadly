@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.AltRoute
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
@@ -71,7 +72,13 @@ internal class CarGuidanceScreen(
                         renderer.setTraffic(json)
                         painted = key
                     }
-                    trafficLabel = data.notices.firstOrNull()?.takeIf { valid && it.distanceM < 30_000 }?.text
+                    trafficLabel = when {
+                        !valid -> null
+                        data.offer != null -> "Détour · gain estimé ${data.offer?.gainMinutes} min"
+                        data.delay.seconds >= 60 -> data.delay.label
+                        else -> data.notices.firstOrNull()?.takeIf { it.distanceM < 30_000 }?.text
+                            ?: data.headline.takeIf { data.notices.isEmpty() && (data.deltaS ?: 0) >= 60 }
+                    }
                     val current = deps.navigation.state.value as? NavigationState.Guiding ?: return@collect
                     renderer.setHud(CarHudModel.from(current, toleranceKmh).copy(traffic = trafficLabel))
                 }
@@ -160,7 +167,8 @@ internal class CarGuidanceScreen(
         renderer.setUser(LocationFix(point = p.snapped, bearingDeg = p.bearingDeg, speedMps = g.speedKmh?.let { (it / 3.6).toFloat() }, accuracyM = SNAPPED_ACCURACY_M, timestampMs = deps.clock.nowMs()))
         // Caméra : croisière selon la vitesse, puis glissement vers le cadrage de la manœuvre à son approche (rond-point, sortie).
         val type = route.maneuvers.getOrNull(next)?.type ?: fr.roadly.core.model.ManeuverType.CONTINUE
-        val camera = CarCameraPolicy.guidance(g.speedKmh, p.distanceToNextManeuverM, type, renderer.currentCamera)
+        val camera = CarCameraPolicy.guidance(g.speedKmh, p.distanceToNextManeuverM, type, renderer.currentCamera,
+            complex = g.junction?.phase?.visible == true)
         renderer.setSpeed(g.speedKmh)
         renderer.follow(p.snapped, bearing, FollowProfile.GUIDANCE, camera)
         renderer.setHud(hud.copy(traffic = trafficLabel.takeUnless { g.gpsLost || g.rerouting }))
@@ -171,7 +179,7 @@ internal class CarGuidanceScreen(
         is NavigationState.Guiding -> {
             val model = CarGuidanceMapper.map(s)
             listOf(
-                "g", m, model?.current, model?.next, model?.rerouting, model?.gpsLost, model?.lanes, model?.junction, homeKnown,
+                "g", m, s.detour, model?.current, model?.next, model?.rerouting, model?.gpsLost, model?.lanes, model?.junction, homeKnown,
                 model?.let { CarDistances.maneuver(it.distanceToCurrentM) }, model?.let { CarDistances.remaining(it.remainingDistanceM) },
                 model?.let { it.etaEpochMs / 60_000 }, model?.let { (it.remainingDurationS / 60).toLong() },
             )
@@ -221,6 +229,11 @@ internal class CarGuidanceScreen(
     /** Voix, retour au domicile en un appui (s'il est défini et n'est pas déjà la destination), arrêt. */
     private fun guidanceActions(): ActionStrip = ActionStrip.Builder()
         .addAction(CarActions.icon(if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp) { deps.navigation.setMuted(!muted) })
+        .apply {
+            if ((state as? NavigationState.Guiding)?.detour != null) {
+                addAction(CarActions.icon(Icons.Default.AltRoute) { deps.navigation.answerDetour(true) })
+            }
+        }
         .apply { if (homeKnown) addAction(CarActions.icon(Icons.Default.Home) { goHome() }) }
         .addAction(CarActions.text(carContext, R.string.car_stop) { deps.guidance.stop() })
         .build()

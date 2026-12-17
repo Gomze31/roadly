@@ -18,6 +18,8 @@ sealed interface VoiceIntent {
     data class Navigate(val target: Target) : VoiceIntent
     data object StopGuidance : VoiceIntent
     data class Avoid(val option: AvoidOption, val enabled: Boolean) : VoiceIntent
+    data object Traffic : VoiceIntent
+    data class Detour(val accept: Boolean) : VoiceIntent
     data object ArrivalTime : VoiceIntent
     data object Remaining : VoiceIntent
     data object NextInstruction : VoiceIntent
@@ -48,6 +50,9 @@ object VoiceCommandParser {
         if (Regex("""\b(aide|que (puis je|peux tu|est ce que je peux) dire|qu est ce que (je peux|tu sais) (dire|faire)|commandes)\b""").containsMatchIn(t)) return VoiceIntent.Help
 
         // Avant « éviter » et « signaler » : « y a-t-il un péage ? » n'est pas un ordre, « y a-t-il des zones de danger ? » n'est pas un signalement.
+        if (t in setOf("accepte le detour", "accepter le detour", "prends le detour", "prendre le detour")) return VoiceIntent.Detour(true)
+        if (t in setOf("refuse le detour", "garde mon trajet", "garde cet itineraire")) return VoiceIntent.Detour(false)
+        if (t in setOf("trafic", "info trafic", "etat du trafic", "quel est le trafic", "combien de retard", "quel retard", "quel est mon retard", "y a t il des bouchons")) return VoiceIntent.Traffic
         routeQuestion(t)?.let { return it }
         avoid(t)?.let { return it }
         report(t)?.let { return it }

@@ -18,13 +18,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import fr.roadly.core.designsystem.theme.LocalRoadlyColors
 import fr.roadly.core.designsystem.theme.NavDigits
 import fr.roadly.core.designsystem.theme.Overline
 import fr.roadly.core.designsystem.theme.RoadlyShapes
@@ -44,8 +44,7 @@ import fr.roadly.core.model.ManeuverType
  * - la route (`exitBranch`, p. ex. « A62 ») ;
  * - jusqu'à 2 directions ;
  * - les voies conseillées dessous (D4).
- * Couleurs : fond `brand` plein (`brandSoft`, translucide, n'assure pas le contraste sur la carte claire) et texte `onBrandAuto`
- * (blanc, ou sombre sur les teintes claires du cockpit : 3:1 au moins) ; pastille `onBrandAuto` / texte `brand` ; route bordée `onBrandAuto`.
+ * Fond bleu et cartouche rouge pour une référence autoroutière, vert sinon.
  */
 @Composable
 fun ExitSignPanel(
@@ -58,16 +57,17 @@ fun ExitSignPanel(
     isNext: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val c = LocalRoadlyColors.current
-    val ink = c.onBrandAuto
+    val motorway = branch?.trim()?.matches(Regex("""(?i)A\s*\d+[a-z]?""")) == true
+    val board = if (motorway) Color(0xFF064B99) else Color(0xFF006849)
+    val ink = Color.White
     val towardLines = remember(toward) { signTowardLines(toward) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(RoadlySpacing.s)) {
         Column(
             Modifier.fillMaxWidth()
-                .softShadow(RoadlyShapes.Panel, c.brand, 10.dp)
+                .softShadow(RoadlyShapes.Panel, board, 10.dp)
                 .clip(RoadlyShapes.Panel)
-                .background(c.brand)
-                .border(1.dp, c.glassBorder, RoadlyShapes.Panel)
+                .background(board)
+                .border(2.dp, ink, RoadlyShapes.Panel)
                 .padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -83,11 +83,11 @@ fun ExitSignPanel(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     exitNumber?.let {
                         Box(Modifier.background(ink, RoadlyShapes.Tile).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                            Text(stringResource(R.string.nav_exit_number, it), style = MaterialTheme.typography.labelLarge, color = c.brand)
+                            Text(stringResource(R.string.nav_exit_number, it), style = MaterialTheme.typography.labelLarge, color = board)
                         }
                     }
                     branch?.let {
-                        Box(Modifier.border(1.5.dp, ink, RoadlyShapes.Tile).padding(horizontal = 8.dp, vertical = 3.dp)) {
+                        Box(Modifier.background(if (motorway) Color(0xFFAA2034) else board, RoadlyShapes.Tile).border(1.5.dp, ink, RoadlyShapes.Tile).padding(horizontal = 8.dp, vertical = 3.dp)) {
                             Text(it, style = MaterialTheme.typography.labelLarge, color = ink)
                         }
                     }

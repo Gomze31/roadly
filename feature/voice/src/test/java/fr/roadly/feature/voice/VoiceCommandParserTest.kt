@@ -8,6 +8,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VoiceCommandParserTest {
+    @Test fun trafficAndDetours() {
+        org.junit.Assert.assertEquals(VoiceIntent.Traffic, VoiceCommandParser.parse("Combien de retard ?"))
+        org.junit.Assert.assertEquals(VoiceIntent.Detour(true), VoiceCommandParser.parse("Accepte le détour"))
+        org.junit.Assert.assertEquals(VoiceIntent.Detour(false), VoiceCommandParser.parse("Garde mon trajet"))
+    }
     private fun p(s: String) = VoiceCommandParser.parse(s)
 
     @Test fun `going home and to work`() {

@@ -433,7 +433,15 @@ class HomeViewModel @Inject constructor(
                     resumePhase.value = ResumePhase.OFFER
                     navigationSession.start(best, p, v, destinationName = last.destinationName)
                 }
-                is Outcome.Failure -> resumePhase.value = ResumePhase.FAILED
+                is Outcome.Failure -> {
+                    val cached = navigationSession.recoverOffline(last, origin, p, v, r.error)
+                    ensureActive()
+                    if (cached == null || navigationSession.state.value !is NavigationState.Idle) resumePhase.value = ResumePhase.FAILED
+                    else {
+                        resumePhase.value = ResumePhase.OFFER
+                        navigationSession.start(cached, p, v, destinationName = last.destinationName)
+                    }
+                }
             }
         }
         return true

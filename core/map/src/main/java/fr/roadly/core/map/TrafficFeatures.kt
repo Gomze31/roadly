@@ -10,7 +10,7 @@ object TrafficFeatures {
         if (points.size < 2 || spans.isEmpty()) return EMPTY
         val cum = DoubleArray(points.size)
         for (i in 1 until points.size) cum[i] = cum[i - 1] + points[i - 1].distanceTo(points[i])
-        val features = spans.mapNotNull { span ->
+        val features = spans.sortedBy { it.level.ordinal }.mapNotNull { span ->
             val line = DangerZoneFeatures.slice(points, cum, span.startM, span.endM)
             if (line.size < 2) return@mapNotNull null
             val coords = line.joinToString(",") { "[${it.lon},${it.lat}]" }

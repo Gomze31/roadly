@@ -58,6 +58,15 @@ class NavigationScreenshots {
 
     @Test fun guidance() = shot("navigation_guidance") { guidanceContent() }
 
+    @Test fun motorwayPanel() = shot("motorway_delay") {
+        Column(Modifier.padding(12.dp).padding(top = 36.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            ExitSignPanel(ManeuverType.EXIT_RIGHT, "31b", "Toulouse-Centre · Blagnac", "A62", emptyList(), "450 m", true)
+            TrafficCard(fr.roadly.core.navigation.RouteTraffic(routeId = "test", delay = fr.roadly.core.navigation.TrafficDelay(480, 4300.0),
+                offer = fr.roadly.core.navigation.DetourOffer(5, 60000, "test"),
+                notices = listOf(fr.roadly.core.navigation.TrafficNotice("Bouchon · A620", 1800.0, fr.roadly.core.model.TrafficLevel.CONGESTED, 1))))
+        }
+    }
+
     @Test fun bannerAtLight() = shot("navigation_banner_at_light") {
         Column(Modifier.padding(12.dp).padding(top = 36.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ManeuverBanner(BannerUi(ManeuverType.TURN_RIGHT, "120 m", "Tournez à droite dans Place du Pont Neuf.", "Place du Pont Neuf", null, null, atTrafficLight = true), Modifier.fillMaxWidth())

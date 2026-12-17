@@ -164,6 +164,10 @@ class NavigationViewModel @Inject constructor(
     }
 
     fun cancelHideZone() { _zoneToHide.value = null }
+    internal val convoy = Convoy(community, viewModelScope)
+    init {
+        viewModelScope.launch { session.state.collect { if (it !is NavigationState.Guiding) convoy.leave() } }
+    }
     val communityEnabled: StateFlow<Boolean> = community.isConfigured.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     /** Signalements autour de la position projetée (toutes les 60 s), affichés sur la carte. */
     private val communityReports = community.pollNearby({ (session.state.value as? NavigationState.Guiding)?.progress?.snapped })
@@ -403,6 +407,9 @@ class NavigationViewModel @Inject constructor(
     }
 
     /** Calcule rapide / court / sans péage depuis la position projetée jusqu'à la destination courante. */
+    fun answerDetour(accept: Boolean) = session.answerDetour(accept)
+    fun setAutomaticDetours(enabled: Boolean) = session.setAutomaticDetours(enabled)
+
     fun loadAlternatives() {
         val g = session.state.value as? NavigationState.Guiding ?: return
         alternativesJob?.cancel()
@@ -420,7 +427,7 @@ class NavigationViewModel @Inject constructor(
                     _alternatives.value = content
                     if (traffic != null && cfg == null) {
                         for (option in r.value) {
-                            val note = fr.roadly.core.navigation.compareTraffic(traffic, option.route.geometry)
+                            val note = fr.roadly.core.navigation.compareTraffic(traffic, option.route)
                             if (_alternatives.value !== content) break
                             content = content.copy(trafficNotes = content.trafficNotes + (option.route.id to note))
                             _alternatives.value = content

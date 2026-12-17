@@ -44,6 +44,7 @@ class NavigationSessionTest {
     private val route = TestRoutes.straight()
     private val tracker = RouteTracker(route)
     private val option = RouteOption(route, "Le plus rapide", 0L, null, sameAsFastest = false)
+    private var speedSource: fr.roadly.core.data.traffic.TrafficSource? = null
     private val requests = mutableListOf<RouteRequest>()
     private var routingResult: Outcome<List<Route>> = Outcome.Success(listOf(TestRoutes.straight("rerouted")))
     private var routeHangs = false
@@ -65,7 +66,7 @@ class NavigationSessionTest {
         val dispatchers = object : DispatcherProvider {
             override val io: CoroutineDispatcher = d; override val default: CoroutineDispatcher = d; override val main: CoroutineDispatcher = d
         }
-        return NavigationSession(location, routing, speedLimits, voice, preferences, service, { testScheduler.currentTime }, NoopVigilanceZoneProvider(), NoopRainProvider(), recorder, dispatchers, backgroundScope)
+        return NavigationSession(location, routing, speedLimits, voice, preferences, service, { testScheduler.currentTime }, NoopVigilanceZoneProvider(), NoopRainProvider(), recorder, dispatchers, backgroundScope, traffic = speedSource)
     }
 
     /** Un écart latéral simulé s'accompagne d'un cap qui s'éloigne du tracé (20°, soit 70° d'écart, B6) ; sinon cap du tracé (90°). */
@@ -84,6 +85,56 @@ class NavigationSessionTest {
         runCurrent()
         assertEquals(listOf("Conduisez vers l'est."), speech.spoken)
         assertEquals(100, speech.volume)
+    }
+
+    private fun measuredSpeeds() = object : fr.roadly.core.data.traffic.TrafficSource {
+        override suspend fun events() = emptyList<fr.roadly.core.data.traffic.TrafficEvent>()
+        override suspend fun speeds(route: List<fr.roadly.core.model.GeoPoint>) = listOf(
+            fr.roadly.core.data.traffic.SpeedSection(600.0, 1300.0, if (route[10] == option.route.geometry[10]) 5.0 else 75.0, 0)
+        )
+    }
+
+    @Test fun `slow traffic adjusts arrival and suggests a fresh detour without switching on its own`() = runTest {
+        speedSource = measuredSpeeds()
+        val path = route.geometry.toMutableList().apply { for (i in 10..15) set(i, TestRoutes.north(get(i), 80.0)) }
+        routingResult = Outcome.Success(listOf(route.copy(id = "new", geometry = path)))
+        val s = session()
+        s.start(option, RoutePreferences(avoidTolls = true)); runCurrent()
+        location.emit(fixAt(0.0)); runCurrent()
+        assertTrue(guiding(s).trafficDelay.seconds > 400)
+        assertEquals(route.durationSeconds + guiding(s).trafficDelay.seconds, guiding(s).etaEpochMs / 1000.0, .1)
+        assertEquals(route.id, guiding(s).route.id)
+        assertTrue(guiding(s).detour != null)
+        assertEquals(1, requests.single().excludePolygons.size)
+        assertTrue(requests.single().preferences.avoidTolls)
+        s.answerDetour(true); runCurrent()
+        assertEquals("new", guiding(s).route.id)
+        assertEquals(2, requests.size)
+        assertEquals(0, guiding(s).trafficDelay.seconds)
+    }
+
+    @Test fun `automatic mode can switch routes without a confirmation and a new trip resets it`() = runTest {
+        speedSource = measuredSpeeds()
+        val path = route.geometry.toMutableList().apply { for (i in 10..15) set(i, TestRoutes.north(get(i), 80.0)) }
+        routingResult = Outcome.Success(listOf(route.copy(id = "new", geometry = path)))
+        val s = session()
+        s.start(option, RoutePreferences()); runCurrent()
+        s.setAutomaticDetours(true); runCurrent()
+        location.emit(fixAt(0.0)); runCurrent()
+        assertEquals("new", guiding(s).route.id)
+        s.start(option, RoutePreferences()); runCurrent()
+        assertFalse(guiding(s).automaticDetours)
+    }
+
+    @Test fun `detour ignored by the routing server never replaces original`() = runTest {
+        speedSource = measuredSpeeds()
+        val s = session()
+        s.start(option, RoutePreferences()); runCurrent()
+        s.setAutomaticDetours(true); runCurrent()
+        location.emit(fixAt(0.0)); runCurrent()
+        assertTrue(requests.isNotEmpty())
+        assertEquals(route.id, guiding(s).route.id)
+        assertEquals(null, guiding(s).detour)
     }
 
     @Test fun `a fix updates progress and ETA`() = runTest {

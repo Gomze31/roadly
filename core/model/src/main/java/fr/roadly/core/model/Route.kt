@@ -26,8 +26,10 @@ fun normalizeSignedDeg(deg: Double): Double {
 enum class LaneDirection { LEFT, SLIGHT_LEFT, STRAIGHT, SLIGHT_RIGHT, RIGHT, UTURN, MERGE_LEFT, MERGE_RIGHT }
 
 /** Une voie à l'approche d'une manœuvre ; [valid] = elle permet la manœuvre ; [active] = voie conseillée par Valhalla (toujours valide). */
+@kotlinx.serialization.Serializable
 data class Lane(val directions: Set<LaneDirection>, val valid: Boolean, val active: Boolean = false)
 
+@kotlinx.serialization.Serializable
 data class Maneuver(
     val type: ManeuverType,
     val instruction: String,
@@ -75,6 +77,7 @@ data class Maneuver(
  * [avoidTunnels] est une exclusion stricte Valhalla (`exclude_tunnels`) : quand aucun chemin n'existe sans tunnel,
  * le calcul est relancé sans l'exclusion (le tunnel est alors inévitable).
  */
+@kotlinx.serialization.Serializable
 data class RoutePreferences(
     val avoidTolls: Boolean = false,
     val avoidHighways: Boolean = false,
@@ -109,6 +112,7 @@ data class RoutePreferences(
 /** Types de voies que l'utilisateur peut faire éviter. */
 enum class RouteAvoid { TOLLS, HIGHWAYS, TUNNELS, FERRIES, UNPAVED }
 
+@kotlinx.serialization.Serializable
 data class Route(
     val id: String,
     val costing: RouteCosting,

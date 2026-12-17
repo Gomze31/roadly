@@ -62,6 +62,16 @@ class VoiceCommandExecutor @Inject constructor(
         is VoiceIntent.Navigate -> navigate(intent.target)
         VoiceIntent.StopGuidance -> if (guiding == null) VoiceReply(VoiceReplies.NOT_GUIDING, ok = false) else { guidance.stop(); VoiceReply(VoiceReplies.STOPPED) }
         is VoiceIntent.Avoid -> avoid(intent)
+        VoiceIntent.Traffic -> guiding?.let { g ->
+            val gap = (g.scheduleDeltaS ?: 0) / 60
+            val elapsed = if (gap > 0) " Vous avez déjà $gap minutes de retard sur le dernier calcul, pauses comprises." else ""
+            val alternative = g.detour?.let { " Un détour pourrait gagner ${it.gainMinutes} minutes." }.orEmpty()
+            VoiceReply("${g.trafficDelay.label.replace("+", "de ")} sur le trajet restant.$elapsed$alternative")
+        } ?: VoiceReply(VoiceReplies.NOT_GUIDING, ok = false)
+        is VoiceIntent.Detour -> if (guiding?.detour == null) VoiceReply("Aucun détour proposé.", ok = false) else {
+            session.answerDetour(intent.accept)
+            VoiceReply(if (intent.accept) "Je vérifie le détour depuis votre position." else "Itinéraire conservé.")
+        }
         VoiceIntent.ArrivalTime -> guiding?.let { VoiceReply(VoiceReplies.arrival(it.etaEpochMs, it.progress.remainingDurationS, ZoneId.systemDefault())) } ?: VoiceReply(VoiceReplies.NOT_GUIDING, ok = false)
         VoiceIntent.Remaining -> guiding?.let { VoiceReply(VoiceReplies.remaining(it.progress.remainingDistanceM, it.progress.remainingDurationS)) } ?: VoiceReply(VoiceReplies.NOT_GUIDING, ok = false)
         VoiceIntent.NextInstruction -> guiding?.let { g ->

@@ -88,6 +88,19 @@ class RouteTracker(private val route: Route) {
     var lastProgress: RouteProgress? = null
         private set
 
+    /** Même profil temporel que progressAt, sans déplacer le suivi GPS. */
+    internal fun plannedSeconds(from: Double, to: Double): Double {
+        var seconds = 0.0
+        for (i in maneuvers.indices) {
+            val a = maneuverStartM[i]
+            val b = maneuverEndM[i]
+            if (a >= to) break
+            if (b <= a || b <= from) continue
+            seconds += maneuvers[i].durationSeconds * (minOf(b, to) - maxOf(a, from)) / (b - a)
+        }
+        return seconds
+    }
+
     fun initialProgress(): RouteProgress = progressAt(0, 0.0, 0.0, pts[0], bearing(pts[0], pts[1]).toFloat(), firstTarget)
 
     fun update(fix: LocationFix): RouteProgress {

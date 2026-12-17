@@ -88,6 +88,7 @@ object GuidanceCameraPolicy {
         if (!input.threeD) return GuidanceCamera(ZOOM_2D + input.zoomOffset, 0.0, bearing, CameraPadding.NONE)
         val approaching = input.approaching ?: isApproaching(input.distanceToManeuverM, input.maneuverType, input.speedKmh)
         val pitch = when {
+            input.junctionWide -> minOf(40.0, input.pitchPreset.degrees)
             input.powerSave -> PITCH_POWER_SAVE
             approaching -> PITCH_APPROACH
             input.buildingsVisible && input.pitchPreset != PitchPreset.LOW && input.speedKmh != null && input.speedKmh < DENSE_CITY_MAX_KMH -> PITCH_DENSE_CITY

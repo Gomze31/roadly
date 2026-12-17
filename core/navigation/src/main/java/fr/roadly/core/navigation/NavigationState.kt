@@ -63,6 +63,11 @@ sealed interface NavigationState {
         val nextAtTrafficLight: Boolean = false,
         /** Profil du tracé en cours (limitations, péages, feux) ; null tant qu'il n'est pas chargé, ou hors ligne. Lu par l'assistant vocal ([RouteOutlook]). */
         val profile: RouteAttributes? = null,
+        val trafficDelay: TrafficDelay = TrafficDelay(),
+        val detour: DetourOffer? = null,
+        val automaticDetours: Boolean = false,
+        val scheduleDeltaS: Int? = null,
+        val usual: UsualJourney? = null,
     ) : NavigationState
 
     data class Arrived(val route: Route, val freeFlowToll: FreeFlowTollTrip? = null) : NavigationState

@@ -1,0 +1,47 @@
+package fr.roadly.core.navigation
+
+import fr.roadly.core.data.traffic.SpeedSection
+import fr.roadly.core.navigation.testing.TestRoutes
+import fr.roadly.core.model.RoutePreferences
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import org.junit.Assert.*
+import org.junit.Test
+
+class TrafficDelayTest {
+    private val route = TestRoutes.straight()
+    private val tracker = RouteTracker(route)
+
+    @Test fun `stale and impossible measurements ignored and overlapping sections counted once`() {
+        val s = SpeedSection(0.0, tracker.totalGeometryM, 18.0, 0)
+        val half = tracker.totalGeometryM / 2
+        val d = estimateTraffic(tracker, listOf(s, s), half, 1)
+        assertEquals(half, d.measuredM, .01)
+        assertEquals(half / 5 - 60, d.seconds.toDouble(), .51)
+        assertEquals(TrafficDelay(), estimateTraffic(tracker, listOf(s), 0.0, 900001))
+        assertEquals(TrafficDelay(), estimateTraffic(tracker, listOf(s.copy(kmh = 0.0)), 0.0, 0))
+    }
+
+    @Test fun `minimum benefit and toll guard`() {
+        assertNull(detourGain(500.0, 321.0, false))
+        assertNull(detourGain(7200.0, 6990.0, false))
+        assertNull(detourGain(500.0, 200.0, true))
+        assertEquals(5, detourGain(500.0, 200.0, false))
+    }
+
+    @Test fun `offline drive round trips and resumes ahead of old departure`() {
+        val drive = SavedDrive(route, RoutePreferences(), null, 123L)
+        assertEquals(drive, Json.decodeFromString<SavedDrive>(Json.encodeToString(drive)))
+        val part = remainingRoute(route, route.geometry[4])!!
+        assertEquals(route.geometry.last(), part.geometry.last())
+        assertEquals(route.geometry[10], part.geometry[part.maneuvers[1].beginShapeIndex])
+        assertTrue(part.durationSeconds < route.durationSeconds)
+        assertNull(remainingRoute(route, TestRoutes.north(route.geometry[4], 150.0)))
+        assertNull(remainingRoute(route, route.geometry.last()))
+    }
+
+    @Test fun `typical duration needs repeated journeys and resists outliers`() {
+        assertNull(typicalDuration(listOf(12L, 24L)))
+        assertEquals(UsualJourney(3, 1200), typicalDuration(listOf(7000L, 1100L, 1200L)))
+    }
+}
