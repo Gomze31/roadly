@@ -9,6 +9,13 @@ import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import fr.roadly.core.navigation.CarRequest
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DirectionsCar
@@ -79,6 +86,7 @@ internal object AndroidAutoProbe {
 internal fun AndroidAutoGroup(carScreen: CarScreenPresence) {
     val visible by carScreen.active.collectAsStateWithLifecycle()
     val directions by carScreen.directions.collectAsStateWithLifecycle()
+    val request by carScreen.request.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val c = LocalRoadlyColors.current
     var facts by remember { mutableStateOf(AndroidAutoProbe.facts(context)) }
@@ -111,6 +119,7 @@ internal fun AndroidAutoGroup(carScreen: CarScreenPresence) {
             divider = false,
         )
     }
+    SteeringWheelDiagnostic(request) { carScreen.received(CarRequest.NONE) }
     SettingsGroup("Android Auto") {
         AndroidAutoReadiness.checks(facts).forEach { check ->
             ListRow(
@@ -137,4 +146,35 @@ internal fun AndroidAutoGroup(carScreen: CarScreenPresence) {
 
 private fun openUrl(context: Context, url: String) {
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+@Composable
+internal fun SteeringWheelDiagnostic(request: CarRequest, onReset: () -> Unit) {
+    val c = LocalRoadlyColors.current
+    SettingsGroup("Commandes au volant") {
+        Column(Modifier.padding(RoadlySpacing.m), verticalArrangement = Arrangement.spacedBy(RoadlySpacing.s)) {
+            Text("Gemini et Android Auto", style = MaterialTheme.typography.titleMedium, color = c.textPrimary,
+                modifier = Modifier.semantics { heading() })
+            Text("À l’arrêt, ouvrez Roadly sur l’écran de la voiture en dernier. Maintenez le bouton vocal du volant jusqu’au signal, puis donnez le numéro, la rue et la ville.",
+                style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
+            Text("« Navigue vers le 10 rue de la Paix à Paris. »", style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
+            Text(when (request) {
+                CarRequest.NONE -> "Aucune commande reçue. Si un autre GPS répond, relancez Roadly depuis Android Auto."
+                CarRequest.RESOLVING -> "Commande reçue. Recherche de l’adresse…"
+                CarRequest.LOCATING -> "Commande reçue. En attente de la position GPS…"
+                CarRequest.ROUTING -> "Commande reçue. Calcul du trajet…"
+                CarRequest.CHOOSE -> "Plusieurs réponses possibles. Choisissez le lieu sur l’écran de la voiture."
+                CarRequest.SEARCH -> "Recherche reçue. Pour démarrer le guidage, dites « Navigue vers »."
+                CarRequest.STARTED -> "Dernière commande reçue. Guidage lancé."
+                CarRequest.ADDED -> "Étape ajoutée au trajet."
+                CarRequest.CONTROL -> "Commande de navigation reçue."
+                CarRequest.UNSUPPORTED -> "Commande reçue mais indisponible en voiture."
+                CarRequest.FAILED -> "Commande reçue sans démarrage du guidage. Vérifiez le GPS, la connexion et l’adresse."
+            }, color = c.textPrimary, style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            if (request != CarRequest.NONE) {
+                GlassButton("Effacer le résultat", onClick = onReset, style = GlassButtonStyle.Secondary)
+            }
+        }
+    }
 }

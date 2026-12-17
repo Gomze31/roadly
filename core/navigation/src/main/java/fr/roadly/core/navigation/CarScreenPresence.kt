@@ -6,6 +6,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** Dernière commande reçue par la session, quelle que soit l’application émettrice. */
+enum class CarRequest {
+    NONE, RESOLVING, CHOOSE, SEARCH, LOCATING, ROUTING, STARTED, ADDED, CONTROL, UNSUPPORTED, FAILED
+}
+
 /** État de transmission à Android Auto. Le véhicule ne confirme pas le rendu. */
 enum class CarDirections { IDLE, WAITING, SENT, INTERRUPTED }
 
@@ -16,6 +21,11 @@ enum class CarDirections { IDLE, WAITING, SENT, INTERRUPTED }
  */
 @Singleton
 class CarScreenPresence @Inject constructor() {
+    // Diagnostic en mémoire, sans texte dicté, coordonnées ni identifiant personnel.
+    private val _request = MutableStateFlow(CarRequest.NONE)
+    val request = _request.asStateFlow()
+    fun received(value: CarRequest) { _request.value = value }
+
     private val _directions = MutableStateFlow(CarDirections.IDLE)
     val directions = _directions.asStateFlow()
     fun report(value: CarDirections) { _directions.value = value }

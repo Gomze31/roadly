@@ -1,6 +1,10 @@
 package fr.roadly.feature.navigation
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -62,7 +66,7 @@ internal fun TrafficCard(
     val c = LocalRoadlyColors.current
     var details by remember { mutableStateOf(false) }
     val first = data.notices.firstOrNull()
-    GlassPanel(Modifier.fillMaxWidth().padding(bottom = 6.dp), contentPadding = 12.dp,
+    GlassPanel(Modifier.fillMaxWidth().padding(bottom = 6.dp).heightIn(min = 48.dp), contentPadding = 12.dp,
         onClick = { details = true }, onClickLabel = "Voir le trafic du trajet") {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -70,7 +74,8 @@ internal fun TrafficCard(
                     ?: if (first == null) c.textSecondary else c.warning
                 Box(Modifier.size(10.dp).background(dot, CircleShape))
                 Text(data.headline, Modifier.weight(1f), color = c.textPrimary, style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    maxLines = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.2f) 2 else 1,
+                    overflow = TextOverflow.Ellipsis)
                 Text(if (data.delay.seconds >= 60) "+${data.delay.minutes} min ›" else "Trafic ›", color = c.textSecondary, style = MaterialTheme.typography.labelLarge)
             }
             TrafficStrip(data)
@@ -86,7 +91,7 @@ internal fun TrafficCard(
     if (details) GlassBottomSheet(onDismiss = { details = false }) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("Trafic sur le trajet", style = MaterialTheme.typography.headlineSmall)
+            Text("Trafic sur le trajet", modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
             Text("Bison Futé · Rennes Métropole / Autoroutes Trafic · Bordeaux Métropole", style = MaterialTheme.typography.bodyMedium)
             if (data.remainingM > 0 && data.spans.isNotEmpty()) {
                 Text("Maintenant → ${Formatters.distance(minOf(30_000.0, data.remainingM))}")
@@ -110,9 +115,11 @@ internal fun TrafficCard(
                 }
                 Text("$label depuis le dernier calcul, pauses comprises.")
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+                value = data.automatic, role = Role.Switch, onValueChange = onAutomatic,
+            ), verticalAlignment = Alignment.CenterVertically) {
                 Text("Détours automatiques pour ce trajet", Modifier.weight(1f))
-                Switch(checked = data.automatic, onCheckedChange = onAutomatic)
+                Switch(checked = data.automatic, onCheckedChange = null)
             }
             Text("Gain estimé d’au moins 3 min et 5 %. Les étapes sont conservées. Sans cette option, Roadly demande votre accord.", style = MaterialTheme.typography.bodySmall)
             Button(onClick = { details = false; onAlternatives() }, modifier = Modifier.fillMaxWidth()) {

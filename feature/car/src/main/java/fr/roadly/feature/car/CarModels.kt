@@ -358,23 +358,33 @@ object CarNavigateIntent {
         if (uri == null || uri.length > MAX_URI || !uri.startsWith("geo:", ignoreCase = true)) return null
         val body = uri.substring(4)
         val coordsPart = body.substringBefore('?').substringBefore(';')
-        val params = body.substringAfter('?', "").split('&').mapNotNull { kv ->
+        val params = parameters(uri)
+        val q = params["q"]?.trim()?.takeIf { it.isNotEmpty() }
+        val coords = coordsPart.split(',')
+        val path = if (coords.size == 2) point(coords[0], coords[1]) else null
+        val destination = path?.takeUnless { it.lat == 0.0 && it.lon == 0.0 }
+        return target(q, destination, params["intent"])
+    }
+
+    internal fun parameters(uri: String): Map<String, String> =
+        uri.substringAfter('?', "").split('&').mapNotNull { kv ->
             val k = kv.substringBefore('=', "")
             if (k.isEmpty()) null else k to decode(kv.substringAfter('=', ""))
         }.toMap()
-        val q = params["q"]?.trim()?.takeIf { it.isNotEmpty() }
+
+    private fun target(q: String?, destination: GeoPoint?, intent: String?): CarNavigateTarget? {
         if (q != null) {
             COORDS_WITH_LABEL.find(q)?.let { m ->
-                val p = point(m.groupValues[1], m.groupValues[2]) ?: return@let
+                val p = point(m.groupValues[1], m.groupValues[2]) ?: return null
+                if (p.lat == 0.0 && p.lon == 0.0) return null
                 return CarNavigateTarget.Coordinates(p, m.groupValues[3].trim().takeIf { it.isNotEmpty() }?.take(MAX_TEXT))
+            }
+            if (destination != null && intent != "add_a_stop") {
+                return CarNavigateTarget.Coordinates(destination, q.take(MAX_TEXT))
             }
             return CarNavigateTarget.Query(q.take(MAX_TEXT))
         }
-        val parts = coordsPart.split(',')
-        if (parts.size < 2) return null
-        val p = point(parts[0], parts[1]) ?: return null
-        if (p.lat == 0.0 && p.lon == 0.0) return null
-        return CarNavigateTarget.Coordinates(p, null)
+        return destination?.let { CarNavigateTarget.Coordinates(it, null) }
     }
 
     private fun point(lat: String, lon: String): GeoPoint? {

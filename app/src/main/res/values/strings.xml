@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Roadly</string>
+    <string name="app_name_trial" translatable="false">Roadly Essai</string>
     <string name="shortcut_home">Domicile</string>
     <string name="shortcut_home_long">Aller au domicile</string>
     <string name="shortcut_work">Travail</string>

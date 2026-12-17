@@ -18,6 +18,8 @@ import fr.roadly.core.routing.RouteOption
 import fr.roadly.core.routing.RoutingProvider
 import fr.roadly.core.routing.StopOrdering
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -97,17 +99,20 @@ class GuidanceActions @Inject constructor(
         session.scooterConfig?.let { it.copy(batteryPct = guiding?.scooter?.range?.batteryNowPct ?: it.batteryPct) }
 
     /** Itinéraire le plus rapide depuis la position (projetée si guidage, sinon dernier fix) vers [destination]. */
-    suspend fun startTo(destination: Place): Outcome<RouteOption> {
+    suspend fun startTo(destination: Place, avoid: String = ""): Outcome<RouteOption> {
         // Trottinette ou vélo : ce raccourci (voix, Android Auto) calcule un itinéraire automobile, voies rapides comprises.
         // Il est refusé ; l'itinéraire adapté se calcule depuis l'écran des itinéraires.
         if (lightVehicleMode()) return Outcome.Failure(AppError.Unknown(LIGHT_VEHICLE_REFUSED))
+        val previous = guiding?.route
         val origin = guiding?.progress?.snapped ?: location.lastKnown?.point ?: return Outcome.Failure(AppError.PermissionDenied)
-        val p = prefs.routePreferences.first()
+        val p = prefs.routePreferences.first().withAvoid(avoid)
         val v = vehicles.profile.first()
         // Seul le plus rapide sert ici : une requête `/route`, pas les trois variantes de l'écran de choix.
         return when (val r = alternatives.fastest(origin, destination.point, v, clock.nowMs(), p)) {
             is Outcome.Success -> {
                 val best = r.value
+                currentCoroutineContext().ensureActive()
+                if (guiding?.route !== previous) return Outcome.Failure(AppError.NoResult)
                 start(best, p, v, emptyList(), destination.name)
                 Outcome.Success(best)
             }
@@ -129,7 +134,19 @@ class GuidanceActions @Inject constructor(
 
     suspend fun recalculate(): Outcome<RouteOption> = reroute(remainingStops().map { it.place }, label = null)
 
-    /** Insère [place] dans l'ordre du tracé courant parmi les arrêts restants, puis recalcule. */
+    /** Contraintes de la commande limitées au trajet demandé. */
+    private fun RoutePreferences.withAvoid(avoid: String) = copy(
+        avoidTolls = avoidTolls || 't' in avoid,
+        avoidHighways = avoidHighways || 'h' in avoid,
+        avoidFerries = avoidFerries || 'f' in avoid,
+    )
+
+    suspend fun addNextStop(place: Place, avoid: String): Outcome<RouteOption> {
+        val remaining = remainingStops().map { it.place }
+        if (remaining.size >= StopOrdering.MAX_STOPS) return Outcome.Failure(AppError.Unknown("max_stops"))
+        return reroute(listOf(place) + remaining, "Via ${place.name}", prefs.routePreferences.first().withAvoid(avoid))
+    }
+
     suspend fun addStop(place: Place): Outcome<RouteOption> {
         val g = guiding ?: return Outcome.Failure(AppError.NoResult)
         val current = remainingStops().map { it.place }
@@ -186,6 +203,8 @@ class GuidanceActions @Inject constructor(
                     clock.nowMs() + (route.durationSeconds * 1000).toLong(),
                     v?.let { FuelCostCalculator.estimate(route.distanceMeters, it) }, sameAsFastest = false,
                 )
+                currentCoroutineContext().ensureActive()
+                if (guiding?.route !== g.route) return Outcome.Failure(AppError.NoResult)
                 start(option, p, v, waypoints, scooter = cfg)
                 Outcome.Success(option)
             }

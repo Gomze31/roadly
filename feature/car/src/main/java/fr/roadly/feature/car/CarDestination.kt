@@ -1,0 +1,35 @@
+package fr.roadly.feature.car
+
+import fr.roadly.core.model.Place
+import fr.roadly.core.model.PlaceKind
+import java.text.Normalizer
+import java.util.Locale
+
+/** Correspondance stricte, sans choisir le premier homonyme ni remplacer un numéro par la rue. */
+internal object CarDestination {
+    private val marks = Regex("""\p{M}+""")
+    private val separator = Regex("""[^a-z0-9]+""")
+    private val ignored = setOf("a", "de", "la", "le", "des", "du", "l", "d", "france", "les")
+    private val short = mapOf("av" to "avenue", "bd" to "boulevard", "rte" to "route", "st" to "saint", "ste" to "sainte")
+
+    fun normalize(text: String) = Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD)
+        .replace(marks, "").replace(separator, " ").trim()
+
+    private fun words(text: String) = normalize(text).split(" ").filter { it.isNotBlank() && it !in ignored }
+        .map { short[it] ?: it }.toSet()
+
+    fun resolve(query: String, places: List<Place>): Place? {
+        val wanted = words(query)
+        if (wanted.isEmpty() || wanted.none { word -> word.any(Char::isLetter) }) return null
+        val number = wanted.firstOrNull { it.matches(Regex("""\d{1,4}[a-z]?""")) }
+        val matches = places.filter { p ->
+            val name = words(p.name)
+            val all = name + words(p.address.orEmpty())
+            all.containsAll(wanted) && name.isNotEmpty() &&
+                (number == null || number in name && p.kind == PlaceKind.ADDRESS) &&
+                name.all { it in wanted }
+        }
+        val best = matches.firstOrNull() ?: return null
+        return best.takeIf { matches.all { it.point.distanceTo(best.point) < 35.0 } }
+    }
+}

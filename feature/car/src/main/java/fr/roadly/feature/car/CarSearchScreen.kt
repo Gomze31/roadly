@@ -122,6 +122,8 @@ internal class CarSearchScreen(
     private val renderer: CarMapRenderer,
     initialQuery: String?,
     private val assign: CarSearchAssign? = null,
+    initialResults: List<Place>? = null,
+    private val onDestination: ((Place) -> Unit)? = null,
 ) : Screen(carContext) {
     private val model = CarSearchModel(initialQuery)
     private val gate = CarSearchRenderGate()
@@ -129,7 +131,8 @@ internal class CarSearchScreen(
     private var renderJob: Job? = null
 
     init {
-        if (!initialQuery.isNullOrBlank()) search(initialQuery, 0)
+        if (initialResults != null) model.onResults(initialQuery.orEmpty(), initialResults)
+        else if (!initialQuery.isNullOrBlank()) search(initialQuery, 0)
         lifecycleScope.launch { deps.recents.observe().collect { if (model.onRecents(it.take(MAX_RESULTS))) render() } }
     }
 
@@ -209,6 +212,7 @@ internal class CarSearchScreen(
     }
 
     private fun choose(place: Place) {
+        onDestination?.let { it(place); return }
         lifecycleScope.launch {
             deps.recents.record(place)
             when (assign) {

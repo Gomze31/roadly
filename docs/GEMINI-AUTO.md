@@ -1,0 +1,44 @@
+# Gemini sur Android Auto et Ford SYNC 3
+
+## Essai à l’arrêt
+
+1. Vérifier la présence de **Roadly Essai** dans le lanceur Android Auto. Le paquet de test est `fr.roadly.debug`. Il conserve les données des versions d’essai antérieures et reste séparé du paquet de publication. Les favoris et autorisations des deux applications sont distincts.
+2. Sur le téléphone, ouvrir **Réglages → Android Auto → Commandes au volant** dans cette version. Effacer le résultat précédent si nécessaire. Sur l’écran central de la voiture, ouvrir Roadly Essai en dernier. [Google précise que le dernier GPS lancé reçoit les demandes de navigation dans Android Auto](https://developer.android.com/training/cars/apps/navigation#default-navigation-car-app).
+3. [Maintenir le bouton vocal du volant jusqu’au signal](https://support.google.com/androidauto/answer/6348334?hl=fr). Demander « Navigue vers » avec un numéro, une rue et une commune. Choisir une adresse publique locale facile à vérifier. Attendre la confirmation vocale ou l’apparition du guidage avant tout départ.
+4. Redemander une autre destination. Le trajet précédent est remplacé seulement après calcul. Essayer aussi une étape pendant le guidage, puis l’arrêt. À l’arrêt, contrôler le diagnostic après chaque essai.
+
+| Résultat dans Roadly | Interprétation et vérification |
+|---|---|
+| Aucune commande reçue | Aucun envoi observé dans cette session. Vérifier le GPS lancé en dernier, le bon paquet et l’activation de Gemini. Comparer avec le micro Android Auto sur l’écran central. |
+| Recherche reçue | Android Auto a demandé une recherche. Essayer « Navigue vers » au lieu de « Cherche ». |
+| Choix nécessaire | Confirmer la commune et le numéro. Roadly ne sélectionne pas automatiquement le premier homonyme. |
+| Attente GPS | Vérifier l’autorisation de localisation et la disponibilité d’une position en extérieur. |
+| Échec | Vérifier la connexion, les fournisseurs de géocodage et le routeur. Un échec ne prouve pas une défaillance du bouton du volant. |
+| Guidage lancé | Roadly a reçu une demande et a activé le guidage. Vérifier séparément la carte centrale et le rappel de direction derrière le volant. |
+
+La dernière opération est conservée en mémoire, sans le texte dicté ni la destination dans le diagnostic. Ce statut ne permet pas de reconnaître l’émetteur d’une commande. Les adresses envoyées aux fournisseurs de géocodage et d’itinéraires suivent les règles de confidentialité de Roadly. L’application n’intercepte pas le bouton du volant et ne lit pas l’audio de Gemini.
+
+## Comportement implémenté
+
+La [documentation Google des commandes de navigation](https://developer.android.com/develop/devices/assistant/intents-assistant-nav-app) distingue lancement d’un trajet, recherche et action. Le service traite ces demandes au démarrage et pendant une session active.
+
+- `androidx.car.app.action.NAVIGATE` et `geo:` acceptent coordonnées, libellé et adresse. Une correspondance textuelle stricte, un favori enregistré ou des coordonnées permettent le départ direct. Une recherche incertaine propose les réponses à l’écran. La dernière destination demandée annule la résolution de la précédente.
+- `intent=add_a_stop` place l’arrêt en premier et conserve la destination. Les paramètres `avoid=t`, `h`, `f` concernent respectivement les péages, les autoroutes et les ferries. Ils peuvent se combiner. Les modes de déplacement incompatibles ne déclenchent pas une route automobile.
+- `android.intent.action.VIEW` avec `geo:0,0?q=…` reste une recherche. Les actions `geo.action:` prises en charge sont `mute`, `unmute`, `follow_mode` et `exit_navigation`. Pour les autres, Roadly indique la limite. Aucun partage supplémentaire de métadonnées vocales avec Gemini n’est activé.
+
+## Comparaison des parcours
+
+Comparaison documentaire au 17 décembre 2026. Aucune mesure comparative en conditions de circulation n’a été effectuée.
+
+| Référence | Parcours documenté | Choix retenu ou limite pour Roadly |
+|---|---|---|
+| [Google Maps](https://support.google.com/maps/answer/6041199?hl=fr) | Gemini peut aider pendant le guidage, notamment pour ajouter une étape. | Conserver la destination finale lors d’une demande d’étape et distinguer celle-ci du remplacement du trajet. |
+| [Waze](https://support.google.com/waze/answer/15113302?hl=fr) | Navigation vocale et lieux enregistrés sur Android Auto. | Réutiliser domicile et travail. En leur absence, indiquer le favori à définir. |
+| [Sillaxe](https://play.google.com/store/apps/details?id=app.sillaxe) | Android Auto, assistant vocal et indications sur les combinés compatibles. | Séparer le diagnostic de réception de la commande et celui de transmission des directions. |
+| [Sygic](https://help.sygic.com/hc/en-us/articles/16852998947858-Sygic-on-Android-Auto-is-not-working) | Dépannage de la présence du GPS dans le lanceur et de la connexion. | Nom distinct pour le paquet d’essai et vérification du GPS effectivement ouvert. |
+
+## Validation et limites
+
+Les tests de session injectent les demandes Android dans le service simulé. Le test d’interface rend le diagnostic en 360 dp avec le texte à 130 % et vérifie le bouton d’effacement. Le panneau de trafic a un interrupteur avec libellé et une cible d’au moins 48 dp. Les rendus simulés ne vérifient ni TalkBack sur téléphone, ni la reconnaissance vocale, ni le choix du GPS par Gemini, ni le matériel Ford.
+
+[Les essais en véhicule peuvent exiger une installation de confiance](https://developer.android.com/training/cars/testing). Si la version d’essai n’apparaît pas dans Android Auto après installation de l’APK, la voie prise en charge est le partage interne ou une piste de test Google Play. Une commande envoyée directement à l’activité du téléphone ne valide pas le service Android Auto.

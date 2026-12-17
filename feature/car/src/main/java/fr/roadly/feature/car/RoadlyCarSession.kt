@@ -27,6 +27,13 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import java.util.Locale
+import fr.roadly.core.navigation.CarRequest
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Session Android Auto : une carte (surface de l'hôte), l'accueil en racine, et les écrans de guidage / conduite libre poussés
@@ -41,12 +48,14 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
     private var lastFree: FreeDriveState? = null
 
     override fun onCreateScreen(intent: Intent): Screen {
+        deps.carScreen.received(CarRequest.NONE)
         renderer = CarMapRenderer(carContext)
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(renderer)
         navigationManager = carContext.getCarService(NavigationManager::class.java)
         navigationManager.setNavigationManagerCallback(object : NavigationManagerCallback {
             // L'hôte demande l'arrêt (autre application de navigation lancée, commande vocale) : guidage et conduite libre s'arrêtent.
             override fun onStopNavigation() {
+                requestJob?.cancel()
                 if (deps.navigation.state.value is NavigationState.Guiding) deps.guidance.stop()
                 if (deps.freeDrive.state.value is FreeDriveState.Active) deps.freeDrive.stop()
             }
@@ -89,7 +98,7 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
             deps.location.permissionState.drop(1).collect { if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) startLocationService() }
         }
         val home = CarHomeScreen(carContext, deps, renderer)
-        lifecycleScope.launch(Dispatchers.Main) { handleIntent(intent) }
+        handleIntent(intent)
         return home
     }
 
@@ -157,28 +166,147 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
         }
     }
 
-    /** « Navigue vers » de la voiture : coordonnées → guidage direct ; texte → recherche préremplie. */
+    private var requestJob: Job? = null
+    private val screens get() = carContext.getCarService(androidx.car.app.ScreenManager::class.java)
+
+    private fun message(text: CharSequence) = CarToast.makeText(carContext, text, CarToast.LENGTH_LONG).show()
+
+    private fun fail(text: CharSequence, status: CarRequest = CarRequest.FAILED) {
+        deps.carScreen.received(status)
+        message(text)
+    }
+
+    private fun execute(block: suspend () -> Unit) {
+        requestJob?.cancel()
+        // Différer le premier intent jusqu’à l’installation de l’écran racine par l’hôte.
+        requestJob = lifecycleScope.launch(Dispatchers.Main) {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                fail(carContext.getString(R.string.car_command_failed))
+            }
+        }
+    }
+
     private fun handleIntent(intent: Intent) {
-        if (intent.action != CarContext.ACTION_NAVIGATE) return
-        when (val target = CarNavigateIntent.parse(intent.dataString)) {
-            is CarNavigateTarget.Coordinates -> {
-                val p = target.point
-                val name = target.label ?: carContext.getString(R.string.car_destination)
-                val place = Place(
-                    id = String.format(Locale.ROOT, "geo:%.6f,%.6f", p.lat, p.lon),
-                    name = name, address = null, point = p, kind = PlaceKind.COORDINATES, source = "android-auto",
+        val uri = intent.dataString?.takeIf { it.length <= CarNavigateIntent.MAX_URI } ?: return
+        val view = intent.action == Intent.ACTION_VIEW
+        if (!view && intent.action != CarContext.ACTION_NAVIGATE) return
+        val params = CarNavigateIntent.parameters(uri)
+        if (view && uri.startsWith("geo.action:?")) {
+            val action = params["act"]
+            if (action == "exit_navigation") requestJob?.cancel()
+            deps.carScreen.received(CarRequest.CONTROL)
+            when (action) {
+                "mute", "unmute" -> deps.navigation.setMuted(action == "mute")
+                "exit_navigation" -> {
+                    if (deps.navigation.state.value is NavigationState.Guiding) deps.guidance.stop()
+                    if (deps.freeDrive.state.value is FreeDriveState.Active) deps.freeDrive.stop()
+                }
+                "follow_mode" -> renderer.recenter()
+                else -> fail(carContext.getString(R.string.car_command_unsupported), CarRequest.UNSUPPORTED)
+            }
+            return
+        }
+        val target = CarNavigateIntent.parse(uri) ?: run {
+            if (!view && uri.startsWith("geo:")) deps.carScreen.received(CarRequest.FAILED)
+            return
+        }
+        if (view) {
+            val query = params["q"]?.trim()?.takeIf { it.isNotEmpty() }?.take(CarNavigateIntent.MAX_TEXT) ?: return
+            execute {
+                deps.carScreen.received(CarRequest.SEARCH)
+                screens.popToRoot()
+                screens.push(CarSearchScreen(carContext, deps, renderer, initialQuery = query))
+            }
+            return
+        }
+        val add = params["intent"] == "add_a_stop"
+        val avoid = params["avoid"].orEmpty()
+        execute {
+            if (params["mode"].orEmpty() !in setOf("", "d") ||
+                params["intent"].orEmpty() !in setOf("", "navigation", "add_a_stop") ||
+                avoid.any { it !in "fht" } || deps.guidance.lightVehicleMode()) {
+                fail(carContext.getString(R.string.car_command_unsupported), CarRequest.UNSUPPORTED)
+                return@execute
+            }
+            if (add && deps.navigation.state.value !is NavigationState.Guiding) {
+                fail(carContext.getString(R.string.car_command_no_trip))
+                return@execute
+            }
+            deps.carScreen.received(CarRequest.RESOLVING)
+            val place = when (target) {
+                is CarNavigateTarget.Coordinates -> Place(
+                    id = String.format(Locale.ROOT, "geo:%.6f,%.6f", target.point.lat, target.point.lon),
+                    name = target.label ?: carContext.getString(R.string.car_destination),
+                    address = null, point = target.point, kind = PlaceKind.COORDINATES, source = "android-auto",
                 )
-                lifecycleScope.launch {
-                    val r = deps.guidance.startTo(place)
-                    if (r is Outcome.Failure) CarToast.makeText(carContext, r.error.userMessage(), CarToast.LENGTH_LONG).show()
+                is CarNavigateTarget.Query -> resolve(target.text, add, avoid) ?: return@execute
+            }
+            navigate(place, add, avoid)
+        }
+    }
+
+    private suspend fun resolve(query: String, add: Boolean, avoid: String): Place? {
+        val favorite = when (CarDestination.normalize(query)) {
+            "maison", "domicile", "chez moi", "home" -> deps.favorites.observeHome()
+            "travail", "bureau", "work" -> deps.favorites.observeWork()
+            else -> null
+        }
+        if (favorite != null) {
+            val saved = favorite.first()
+            if (saved == null) fail(carContext.getString(R.string.car_command_favorite_missing))
+            return saved
+        }
+        val answer = withTimeoutOrNull(15_000L) {
+            deps.geocoder.search(query, near = deps.location.lastKnown?.point, limit = 6)
+        } ?: run {
+            fail(carContext.getString(R.string.car_command_failed))
+            return null
+        }
+        currentCoroutineContext().ensureActive()
+        val places = when (answer) {
+            is Outcome.Success -> answer.value.take(6)
+            is Outcome.Failure -> {
+                fail(answer.error.userMessage())
+                return null
+            }
+        }
+        CarDestination.resolve(query, places)?.let { return it }
+        deps.carScreen.received(if (places.isEmpty()) CarRequest.FAILED else CarRequest.CHOOSE)
+        screens.popToRoot()
+        screens.push(CarSearchScreen(carContext, deps, renderer, initialQuery = query, initialResults = places,
+            onDestination = { chosen -> execute { navigate(chosen, add, avoid) } }))
+        return null
+    }
+
+    private suspend fun navigate(place: Place, add: Boolean, avoid: String) {
+        if (deps.navigation.state.value !is NavigationState.Guiding && deps.location.lastKnown == null &&
+            deps.location.permissionState.value == LocationPermissionState.GRANTED) {
+            deps.carScreen.received(CarRequest.LOCATING)
+            if (withTimeoutOrNull(15_000L) { deps.location.fixes.first() } == null) {
+                fail(carContext.getString(R.string.car_gps_lost))
+                return
+            }
+        }
+        deps.carScreen.received(CarRequest.ROUTING)
+        val result = if (add) deps.guidance.addNextStop(place, avoid) else deps.guidance.startTo(place, avoid)
+        currentCoroutineContext().ensureActive()
+        val state = deps.navigation.state.value
+        when {
+            result is Outcome.Failure -> fail(result.error.userMessage())
+            state is NavigationState.Failed -> fail(state.error.userMessage())
+            state is NavigationState.Guiding -> {
+                deps.carScreen.received(if (add) CarRequest.ADDED else CarRequest.STARTED)
+                // Un changement de destination reste Guiding → Guiding et ne repousse pas la carte à lui seul.
+                if (screens.top !is CarGuidanceScreen) {
+                    screens.popToRoot()
+                    screens.push(CarGuidanceScreen(carContext, deps, renderer))
                 }
             }
-            is CarNavigateTarget.Query -> {
-                val sm = carContext.getCarService(androidx.car.app.ScreenManager::class.java)
-                sm.popToRoot()
-                sm.push(CarSearchScreen(carContext, deps, renderer, initialQuery = target.text))
-            }
-            null -> Unit
+            else -> fail(carContext.getString(R.string.car_command_failed))
         }
     }
 }

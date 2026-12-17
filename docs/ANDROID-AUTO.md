@@ -27,7 +27,7 @@ Jamais de type ni de position d'équipement (R413-15, voir `docs/RADAR-SOURCES.m
 
 **Une seule session** : la voiture pilote la même `NavigationSession`, la même `FreeDriveSession` et les mêmes lieux que le téléphone. Un guidage lancé sur l'un s'affiche sur l'autre, l'arrêt aussi. La voix reste celle du téléphone et sort sur les haut-parleurs de la voiture. L'hôte reçoit `navigationStarted` / `navigationEnded` et un `Trip` (combiné d'instruments). Sa demande d'arrêt (`onStopNavigation`, une autre application de navigation démarre) arrête le guidage ou la conduite libre.
 
-**« Navigue vers… »** (Assistant, autres applications) : `geo:lat,lon` ou `geo:0,0?q=lat,lon(nom)` démarre le guidage ; `geo:0,0?q=adresse` ouvre la recherche préremplie.
+**Commande au volant.** Une adresse identifiée sans ambiguïté ou des coordonnées lancent le guidage. Une recherche simple ouvre la liste. Voir [Gemini et les commandes au volant](GEMINI-AUTO.md).
 
 ## 1 bis. Niveau d'API voiture
 

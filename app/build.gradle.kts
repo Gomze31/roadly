@@ -51,6 +51,7 @@ android {
     compileSdk = 36
     defaultConfig {
         applicationId = "fr.roadly"
+        manifestPlaceholders["roadlyLabel"] = "@string/app_name"
         minSdk = 29
         targetSdk = 36
         versionCode = roadlyVersionCode
@@ -80,7 +81,11 @@ android {
             signingConfigs.findByName("roadly")?.let { signingConfig = it }
             // Essai sur un téléphone qui a déjà le Roadly publié, sans la clé de publication : -Proadly.sideBySide=true installe
             // « fr.roadly.debug » à côté, sans toucher à l'application ni à ses données. Jamais par défaut.
-            if ((findProperty("roadly.sideBySide") as String?) == "true") { applicationIdSuffix = ".debug"; versionNameSuffix = "-essai" }
+            if ((findProperty("roadly.sideBySide") as String?) == "true") {
+                applicationIdSuffix = ".debug"
+                versionNameSuffix = "-essai"
+                manifestPlaceholders["roadlyLabel"] = "@string/app_name_trial"
+            }
         }
     }
     compileOptions {

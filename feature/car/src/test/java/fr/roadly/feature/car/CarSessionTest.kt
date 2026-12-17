@@ -17,6 +17,9 @@ import androidx.lifecycle.Lifecycle
 import fr.roadly.core.common.AppError
 import fr.roadly.core.location.LocationPermissionState
 import fr.roadly.core.navigation.NavigationState
+import fr.roadly.core.navigation.CarRequest
+import fr.roadly.core.model.Place
+import fr.roadly.core.model.PlaceKind
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -145,6 +148,117 @@ class CarSessionTest {
         assertEquals(0, w.nav.navigationStartedCount)
         assertEquals(NavigationState.Failed(AppError.PermissionDenied), w.navigation.state.value)
         assertFalse(w.screens.top is CarGuidanceScreen)
+    }
+
+    private fun CarTestWorld.address(index: Int = 16) =
+        Place("test-$index", "10 Rue de la Paix", "31000 Toulouse", route.geometry[index], PlaceKind.ADDRESS, "ban")
+
+    @Test fun `Gemini starts a full spoken address without touching the screen and avoids tolls for this route`() {
+        val w = world()
+        w.location.lastKnown = w.fixAtPoint(0)
+        w.results = listOf(w.address(), w.address(19).copy(address = "75002 Paris"))
+        w.session(navigate("geo:0,0?q=10+rue+de+la+Paix%2C+Toulouse&intent=navigation&mode=d&avoid=tf&entry=assistant"))
+        assertEquals(w.address().point, w.routeRequests.single().destination)
+        assertTrue(w.routeRequests.single().preferences.avoidTolls)
+        assertTrue(w.routeRequests.single().preferences.avoidFerries)
+        assertTrue(w.screens.top is CarGuidanceScreen)
+        assertEquals(CarRequest.STARTED, w.deps.carScreen.request.value)
+    }
+
+    @Test fun `a spoken address replaces active guidance and keeps a single navigation session`() {
+        val w = world()
+        val (session, _) = w.session()
+        w.startGuidance()
+        w.results = listOf(w.address())
+        session.onNewIntent(navigate("geo:0,0?q=10+rue+de+la+paix+%C3%A0+toulouse"))
+        w.idle()
+        assertEquals(w.address().point, w.routeRequests.single().destination)
+        assertEquals(1, w.nav.navigationStartedCount)
+        assertEquals(w.address().name, w.guidance.destinationName)
+        assertTrue(w.screens.top is CarGuidanceScreen)
+    }
+
+    @Test fun `Gemini add stop uses address rather than current coordinates and retains destination`() {
+        val w = world()
+        val (session, _) = w.session()
+        w.startGuidance()
+        w.results = listOf(w.address())
+        session.onNewIntent(navigate("geo:48.85,2.3?q=10+rue+de+la+paix+Toulouse&intent=add_a_stop"))
+        w.idle()
+        assertEquals(listOf(w.address().point), w.routeRequests.single().waypoints)
+        assertEquals(w.route.geometry.last(), w.routeRequests.single().destination)
+        assertEquals(CarRequest.ADDED, w.deps.carScreen.request.value)
+    }
+
+    @Test fun `homonyms and missing street numbers never select the first hit`() {
+        val w = world()
+        w.location.lastKnown = w.fixAtPoint(0)
+        w.results = listOf(w.address(), w.address(19).copy(address = "75002 Paris"))
+        val (session, _) = w.session(navigate("geo:0,0?q=10+rue+de+la+paix"))
+        assertTrue(w.screens.top is CarSearchScreen)
+        assertEquals(CarRequest.CHOOSE, w.deps.carScreen.request.value)
+        w.results = listOf(w.address().copy(kind = PlaceKind.STREET, name = "Rue de la Paix"))
+        session.onNewIntent(navigate("geo:0,0?q=10+rue+de+la+paix+%C3%A0+toulouse"))
+        w.idle()
+        assertTrue(w.routeRequests.isEmpty())
+        assertEquals(2, w.searches.size)
+    }
+
+    @Test fun `a new destination cancels a pending search and the first GPS fix releases navigation`() {
+        val w = world()
+        w.delayedQuery = "Toulouse"
+        val (session, _) = w.session(navigate("geo:0,0?q=Toulouse"))
+        assertEquals(CarRequest.RESOLVING, w.deps.carScreen.request.value)
+        session.onNewIntent(navigate("geo:48.85,2.32?q=Destination"))
+        w.idle()
+        assertEquals(CarRequest.LOCATING, w.deps.carScreen.request.value)
+        w.emit(w.fixAtPoint(0))
+        assertEquals(2.32, w.routeRequests.single().destination.lon, .00001)
+        assertEquals("Destination", w.guidance.destinationName)
+    }
+
+    @Test fun `search only commands controls and a saved favorite stay distinct`() {
+        val w = world()
+        w.location.lastKnown = w.fixAtPoint(0)
+        w.home.value = w.address()
+        w.results = listOf(w.address())
+        val (session, _) = w.session(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=10+rue+de+la+paix")))
+        assertTrue(w.screens.top is CarSearchScreen)
+        assertTrue(w.routeRequests.isEmpty())
+        session.onNewIntent(navigate("geo:0,0?q=domicile"))
+        w.idle()
+        assertTrue(w.screens.top is CarGuidanceScreen)
+        assertEquals(w.home.value!!.point, w.routeRequests.single().destination)
+        session.onNewIntent(Intent(Intent.ACTION_VIEW, Uri.parse("geo.action:?act=mute")))
+        assertTrue(w.navigation.muted.value)
+        session.onNewIntent(Intent(Intent.ACTION_VIEW, Uri.parse("geo.action:?act=exit_navigation")))
+        w.idle()
+        assertEquals(NavigationState.Idle, w.navigation.state.value)
+    }
+
+    @Test fun `a French civic address resolves among similar results without picking a different house`() {
+        val w = world()
+        val correct = w.address().copy(address = "75002 Paris")
+        val results = listOf(
+            w.address(19).copy(address = "95240 Cormeilles-en-Parisis"),
+            w.address(6).copy(name = "10 Rue d’Aix", address = "75010 Paris"),
+            w.address(4).copy(name = "10 bis Rue de la Paix", address = "75002 Paris"),
+            correct,
+        )
+        assertEquals(correct, CarDestination.resolve("10 rue de la Paix à Paris", results))
+        assertEquals(null, CarDestination.resolve("12 rue de la Paix à Paris", results))
+        assertEquals(null, CarDestination.resolve("10", results))
+    }
+
+    @Test fun `asking for a stop without guidance or a walking route cannot start car navigation`() {
+        val w = world()
+        w.location.lastKnown = w.fixAtPoint(0)
+        val (session, _) = w.session(navigate("geo:48.85,2.32?intent=add_a_stop"))
+        assertEquals(CarRequest.FAILED, w.deps.carScreen.request.value)
+        session.onNewIntent(navigate("geo:48.85,2.32?mode=w"))
+        w.idle()
+        assertEquals(CarRequest.UNSUPPORTED, w.deps.carScreen.request.value)
+        assertTrue(w.routeRequests.isEmpty())
     }
 
     // --- « Navigue vers » ---

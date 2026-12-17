@@ -89,6 +89,8 @@ internal class CarTestWorld(
     val home = MutableStateFlow<Place?>(null)
     val routeRequests = mutableListOf<RouteRequest>()
     val searches = mutableListOf<String>()
+    var results: List<Place> = emptyList()
+    var delayedQuery: String? = null
     private val speech = FakeSpeechService()
     private val clock = NavigationClock { scheduler.currentTime }
 
@@ -139,7 +141,8 @@ internal class CarTestWorld(
         override val id = "fake"
         override suspend fun search(query: String, near: GeoPoint?, limit: Int): Outcome<List<Place>> {
             searches += query
-            return Outcome.Success(emptyList())
+            if (query == delayedQuery) kotlinx.coroutines.awaitCancellation()
+            return Outcome.Success(results)
         }
         override suspend fun reverse(point: GeoPoint): Outcome<Place?> = Outcome.Success(null)
     }

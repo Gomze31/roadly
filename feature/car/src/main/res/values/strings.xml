@@ -67,4 +67,8 @@
         <item quantity="one">⚠ %1$d incident</item>
         <item quantity="other">⚠ %1$d incidents</item>
     </plurals>
+    <string name="car_command_failed">Impossible de lancer le guidage. Réessayez.</string>
+    <string name="car_command_unsupported">Cette commande est indisponible dans Roadly en voiture.</string>
+    <string name="car_command_no_trip">Démarrez un guidage avant d’ajouter une étape.</string>
+    <string name="car_command_favorite_missing">Enregistrez ce favori dans Roadly avant de l’utiliser.</string>
 </resources>
