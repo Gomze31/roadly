@@ -41,7 +41,8 @@ distance et la vitesse.
 | Open-Meteo | dernière position connue | pluie, température |
 | Prix des carburants (data.economie.gouv.fr) | cercles autour de soi ou le long du tracé | stations-service |
 | Base nationale des points de recharge (data.gouv.fr) | zones le long du tracé | bornes rapides (voiture électrique) |
-| Bison Futé, base des ZFE | rien : fichiers nationaux téléchargés | incidents, ZFE |
+| Bison Futé, base des ZFE | fichiers nationaux téléchargés | incidents, ZFE |
+| Bison Futé Traficolor | adresse IP et flux régionaux demandés selon les tronçons traversés. Les coordonnées et le tracé restent sur le téléphone pour cette comparaison | circulation mesurée pendant le guidage et comparaison des variantes |
 | GitHub | rien de votre position ; votre adresse IP | recherche et téléchargement des mises à jour |
 | Service communautaire | position d'un signalement, zone de 0,1° autour de soi, identifiant d'appareil aléatoire | **seulement si vous le configurez** ; aucun n'est configuré par défaut |
 

@@ -47,6 +47,14 @@ internal class CarMapRenderer(private val carContext: CarContext) : SurfaceCallb
     private var routes: List<Route> = emptyList()
     private var activeRouteId: String? = null
     private var traversed: Pair<Int, GeoPoint?>? = null
+    private var trafficJson = fr.roadly.core.map.TrafficFeatures.EMPTY
+
+    fun setTraffic(json: String) {
+        if (trafficJson == json) return
+        trafficJson = json
+        host?.controller?.setTraffic(json)
+    }
+
     private var arrow: String = ManeuverArrowBuilder.EMPTY
     private var dangerSpans: List<DangerZoneSpan> = emptyList()
     private var danger: String = DangerZoneFeatures.EMPTY
@@ -116,6 +124,7 @@ internal class CarMapRenderer(private val carContext: CarContext) : SurfaceCallb
     }
 
     fun clearRoutes() {
+        setTraffic(fr.roadly.core.map.TrafficFeatures.EMPTY)
         setDangerZones(emptyList())
         setRoutes(emptyList(), null)
         setManeuverArrow(ManeuverArrowBuilder.EMPTY)
@@ -226,6 +235,7 @@ internal class CarMapRenderer(private val carContext: CarContext) : SurfaceCallb
         h.controller.setRoutes(routes, activeRouteId)
         h.controller.setMarkers(destinationMarkers())
         setTraversed(traversed?.first, traversed?.second)
+        h.controller.setTraffic(trafficJson)
         h.controller.setManeuverArrow(arrow)
         h.controller.setDangerZones(danger)
         h.controller.setUserLocation(user, 0)

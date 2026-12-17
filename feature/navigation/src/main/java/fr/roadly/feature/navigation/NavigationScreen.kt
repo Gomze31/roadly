@@ -190,6 +190,7 @@ private fun NavigationContent(
     LaunchedEffect(c.routeActive, c.routeInactive, c.routeCasing) { map.setRouteColors(c.routeActive.toHex(), c.routeInactive.toHex(), c.routeCasing.toHex()) }
     LaunchedEffect(state.phase) { if (state.phase == NavigationPhase.IDLE) onExit() }
     val route = state.route
+    TrafficOverlay(vm, map, route)
     LaunchedEffect(route?.id) {
         if (route != null) {
             map.setRoutes(listOf(route), route.id)
@@ -570,6 +571,7 @@ private fun BottomBlock(state: NavigationUiState, vm: NavigationViewModel, onCha
                         )
                     }
                 }
+                if (!vm.scooterMode && !vm.bicycleMode) TrafficPanel(vm, landscape, expanded)
                 recenterIn?.let { RecenterCountdownPill(it, onCancel = vm::cancelAutoRecenter) }
                 NavigationBottomPanel(
                     state = state, expanded = expanded, destinationName = destination,
@@ -607,7 +609,7 @@ internal fun horizonVisible(state: NavigationUiState, landscape: Boolean, panelE
     return hasItems && !positionUncertain(state) && secondaryInfoVisible(state) && bannerSign(state) == null && !(landscape && (state.showLanes || panelExpanded))
 }
 
-/** Horizon : manœuvres et arrivée (Valhalla), virages (géométrie) et zones de vigilance (base officielle) ; pas de trafic (⛔ source). */
+/** Horizon : manœuvres et arrivée (Valhalla), virages (géométrie) et zones de vigilance (base officielle) et signalements. */
 @Composable
 private fun horizonItems(state: NavigationUiState): List<HorizonItem> {
     // Les deux prochaines manœuvres seulement : au-delà, les épingles s'empilent au bout du ruban sans rien dire d'utile.

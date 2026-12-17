@@ -140,13 +140,16 @@ object TrafficOnRoute {
         }.sortedBy { it.alongM }
     }
 
-    private data class Projection(val alongM: Double, val offsetM: Double, val point: GeoPoint, val segment: Int)
+    internal data class Projection(val alongM: Double, val offsetM: Double, val point: GeoPoint, val segment: Int)
 
-    private fun project(route: List<GeoPoint>, cum: DoubleArray, p: GeoPoint): Projection {
+    internal fun project(route: List<GeoPoint>, cum: DoubleArray, p: GeoPoint): Projection {
         var best = Projection(0.0, Double.MAX_VALUE, route[0], 0)
         val k = cos(Math.toRadians(p.lat))
         for (i in 0 until route.size - 1) {
             val a = route[i]; val b = route[i + 1]
+            // Hors du couloir de 60 m, éviter les calculs trigonométriques sur les longs trajets.
+            if (p.lat < minOf(a.lat, b.lat) - .001 || p.lat > maxOf(a.lat, b.lat) + .001 ||
+                p.lon < minOf(a.lon, b.lon) - .001 / k || p.lon > maxOf(a.lon, b.lon) + .001 / k) continue
             val ax = a.lon * k; val ay = a.lat; val bx = b.lon * k; val by = b.lat; val px = p.lon * k; val py = p.lat
             val dx = bx - ax; val dy = by - ay
             val len2 = dx * dx + dy * dy

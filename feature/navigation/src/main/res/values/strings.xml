@@ -125,7 +125,7 @@
     <string name="alt_loading">Calcul depuis votre position…</string>
     <string name="alt_arrival">Arrivée %1$s</string>
     <string name="alt_toll">péage</string>
-    <string name="alt_note">Calculé depuis votre position actuelle, sans trafic. Choisir un itinéraire relance le guidage dessus.</string>
+    <string name="alt_note">Les durées depuis votre position ne tiennent pas compte du trafic. Les mesures couvrent seulement certaines portions.</string>
     <string name="alt_keep">Garder l\'itinéraire actuel</string>
     <string name="alt_add_stop">Ajouter un arrêt</string>
     <string name="nav_zone_false_alarm">Fausse alerte ?</string>

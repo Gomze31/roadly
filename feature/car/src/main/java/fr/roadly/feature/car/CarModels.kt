@@ -28,6 +28,7 @@ data class CarHudModel(
     val nextLimitDistanceM: Int? = null,
     /** Nom de la voie suivie (conduite libre) ; null en guidage, où la carte de l'hôte porte déjà les noms. */
     val roadName: String? = null,
+    val traffic: String? = null,
 ) {
     companion object {
         val EMPTY = CarHudModel(null, null, false, null)

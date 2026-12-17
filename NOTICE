@@ -32,6 +32,9 @@ distribue l'application ; elle est affichée dans Réglages › À propos et sur
 - Adresses : Base Adresse Nationale, service de géocodage de la Géoplateforme (IGN), Licence Ouverte 2.0.
 - Photos aériennes : IGN – Géoplateforme, Licence Ouverte 2.0.
 - Incidents de circulation : Bison Futé, données publiques.
+- Traficolor et référentiel des stations de comptage (refDir.csv, extrait du 17 décembre 2026).
+  Bison Futé / Point d’accès national transport.data.gouv.fr, Licence Ouverte 2.0.
+  https://transport.data.gouv.fr/datasets/etat-de-circulation-en-temps-reel-sur-le-reseau-national-routier-non-concede
 - Zones à faibles émissions, prix des carburants, points de recharge, équipements de contrôle routier : données publiques
   de l'État, Licence Ouverte 2.0.
 - Météo : Open-Meteo, CC BY 4.0.

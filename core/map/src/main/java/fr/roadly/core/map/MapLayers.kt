@@ -14,6 +14,8 @@ import kotlinx.serialization.json.putJsonObject
 
 /** Identifiants des sources, calques et images ajoutés au style par Roadly. */
 internal object MapIds {
+    const val SRC_FLOW = "roadly-traffic-flow"
+    const val LYR_FLOW = "roadly-traffic-flow-line"
     const val SRC_USER = "roadly-user"
     const val SRC_ROUTES = "roadly-routes"
     const val SRC_MARKERS = "roadly-markers"

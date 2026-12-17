@@ -1,5 +1,7 @@
 package fr.roadly.feature.navigation
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,7 +35,7 @@ import java.time.ZoneId
 fun AlternativesSheet(ui: AlternativesUi, onSelect: (RouteOption) -> Unit, onRetry: () -> Unit, onDismiss: () -> Unit, onAddStop: () -> Unit = {}) {
     val c = LocalRoadlyColors.current
     GlassBottomSheet(onDismiss = onDismiss) {
-        Column(Modifier.padding(horizontal = RoadlySpacing.l).padding(bottom = RoadlySpacing.l).navigationBarsPadding()) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = RoadlySpacing.l).padding(bottom = RoadlySpacing.l).navigationBarsPadding()) {
             OverlineText(stringResource(R.string.alt_overline))
             Spacer(Modifier.height(4.dp))
             Text(stringResource(R.string.alt_title), style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
@@ -53,6 +55,10 @@ fun AlternativesSheet(ui: AlternativesUi, onSelect: (RouteOption) -> Unit, onRet
                             onClick = { onSelect(o) },
                             note = stringResource(R.string.alt_arrival, Formatters.clockTime(o.arrivalEpochMs, zone)) + if (o.route.hasToll) " · " + stringResource(R.string.alt_toll) else "",
                         )
+                        ui.trafficNotes[o.route.id]?.let { note ->
+                            Text(note, style = MaterialTheme.typography.bodySmall, color = c.textSecondary,
+                                modifier = Modifier.padding(bottom = RoadlySpacing.s))
+                        }
                     }
                     Spacer(Modifier.height(RoadlySpacing.s))
                     Text(stringResource(R.string.alt_note), style = MaterialTheme.typography.bodySmall, color = c.textTertiary)

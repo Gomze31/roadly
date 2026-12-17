@@ -55,8 +55,21 @@ internal class CarHudView(context: Context) : View(context) {
         val zoneBottom = model.zone?.let { drawZone(canvas, it, a, margin) }
         // Signal perdu : dit en haut de la zone libre, sous la pastille de zone s'il y en a une (la vitesse, elle, disparaît).
         if (model.gpsLost) drawGpsLost(canvas, a, (zoneBottom ?: a.top.toFloat()) + margin)
+        if (!model.gpsLost && model.zone == null) model.traffic?.let { drawTraffic(canvas, it, a, margin) }
         val availableStart = drawSpeed(canvas, a, margin)
         model.roadName?.let { drawRoadName(canvas, it, a, margin, availableStart) }
+    }
+
+    private fun drawTraffic(canvas: Canvas, label: String, area: SurfaceArea, margin: Float) {
+        val max = area.width - 4 * margin
+        if (max < 100 * dp || area.height < 155 * dp) return
+        val text = android.text.TextUtils.ellipsize(label, android.text.TextPaint(title), max, android.text.TextUtils.TruncateAt.END).toString()
+        val half = title.measureText(text) / 2 + margin
+        val y = area.top + margin
+        rect.set(area.centerX - half, y, area.centerX + half, y + title.textSize + 20 * dp)
+        fill.color = PANEL
+        canvas.drawRoundRect(rect, 15 * dp, 15 * dp, fill)
+        canvas.drawText(text, rect.left + margin, rect.centerY() - (title.ascent() + title.descent()) / 2, title)
     }
 
     /** Pastille « Signal GPS perdu », centrée, dont le haut est à [top]. */

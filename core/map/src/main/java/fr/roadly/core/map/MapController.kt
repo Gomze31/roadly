@@ -101,6 +101,7 @@ class MapController(internal val context: Context) {
     private var arrowColorBody = "#FFFFFF"
     private var arrowColorCasing = "#14171A"
     private var lastArrow: String = ManeuverArrowBuilder.EMPTY
+    private var lastFlow = DangerZoneFeatures.EMPTY
     private var lastDanger: String = DangerZoneFeatures.EMPTY
     private var overlayScale = 1f
     private var lastZfe: String = ZfeFeatures.EMPTY
@@ -239,6 +240,7 @@ class MapController(internal val context: Context) {
         style.addImage(MapIds.IMG_REPORT, drawableToBitmap(R.drawable.ic_report))
         style.addImage(MapIds.IMG_ARROW_HEAD, drawableToBitmap(R.drawable.ic_arrow_head))
         style.addSource(GeoJsonSource(MapIds.SRC_ARROW))
+        style.addSource(GeoJsonSource(MapIds.SRC_FLOW))
         style.addSource(GeoJsonSource(MapIds.SRC_DANGER))
         style.addSource(GeoJsonSource(MapIds.SRC_ZFE))
         style.addSource(GeoJsonSource(MapIds.SRC_REPORTS))
@@ -270,6 +272,9 @@ class MapController(internal val context: Context) {
         style.addLayer(LineLayer(MapIds.LYR_ROUTE_ACTIVE, MapIds.SRC_ROUTES).withProperties(
             lineColor(routeColorActive), lineWidth(6f * s), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
         ).withFilter(eq(get("active"), literal(true))))
+        style.addLayer(LineLayer(MapIds.LYR_FLOW, MapIds.SRC_FLOW).withProperties(
+            lineColor(toColor(get("color"))), lineWidth(6f * s), lineCap(Property.LINE_CAP_BUTT), lineJoin(Property.LINE_JOIN_ROUND),
+        ))
         // Mode trottinette : tracé coloré par type de voie (piste, bande, voie verte, route partagée, chemin), puis vigilance en pointillés.
         RouteDisplayGroup.entries.filter { it != RouteDisplayGroup.CAUTION }.forEach { g ->
             style.addLayer(LineLayer(MapIds.LYR_SCOOTER_PREFIX + g.key, MapIds.SRC_SCOOTER).withProperties(
@@ -358,6 +363,7 @@ class MapController(internal val context: Context) {
         style.getSourceAs<GeoJsonSource>(MapIds.SRC_MARKERS)?.setGeoJson(PointFeatureBuilder.markers(lastMarkers))
         style.getSourceAs<GeoJsonSource>(MapIds.SRC_REPORTS)?.setGeoJson(PointFeatureBuilder.reports(lastReports))
         style.getSourceAs<GeoJsonSource>(MapIds.SRC_ARROW)?.setGeoJson(lastArrow)
+        style.getSourceAs<GeoJsonSource>(MapIds.SRC_FLOW)?.setGeoJson(lastFlow)
         style.getSourceAs<GeoJsonSource>(MapIds.SRC_DANGER)?.setGeoJson(lastDanger)
         style.getSourceAs<GeoJsonSource>(MapIds.SRC_ZFE)?.setGeoJson(lastZfe)
         applyRouteColors(style)
@@ -527,6 +533,12 @@ class MapController(internal val context: Context) {
     }
 
     fun clearManeuverArrow() = setManeuverArrow(ManeuverArrowBuilder.EMPTY)
+
+    fun setTraffic(json: String) {
+        if (lastFlow == json) return
+        lastFlow = json
+        if (styleReady) map?.style?.getSourceAs<GeoJsonSource>(MapIds.SRC_FLOW)?.setGeoJson(json)
+    }
 
     /** Zones de danger peintes sur le tracé (GeoJSON de [DangerZoneFeatures.build]) ; [DangerZoneFeatures.EMPTY] pour les effacer. */
     fun setDangerZones(geoJson: String) {

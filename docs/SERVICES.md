@@ -22,6 +22,7 @@ chaque service reçoit de l'utilisateur est dans [`../PRIVACY.md`](../PRIVACY.md
 | Open-Meteo | pluie, température | Open-Meteo | CC BY 4.0 | usage non commercial gratuit, quota journalier | appels espacés | oui |
 | Prix des carburants | stations et prix | Ministère de l'Économie | Licence Ouverte 2.0 | non relevée | cache | non (flux public) |
 | Points de recharge (IRVE) | bornes rapides | data.gouv.fr | Licence Ouverte 2.0 | non relevée | cache | non (fichier public) |
+| Bison Futé Traficolor | circulation mesurée | État | Licence Ouverte 2.0 | [Index et limites](TRAFIC.md) | fichiers régionaux téléchargés | non |
 | Bison Futé | incidents | État | données publiques | non relevée | fichier national téléchargé | non |
 | Base des ZFE | zones à faibles émissions | transport.data.gouv.fr | Licence Ouverte 2.0 | non relevée | fichier national téléchargé | non |
 | GitHub | mises à jour | GitHub | sans objet | 60 requêtes/h sans jeton par adresse IP | vérification au plus toutes les 30 min | non |

@@ -42,6 +42,7 @@ class CarScreenshots {
     }
 
     @Test fun hudWithLimitAndZone() = shot("car_hud", CarHudModel(48, 50, false, CarZoneModel(inside = false, distanceM = 650.0, limitKmh = 50, confidence = 90)))
+    @Test fun trafficAhead() = shot("car_traffic", CarHudModel(82, 90, false, null, traffic = "1,8 km · Bouchon · A620"))
     @Test fun hudMotorway() = shot("car_motorway", CarHudModel(128, 130, false, null, nextLimitKmh = 110, nextLimitDistanceM = 350))
     @Test fun hudOverLimit() = shot("car_hud_over", CarHudModel(63, 50, true, null))
     @Test fun hudLimitOnly() = shot("car_hud_limit_only", CarHudModel(null, 90, false, null))

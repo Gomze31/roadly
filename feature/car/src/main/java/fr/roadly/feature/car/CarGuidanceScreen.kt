@@ -15,6 +15,10 @@ import androidx.compose.material.icons.filled.Home
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import fr.roadly.core.map.TrafficFeatures
+import fr.roadly.core.navigation.routeTraffic
+import kotlinx.coroutines.withContext
 import fr.roadly.core.designsystem.component.userMessage
 import fr.roadly.core.map.DangerZoneSpans
 import fr.roadly.core.map.ManeuverArrowBuilder
@@ -51,7 +55,28 @@ internal class CarGuidanceScreen(
             return end.distanceTo(h.point) > HOME_SAME_DESTINATION_M
         }
 
+    private var trafficLabel: String? = null
+
     init {
+        lifecycleScope.launch {
+            lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                var painted: Pair<String?, List<fr.roadly.core.model.TrafficSpan>>? = null
+                routeTraffic(deps.navigation.state, deps.traffic).collect { data ->
+                    val g = deps.navigation.state.value as? NavigationState.Guiding ?: return@collect
+                    val valid = g.route.id == data.routeId && !g.gpsLost && !g.rerouting
+                    val key = data.routeId to if (valid) data.spans else emptyList()
+                    if (key != painted) {
+                        val json = withContext(Dispatchers.Default) { TrafficFeatures.build(g.route.geometry, key.second) }
+                        if (deps.navigation.state.value.let { (it as? NavigationState.Guiding)?.route } != g.route) return@collect
+                        renderer.setTraffic(json)
+                        painted = key
+                    }
+                    trafficLabel = data.notices.firstOrNull()?.takeIf { valid && it.distanceM < 30_000 }?.text
+                    val current = deps.navigation.state.value as? NavigationState.Guiding ?: return@collect
+                    renderer.setHud(CarHudModel.from(current, toleranceKmh).copy(traffic = trafficLabel))
+                }
+            }
+        }
         lifecycleScope.launch(Dispatchers.Main) {
             deps.favorites.observeHome().collect { home = it; update(state, muted, toleranceKmh) }
         }
@@ -62,6 +87,7 @@ internal class CarGuidanceScreen(
                 (state as? NavigationState.Guiding)?.let { drawMap(it, CarHudModel.from(it, toleranceKmh)) } ?: clearStale(state)
             }
             override fun onStop(owner: LifecycleOwner) {
+                trafficLabel = null
                 renderer.clearRoutes()
                 renderer.setHud(CarHudModel.EMPTY)
             }
@@ -98,6 +124,8 @@ internal class CarGuidanceScreen(
      * la dernière position du guidage). Le tracé et le repère d'arrivée restent. LIMITE : la position n'est plus suivie ici.
      */
     private fun clearStale(s: NavigationState) {
+        trafficLabel = null
+        renderer.setTraffic(TrafficFeatures.EMPTY)
         renderer.setHud(CarHudModel.forState(s, toleranceKmh))
         renderer.setUser(null)
         renderer.setManeuverArrow(ManeuverArrowBuilder.EMPTY)
@@ -107,6 +135,10 @@ internal class CarGuidanceScreen(
     private fun drawMap(g: NavigationState.Guiding, hud: CarHudModel) {
         val route = g.route
         if (route.id != shownRouteId) {
+            if (shownRouteId != null) {
+                trafficLabel = null
+                renderer.setTraffic(TrafficFeatures.EMPTY)
+            }
             shownRouteId = route.id
             shownArrowIndex = -1
             renderer.setRoutes(listOf(route), route.id)
@@ -131,7 +163,7 @@ internal class CarGuidanceScreen(
         val camera = CarCameraPolicy.guidance(g.speedKmh, p.distanceToNextManeuverM, type, renderer.currentCamera)
         renderer.setSpeed(g.speedKmh)
         renderer.follow(p.snapped, bearing, FollowProfile.GUIDANCE, camera)
-        renderer.setHud(hud)
+        renderer.setHud(hud.copy(traffic = trafficLabel.takeUnless { g.gpsLost || g.rerouting }))
     }
 
     /** Ce qui change l'affichage du gabarit (distances arrondies comme à l'écran, minute d'arrivée). */

@@ -72,7 +72,11 @@ sealed interface FuelAheadUi {
 sealed interface AlternativesUi {
     data object Hidden : AlternativesUi
     data object Loading : AlternativesUi
-    data class Content(val options: List<RouteOption>, val currentRouteId: String) : AlternativesUi
+    data class Content(
+        val options: List<RouteOption>,
+        val currentRouteId: String,
+        val trafficNotes: Map<String, String> = emptyMap(),
+    ) : AlternativesUi
     data class Error(val error: AppError) : AlternativesUi
 }
 
@@ -164,25 +168,14 @@ class NavigationViewModel @Inject constructor(
     /** Signalements autour de la position projetée (toutes les 60 s), affichés sur la carte. */
     private val communityReports = community.pollNearby({ (session.state.value as? NavigationState.Guiding)?.progress?.snapped })
 
-    /**
-     * Incidents officiels (Bison Futé) sur le tracé courant, dans le sens de circulation, rafraîchis toutes les 5 minutes
-     * pendant le guidage ; montrés comme des signalements (carte, Horizon).
-     */
-    private val officialReports: kotlinx.coroutines.flow.Flow<List<CommunityReport>> = traffic?.let { src ->
-        kotlinx.coroutines.flow.flow {
-            while (true) {
-                val g = session.state.value as? NavigationState.Guiding
-                if (g != null) {
-                    val events = try { src.events() } catch (e: kotlin.coroutines.cancellation.CancellationException) { throw e } catch (e: Exception) { emptyList() }
-                    val now = System.currentTimeMillis()
-                    emit(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                        fr.roadly.core.data.traffic.TrafficOnRoute.along(g.route.geometry, events).map { it.asReport(now) }
-                    })
-                } else emit(emptyList())
-                kotlinx.coroutines.delay(fr.roadly.core.data.traffic.TrafficRepository.MAX_AGE_MS)
-            }
-        }
-    } ?: kotlinx.coroutines.flow.flowOf(emptyList())
+    val routeTraffic = (traffic?.let { fr.roadly.core.navigation.routeTraffic(session.state, it) }
+        ?: kotlinx.coroutines.flow.flowOf(fr.roadly.core.navigation.RouteTraffic()))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, 0), fr.roadly.core.navigation.RouteTraffic())
+
+    private val officialReports = routeTraffic.map { it.hits }.distinctUntilChanged().map { hits ->
+        val now = System.currentTimeMillis()
+        hits.map { it.asReport(now) }
+    }
 
     val reports: StateFlow<List<CommunityReport>> = combine(communityReports, officialReports) { a, b -> a + b }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -422,7 +415,18 @@ class NavigationViewModel @Inject constructor(
                 sc.options(scooterParams(sc, cfg, g.progress.snapped, g.route.geometry.last(), emptyList()))
             } else guidance.alternativesFromHere()
             when (val r = result) {
-                is Outcome.Success -> _alternatives.value = AlternativesUi.Content(r.value, g.route.id)
+                is Outcome.Success -> {
+                    var content = AlternativesUi.Content(r.value, g.route.id)
+                    _alternatives.value = content
+                    if (traffic != null && cfg == null) {
+                        for (option in r.value) {
+                            val note = fr.roadly.core.navigation.compareTraffic(traffic, option.route.geometry)
+                            if (_alternatives.value !== content) break
+                            content = content.copy(trafficNotes = content.trafficNotes + (option.route.id to note))
+                            _alternatives.value = content
+                        }
+                    }
+                }
                 is Outcome.Failure -> _alternatives.value = AlternativesUi.Error(r.error)
             }
         }

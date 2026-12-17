@@ -87,6 +87,14 @@ class NavigationScreenshots {
                         title = "Horizon", modifier = Modifier.weight(1f),
                     )
                 }
+                TrafficCard(fr.roadly.core.navigation.RouteTraffic(routeId = "demo", remainingM = 5300.0,
+                    spans = listOf(
+                        fr.roadly.core.model.TrafficSpan(0.0, 1350.0, "A620", fr.roadly.core.model.TrafficLevel.FREE, 0),
+                        fr.roadly.core.model.TrafficSpan(1350.0, 1800.0, "A620", fr.roadly.core.model.TrafficLevel.HEAVY, 0),
+                        fr.roadly.core.model.TrafficSpan(1800.0, 2900.0, "A620", fr.roadly.core.model.TrafficLevel.CONGESTED, 0),
+                    ), notices = listOf(
+                    fr.roadly.core.navigation.TrafficNotice("Bouchon · A620", 1800.0, fr.roadly.core.model.TrafficLevel.CONGESTED, 0)
+                )))
                 NavigationBottomPanel(state, expanded = false, destinationName = "Capitole de Toulouse", {}, {}, {}, {}, {}, {})
             }
         }
