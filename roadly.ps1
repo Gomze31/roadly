@@ -12,6 +12,7 @@ try {
     $channelName=$Channel.ToLowerInvariant()
     $repo='Gomze31/roadly'
     $sha=git rev-parse HEAD
+    if ($Publish -and $channelName -eq 'trial') {throw 'Publication interdite pour un essai.'}
     $trial=$channelName -eq 'trial'
     $sdk=if($env:ANDROID_HOME){$env:ANDROID_HOME}else{"$env:LOCALAPPDATA/Android/Sdk"}
     $tools=Join-Path $sdk 'build-tools/36.0.0'
@@ -77,4 +78,3 @@ try {
         gh release create "v$name" "$dir/$file" "$dir/update.json" "$dir/SHA256SUMS" -R $repo --target $sha --notes-file "$dir/CHANGELOG.md" --title "Roadly $name" $flags
     }
 } finally {Pop-Location}
-

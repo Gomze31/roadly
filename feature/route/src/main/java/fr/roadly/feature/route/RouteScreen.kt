@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -165,6 +166,7 @@ fun RouteScreen(
     }
     BoxWithConstraints(Modifier.fillMaxSize().then(cancelImmediate)) {
         val landscape = maxWidth > maxHeight
+        val panelLimit = maxHeight * 0.56f
         // Incidents officiels de l'itinéraire choisi sur la carte (icônes des signalements).
         LaunchedEffect((phase as? RouteUiState.Content)?.traffic, (phase as? RouteUiState.Content)?.activeId) {
             val content = phase as? RouteUiState.Content
@@ -187,7 +189,7 @@ fun RouteScreen(
                     // Marges : en-tête en haut, panneau « Votre choix » en bas (portrait) ou à gauche (paysage).
                     with(density) {
                         if (landscape) map.fitBounds(phase.options.flatMap { it.route.geometry }, (maxWidth * 0.5f).roundToPx(), 48.dp.roundToPx(), 48.dp.roundToPx(), 48.dp.roundToPx())
-                        else map.fitBounds(phase.options.flatMap { it.route.geometry }, 80.dp.roundToPx(), 190.dp.roundToPx(), 80.dp.roundToPx(), (if (panelCollapsed) 140 else 470).dp.roundToPx())
+                        else map.fitBounds(phase.options.flatMap { it.route.geometry }, 80.dp.roundToPx(), 190.dp.roundToPx(), 80.dp.roundToPx(), (if (panelCollapsed) 140.dp else panelLimit).roundToPx())
                     }
                 }
                 // Position inconnue : on montre la destination pour que l'utilisateur sache où appuyer longuement.
@@ -242,7 +244,7 @@ fun RouteScreen(
         val panelModifier = if (landscape) {
             Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(0.48f).statusBarsPadding().navigationBarsPadding().padding(RoadlySpacing.screenEdge)
         } else {
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(RoadlySpacing.screenEdge)
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = panelLimit).navigationBarsPadding().padding(RoadlySpacing.screenEdge)
         }
 
         if (!landscape) {
@@ -318,7 +320,8 @@ fun RouteScreen(
             if (landscape) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm)) { panelBody() }
             } else {
-                panelBody()
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm)) { panelBody() }
             }
             if ((phase as? RouteUiState.Content)?.scooter == null && phase is RouteUiState.Content) RollButton(onClick = { onStartNavigation(vm::startGuidance) })
         }

@@ -282,6 +282,7 @@ class AppUpdateController(
 object GitHubErrors {
     fun message(e: fr.roadly.core.common.AppError, hasToken: Boolean): String = when {
         e == GitHubReleaseSource.UNTRUSTED_HOST -> "Adresse de téléchargement refusée : seuls les serveurs GitHub sont acceptés"
+        e == GitHubReleaseSource.EMPTY_CHANNEL -> "Aucune version de ce canal parmi les 20 dernières publications. Essaie le canal Stable."
         e == GitHubReleaseSource.TOO_LARGE -> "Fichier trop volumineux pour une mise à jour de Roadly : rien n'a été téléchargé"
         e is fr.roadly.core.common.AppError.Http && e.code == 404 ->
             if (hasToken) "Aucune release publiée, ou le jeton n'a pas accès à ce dépôt" else "Aucune release trouvée : dépôt privé ? Ajoutez un jeton GitHub (lecture seule)"

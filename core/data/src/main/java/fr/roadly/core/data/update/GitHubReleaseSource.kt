@@ -57,6 +57,7 @@ class GitHubReleaseSource(
         /** Adresse (ou redirection) hors des serveurs GitHub : rien n'est téléchargé. */
         val UNTRUSTED_HOST: AppError = AppError.Parse("hôte de téléchargement non autorisé")
         /** Réponse ou fichier au-delà de la taille maximale. */
+        val EMPTY_CHANNEL: AppError = AppError.Parse("canal sans version")
         val TOO_LARGE: AppError = AppError.Parse("téléchargement trop volumineux")
     }
 
@@ -104,7 +105,8 @@ class GitHubReleaseSource(
         return when (val r = fetchText(request(url.toString(), token, "application/vnd.github+json"))) {
             is Outcome.Success -> (if (channel == ReleaseChannel.STABLE) {
                 AppUpdates.parseRelease(r.value)?.takeIf(channel::accepts)
-            } else AppUpdates.newest(r.value, channel))?.let { Outcome.Success(it) } ?: Outcome.Failure(AppError.Parse("release GitHub"))
+            } else AppUpdates.newest(r.value, channel))?.let { Outcome.Success(it) }
+                ?: Outcome.Failure(if (channel == ReleaseChannel.STABLE) AppError.Parse("release GitHub") else EMPTY_CHANNEL)
             is Outcome.Failure -> r
         }
     }
