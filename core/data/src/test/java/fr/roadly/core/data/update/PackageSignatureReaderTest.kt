@@ -138,4 +138,14 @@ class PackageSignatureReaderTest {
         val verdict = SignerCheck.verdict(reader.installed(), reader.archive(archive(signing(listOf(keyB), history = listOf(keyA, keyB)))), emptySet())
         assertEquals(true, SignerCheck.mayInstall(verdict, emptySet()))
     }
+
+    @Test fun rejectsWrongPackageOrBuildEvenWithMatchingSignature() {
+        val info = packageInfo(signing(listOf(keyA)))
+        val file = tmp.newFile()
+        shadowOf(app.packageManager).setPackageArchiveInfo(file.absolutePath, info)
+        assertNull(reader.archive(file, 303))
+        info.packageName = "fr.example.other"
+        shadowOf(app.packageManager).setPackageArchiveInfo(file.absolutePath, info)
+        assertNull(reader.archive(file))
+    }
 }

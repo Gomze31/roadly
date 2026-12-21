@@ -371,6 +371,7 @@ private fun FeatureCard(icon: ImageVector, title: String, body: String, style: I
 @Composable
 private fun WelcomeContent() {
     Column(verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm)) {
+        fr.roadly.core.designsystem.component.RoadlyMark(Modifier.align(Alignment.CenterHorizontally), size = 64.dp)
         FeatureCard(Icons.Default.Navigation, stringResource(R.string.onboarding_welcome_guidance_title), stringResource(R.string.onboarding_welcome_guidance_body))
         FeatureCard(Icons.Default.Insights, stringResource(R.string.onboarding_welcome_horizon_title), stringResource(R.string.onboarding_welcome_horizon_body))
         FeatureCard(Icons.Default.Shield, stringResource(R.string.onboarding_welcome_vigilance_title), stringResource(R.string.onboarding_welcome_vigilance_body), style = IconTileStyle.Accent)

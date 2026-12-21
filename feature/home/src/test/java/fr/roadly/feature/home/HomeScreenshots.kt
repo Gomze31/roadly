@@ -51,7 +51,7 @@ class HomeScreenshots {
     @Before fun enabled() = assumeTrue(dir != null)
 
     private fun shot(name: String, content: @Composable () -> Unit) {
-        rule.setContent { RoadlyTheme(darkTheme = true) { Box(Modifier.fillMaxSize().background(Color(0xFFE9E5DF))) { content() } } }
+        rule.setContent { RoadlyTheme(darkTheme = name != "home_day", amoled = name == "home_amoled") { Box(Modifier.fillMaxSize().background(Color(0xFFE9E5DF))) { content() } } }
         rule.waitForIdle()
         val view = rule.activity.window.decorView
         val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
@@ -62,6 +62,8 @@ class HomeScreenshots {
 
     @Test @Config(qualifiers = "w360dp-h760dp-xhdpi", fontScale = 1.3f) fun homeSmallLargeFont() = shot("home_360_font130") { homeContent() }
 
+    @Test fun day() = shot("home_day") { homeContent() }
+    @Test fun amoled() = shot("home_amoled") { homeContent() }
     @Test fun home() = shot("home") { homeContent() }
 
     @Composable
@@ -69,8 +71,7 @@ class HomeScreenshots {
         val c = LocalRoadlyColors.current
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.padding(12.dp).padding(top = 36.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                HomeSearchPill({}, {})
-                DepartureCard(null, {})
+                HomeSearchPill({}, {}, {})
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         RoundIconButton(Icons.Default.LocalGasStation, "", {})

@@ -82,12 +82,10 @@ class MainActivity : ComponentActivity() {
             val tint by themeVm.tint.collectAsStateWithLifecycle()
             val p = location.lastKnown?.point
             val isDark = ThemeResolver.isDark(mode, isSystemInDarkTheme(), p?.lat, p?.lon, now)
-            // Interface sombre en permanence (panneaux bleu nuit sur carte claire, comme la référence) ; la carte, elle, suit jour / nuit.
-            // Seul le choix explicite « Clair » rend l'interface claire.
             val pip by inPip.collectAsStateWithLifecycle()
             val aerial by themeVm.mapAerial.collectAsStateWithLifecycle()
             CompositionLocalProvider(LocalPictureInPicture provides pip, fr.roadly.core.map.LocalMapAerial provides fr.roadly.core.map.MapAerialMode(aerial, isDark)) {
-            RoadlyTheme(darkTheme = isDark || mode != fr.roadly.core.data.repository.ThemeMode.LIGHT, tint = tint) {
+            RoadlyTheme(darkTheme = isDark, amoled = mode == fr.roadly.core.data.repository.ThemeMode.AMOLED, tint = tint) {
                 RoadlyNavHost(
                     isDark = isDark,
                     onRequestLocationPermission = { permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) },

@@ -1,5 +1,6 @@
 package fr.roadly.core.data.update
 
+import fr.roadly.core.common.update.ReleaseChannel
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -58,6 +59,13 @@ class DataStoreUpdateSettings @Inject constructor(
     private val store: DataStore<Preferences>,
     private val cipher: KeystoreTokenCipher,
 ) : UpdateSettings {
+    private val kChannel = stringPreferencesKey("update.channel")
+    override val channel = store.data.map { p ->
+        ReleaseChannel.entries.find { it.name == p[kChannel] } ?: ReleaseChannel.STABLE
+    }
+    override suspend fun setChannel(value: ReleaseChannel) {
+        store.edit { it[kChannel] = value.name; it.remove(kLast); it.remove(kSkipped) }
+    }
     private val kRepo = stringPreferencesKey("update.repository")
     private val kToken = stringPreferencesKey("update.token.enc")
     private val kAuto = booleanPreferencesKey("update.auto")

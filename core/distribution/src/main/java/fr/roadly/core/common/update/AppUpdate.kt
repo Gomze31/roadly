@@ -60,7 +60,21 @@ sealed interface UpdateDecision {
     data class Malformed(val reason: String) : UpdateDecision
 }
 
+enum class ReleaseChannel(val label: String) {
+    STABLE("Stable"), BETA("Bêta"), NIGHTLY("Nightly");
+
+    fun accepts(release: GitHubRelease): Boolean = !release.draft && when (this) {
+        STABLE -> !release.prerelease
+        else -> release.prerelease && release.tag.matches(Regex("v[0-9]+[.][0-9]+[.][0-9]+-" + name.lowercase()))
+    }
+}
+
 object AppUpdates {
+    fun newest(body: String, channel: ReleaseChannel): GitHubRelease? = runCatching {
+        json.decodeFromString<List<GitHubRelease>>(body)
+            .filter(channel::accepts).maxByOrNull { it.publishedAt.orEmpty() }
+    }.getOrNull()
+
     const val MANIFEST_ASSET = "update.json"
     const val DEFAULT_REPOSITORY = "Gomze31/roadly"
 
@@ -149,7 +163,7 @@ object SignerCheck {
     /**
      * Empreintes SHA-256 des certificats autorisés à signer une mise à jour. Une mise à jour signée par toute autre clé est
      * refusée avant d'être remise à Android, même si l'application installée porte cette autre clé. Un APK dont le
-     * certificat est illisible sur l'appareil est laissé à Android (voir [mayInstall]). Un changement de clé passe par ici, et nulle part ailleurs : la nouvelle
+     * certificat est illisible sur l'appareil est refusé pour les versions officielles. Un changement de clé passe par ici, et nulle part ailleurs : la nouvelle
      * empreinte s'ajoute à cette liste dans une version encore signée par l'ancienne.
      */
     val PINNED_SIGNERS: Set<String> = setOf(OFFICIAL_SIGNER)
@@ -167,14 +181,10 @@ object SignerCheck {
         return if (rotated) SignerVerdict.SAME else SignerVerdict.DIFFERENT
     }
 
-    /**
-     * Faut-il remettre l'APK à l'installateur ? Signature illisible : oui, Android tranche. Android refuse lui-même toute
-     * mise à jour signée par une autre clé que celle de l'application installée ; refuser ici un certificat que l'appareil ne
-     * sait pas lire n'ajouterait aucune sécurité et bloquerait toutes les mises à jour sur cet appareil.
-     */
+    /** La distribution officielle exige un certificat vérifiable avant installation. */
     fun mayInstall(verdict: SignerVerdict, pinned: Set<String> = PINNED_SIGNERS): Boolean = when (verdict) {
         SignerVerdict.SAME -> true
         SignerVerdict.DIFFERENT -> false
-        SignerVerdict.UNKNOWN -> true
+        SignerVerdict.UNKNOWN -> pinned.isEmpty()
     }
 }

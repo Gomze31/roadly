@@ -11,13 +11,13 @@ import androidx.compose.ui.unit.dp
  */
 object RoadlyShapes {
     val Tile = RoundedCornerShape(12.dp)
-    val Card = RoundedCornerShape(22.dp)
+    val Card = RoundedCornerShape(18.dp)
     val Chip = RoundedCornerShape(14.dp)
     /** Boutons d'action (« Continuer », « Rouler ») et champs. */
     val Button = RoundedCornerShape(16.dp)
     val Pill = CircleShape
-    val Panel = RoundedCornerShape(24.dp)
-    val Sheet = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    val Panel = RoundedCornerShape(26.dp)
+    val Sheet = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
 }
 
 object RoadlySpacing {

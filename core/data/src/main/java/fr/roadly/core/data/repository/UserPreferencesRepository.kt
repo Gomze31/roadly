@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
-enum class ThemeMode { SYSTEM, LIGHT, DARK, AUTO_SOLAR }
+enum class ThemeMode { SYSTEM, LIGHT, DARK, AUTO_SOLAR, AMOLED }
 
 /** Valeurs par défaut et bornes des réglages de guidage (spec Phase 2 §2 et §6). */
 object GuidanceDefaults {

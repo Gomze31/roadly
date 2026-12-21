@@ -43,6 +43,7 @@ class LaunchViewModel @Inject constructor(
     /** Appelé à chaque passage au premier plan (lancement, retour dans l'appli). */
     fun onForeground() {
         viewModelScope.launch {
+            if (BuildConfig.APPLICATION_ID != "fr.roadly") return@launch
             updates.checkIfDue()
             updates.promptable()?.let { _prompt.value = it }
         }

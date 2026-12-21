@@ -1,5 +1,8 @@
 package fr.roadly.feature.settings
 
+import fr.roadly.core.common.update.ReleaseChannel
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -50,6 +53,17 @@ internal fun UpdatesGroup(vm: UpdatesViewModel) {
     val playMarked = remember { AndroidAutoProbe.facts(context).installerPackage == AndroidAutoReadiness.PLAY_STORE }
     SettingsGroup("Mises à jour") {
         val st = ui.state
+        val channel by vm.channel.collectAsStateWithLifecycle()
+        if (st !is UpdateState.Installing && st !is UpdateState.Downloading && st !is UpdateState.Checking) {
+            fr.roadly.core.designsystem.component.SegmentedControl(
+                options = ReleaseChannel.entries, selected = channel, onSelect = vm::selectChannel,
+                label = { it.label }, modifier = Modifier.padding(12.dp),
+            )
+            if (channel != ReleaseChannel.STABLE) Text(
+                "Version de test. Le retour au canal stable attend une version plus récente.",
+                modifier = Modifier.padding(12.dp), color = c.textSecondary,
+            )
+        }
         val status = when (st) {
             UpdateState.Idle -> ui.lastCheckAtMs?.let { "Dernière vérification à ${Formatters.clockTime(it, ZoneId.systemDefault())}" } ?: "Jamais vérifié"
             UpdateState.Checking -> "Vérification sur GitHub…"
@@ -60,8 +74,7 @@ internal fun UpdatesGroup(vm: UpdatesViewModel) {
             is UpdateState.ReadyToInstall -> "Prête à installer"
             is UpdateState.NeedsPermission -> "Autorisez Roadly à installer des applications"
             is UpdateState.Installing -> "Installation : confirmez dans la fenêtre Android"
-            is UpdateState.ReinstallRequired -> "Version ${st.update.manifest.versionName} signée avec une autre clé : réinstallation nécessaire. " +
-                "Exportez vos favoris et trajets (Réglages › Données), désinstallez Roadly, puis installez cette version."
+            is UpdateState.ReinstallRequired -> "Mise à jour incompatible avec cette installation. Vérifie le canal, la version et la signature. Garde tes données."
             is UpdateState.Failed -> st.message
         }
         ListRow(

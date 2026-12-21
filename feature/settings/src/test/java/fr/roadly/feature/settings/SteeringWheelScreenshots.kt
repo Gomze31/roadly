@@ -48,6 +48,14 @@ class SteeringWheelScreenshots {
         File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    @Test fun searchGoesStraightToTheRightPage() {
+        val context = rule.activity
+        for ((key, page) in listOf("gÉMini" to SettingsPage.ANDROID_AUTO, "amoled" to SettingsPage.DISPLAY,
+            "nightly" to SettingsPage.UPDATES, "péage" to SettingsPage.ROUTES)) {
+            assertTrue(SettingsEntry.Page(page) in findSettings(context, key))
+        }
+    }
+
     @Test @Config(qualifiers = "w360dp-h760dp-xhdpi", fontScale = 1.3f)
     fun received() {
         var reset = false

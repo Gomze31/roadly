@@ -64,7 +64,7 @@ internal object CarVisuals {
     private const val PANEL = 0xFF14161A.toInt()
     private const val ROAD = 0xFF4A4F57.toInt()
     private const val ROAD_EDGE = 0xFF24272C.toInt()
-    private const val PATH = 0xFFC8F031.toInt()
+    private const val PATH = 0xFF55F2CE.toInt()
     private const val WHITE = 0xFFFFFFFF.toInt()
     private const val DIM = 0x59FFFFFF
     private const val VALID = 0xB3FFFFFF.toInt()

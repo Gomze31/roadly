@@ -65,7 +65,7 @@ fun GlassButton(
     }
     val shape = RoadlyShapes.Button
     val bgModifier = when (style) {
-        GlassButtonStyle.Primary -> Modifier.background(c.accent)
+        GlassButtonStyle.Primary -> Modifier.background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(c.accent, Color(0xFF81E1FF))))
         GlassButtonStyle.Brand -> Modifier.background(c.brand)
         GlassButtonStyle.Secondary -> Modifier.background(c.surfaceElevated).border(1.dp, c.glassBorder, shape)
         GlassButtonStyle.Danger -> Modifier.background(c.dangerSoft)
@@ -86,7 +86,7 @@ fun GlassButton(
             Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(RoadlySpacing.s))
         }
-        Text(text, style = ButtonLabel, color = fg, maxLines = 1)
+        Text(text, style = ButtonLabel, color = fg, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         if (trailingIcon != null) {
             Spacer(Modifier.width(RoadlySpacing.s))
             Icon(trailingIcon, contentDescription = null, tint = fg, modifier = Modifier.size(20.dp))

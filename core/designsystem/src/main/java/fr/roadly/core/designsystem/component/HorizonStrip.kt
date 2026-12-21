@@ -63,6 +63,24 @@ data class HorizonItem(val kind: HorizonKind, val distanceM: Double, val label: 
 data class HorizonDensity(val segments: List<Float>)
 
 object HorizonScale {
+    /** En cas de chevauchement, une fermeture prime. Garder la position réelle et la description vocale complète. */
+    fun markers(items: List<HorizonItem>, widthDp: Float): List<HorizonItem> {
+        val result = mutableListOf<HorizonItem>()
+        for (item in items.filter { it.distanceM.isFinite() }.sortedWith(compareBy<HorizonItem> {
+            when (it.kind) {
+                HorizonKind.CLOSURE -> 0
+                HorizonKind.INCIDENT, HorizonKind.VIGILANCE, HorizonKind.LEVEL_CROSSING -> 1
+                else -> 2
+            }
+        }.thenBy { it.distanceM })) {
+            if (result.none { kotlin.math.abs(position(it.distanceM) - position(item.distanceM)) * widthDp < 30f }) {
+                result.add(item)
+                if (result.size == 8) break
+            }
+        }
+        return result.sortedBy { it.distanceM }
+    }
+
     /** Portée du ruban (m) : les événements au-delà sont groupés au bord droit. */
     const val RANGE_M = 5_000.0
 
@@ -96,7 +114,7 @@ fun HorizonKind.color(): Color {
         HorizonKind.MANEUVER, HorizonKind.CURVE -> c.brand
         HorizonKind.SLOWDOWN -> c.warning
         HorizonKind.INCIDENT -> c.danger
-        HorizonKind.CLOSURE -> c.accent
+        HorizonKind.CLOSURE -> c.danger
         HorizonKind.ROADWORK -> c.accent
         HorizonKind.VIGILANCE -> c.warning
         HorizonKind.SERVICE -> c.success
@@ -152,7 +170,7 @@ fun HorizonStrip(
             }
             Spacer(Modifier.height(6.dp))
             BoxWithConstraints(Modifier.fillMaxWidth().height(40.dp)) {
-                val trackW = maxWidth - 24.dp
+                val trackW = (maxWidth - 28.dp).coerceAtLeast(0.dp)
                 val rail = if (alert != null) c.danger else c.textTertiary.copy(alpha = 0.45f)
                 // Rail fin et graduations (1/3, 2/3) ; densité en segments colorés si connue. En alerte, le rail s'épaissit et rougeoie.
                 val railH = if (alert != null) 6.dp else 4.dp
@@ -180,7 +198,7 @@ fun HorizonStrip(
                     Box(Modifier.size(13.dp).background(c.brand, RoadlyShapes.Pill).border(2.dp, Color.White, RoadlyShapes.Pill))
                 }
                 // Événements : épingles posées au-dessus du rail.
-                items.take(8).forEach { item ->
+                HorizonScale.markers(items, trackW.value).forEach { item ->
                     val x = trackW * HorizonScale.position(item.distanceM)
                     val col = item.kind.color()
                     Box(

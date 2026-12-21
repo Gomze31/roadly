@@ -32,7 +32,7 @@
         android:fillColor="#5A616B"
         android:pathData="M9.5,22q12.5,-6 25,0l-2.6,8.5h-19.8z" />
     <path
-        android:fillColor="#C8F031"
+        android:fillColor="#55F2CE"
         android:pathData="M12.5,32h19v12h-19z" />
     <path
         android:fillColor="#5A616B"

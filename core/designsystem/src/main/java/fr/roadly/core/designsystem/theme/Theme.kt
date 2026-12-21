@@ -16,14 +16,21 @@ const val DRIVING_TEXT_SCALE = 1.15f
  * Thème Roadly. [drivingMode] agrandit la typographie (×[DRIVING_TEXT_SCALE]) et les cibles tactiles (56 dp) ;
  * [tint] remplace la couleur de marque (personnalisation du cockpit).
  */
+private val LocalAmoled = androidx.compose.runtime.compositionLocalOf { false }
+
 @Composable
 fun RoadlyTheme(
     darkTheme: Boolean,
     drivingMode: Boolean = false,
     tint: CockpitTint = CockpitTint.VOLT,
+    amoled: Boolean = LocalAmoled.current,
     content: @Composable () -> Unit,
 ) {
-    val base = if (darkTheme) RoadlyColors.Night else RoadlyColors.Day
+    val base = when {
+        !darkTheme -> RoadlyColors.Day
+        amoled -> RoadlyColors.Night.copy(background = Color.Black, surface = Color(0xFF060C14), glass = Color(0xF5000000))
+        else -> RoadlyColors.Night
+    }
     val colors = if (tint == CockpitTint.VOLT) base else base.withTint(tint)
     val material: ColorScheme = if (darkTheme) {
         darkColorScheme(
@@ -60,7 +67,7 @@ fun RoadlyTheme(
     }
     // Écran étroit : interface réduite (≥ 0,85). Mode conduite : texte un peu plus grand (×1,15 ; la police arrondie est déjà très grasse).
     val uiScale = UiScale.forWidth(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp)
-    CompositionLocalProvider(LocalRoadlyColors provides colors, LocalDrivingMode provides drivingMode, LocalUiScale provides uiScale) {
+    CompositionLocalProvider(LocalAmoled provides amoled, LocalRoadlyColors provides colors, LocalDrivingMode provides drivingMode, LocalUiScale provides uiScale) {
         MaterialTheme(colorScheme = material, shapes = MaterialShapes, typography = roadlyTypography((if (drivingMode) DRIVING_TEXT_SCALE else 1f) * uiScale), content = content)
     }
 }

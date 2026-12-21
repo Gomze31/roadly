@@ -1,5 +1,5 @@
 # Publie une release installable par la mise à jour intégrée de Roadly (Réglages › Mises à jour).
-# Déclenchement : chaque push sur main, un tag « v1.2.3 » posé sur un commit de main, ou le workflow lancé à la main depuis main.
+# Secours manuel depuis main. Le flux local est dans roadly.ps1.
 # Nom de version d'un push sur main : calculé par Gradle (:app:printRoadlyVersion), donc identique à une compilation locale
 # du même commit — « 0.1.<commits> », ou « 1.0.<commits − base> » dès que roadly.versionBase est renseigné (gradle.properties).
 # Secrets requis, à placer dans l'environnement protégé « release » (Settings › Environments) : ROADLY_KEYSTORE_BASE64,
@@ -7,7 +7,7 @@
 # certificat de publication (information publique). Voir docs/SIGNATURE.md.
 #
 # Ce workflow n'a aucun déclencheur « pull_request » : le code d'une contribution n'approche jamais la clé. Les contributions
-# sont vérifiées par .github/workflows/ci.yml, sans secret. Une fusion dans main déclenche ce workflow, mais la tâche « sign »
+# sont vérifiées par .github/workflows/ci.yml, sans secret. Le lancement est manuel, mais la tâche « sign »
 # attend l'approbation du propriétaire tant que l'environnement « release » exige un relecteur (réglage du dépôt).
 #
 # Trois tâches, du moins au plus privilégié (SEC-2) :
@@ -17,10 +17,6 @@
 name: Release Android
 
 on:
-  push:
-    branches: [main]
-    tags: ['v*']
-    paths-ignore: ['**.md', 'docs/**', 'site/**', '.github/workflows/pages.yml', '.github/dependabot.yml']
   workflow_dispatch:
     inputs:
       version:
@@ -142,7 +138,7 @@ jobs:
           fi
 
       - name: Tests unitaires
-        run: ./gradlew testDebugUnitTest :core:model:test :core:common:test :core:scooter:test :core:radar:test --stacktrace
+        run: ./gradlew testDebugUnitTest :core:model:test :core:distribution:test :core:common:test :core:scooter:test :core:radar:test --stacktrace
 
       # Sans clé dans l'environnement, la variante release sort non signée (app/build.gradle.kts) : la clé n'entre jamais ici.
       - name: APK non signé

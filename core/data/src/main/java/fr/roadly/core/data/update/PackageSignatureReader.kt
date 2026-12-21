@@ -19,8 +19,11 @@ class PackageSignatureReader @Inject constructor(@ApplicationContext private val
         signers(context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES))
     }.getOrNull()
 
-    override fun archive(file: File): ApkSigners? = runCatching {
-        signers(context.packageManager.getPackageArchiveInfo(file.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES))
+    override fun archive(file: File, expectedCode: Int?): ApkSigners? = runCatching {
+        val info = context.packageManager.getPackageArchiveInfo(file.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
+            ?: return null
+        if (info.packageName != context.packageName || (expectedCode != null && info.longVersionCode != expectedCode.toLong())) return null
+        signers(info)
     }.getOrNull()
 
     private fun signers(info: PackageInfo?): ApkSigners? {

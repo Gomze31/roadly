@@ -28,7 +28,7 @@ object ThemeResolver {
     fun isDark(mode: ThemeMode, systemDark: Boolean, lat: Double?, lon: Double?, nowMs: Long): Boolean = when (mode) {
         ThemeMode.SYSTEM -> systemDark
         ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
+        ThemeMode.DARK, ThemeMode.AMOLED -> true
         // Nuit (élévation du soleil si la position est connue, sinon 7h–20h locale) : sombre ; de jour : thème du système.
         ThemeMode.AUTO_SOLAR -> isNight(lat, lon, nowMs) || systemDark
     }
