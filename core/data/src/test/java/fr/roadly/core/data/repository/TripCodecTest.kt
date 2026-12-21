@@ -8,6 +8,12 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class TripCodecTest {
+    @Test fun damagedRowsDoNotBreakTheTrace() {
+        val points = TripPointsCodec.decode("0,NaN,1,1;5,91,3,7;-1,1,2,1;6,1,2,Infinity;8,43,1,42")
+        assertEquals(listOf(6L, 8L), points.map { it.tMs })
+        assertNull(points.first().speedKmh)
+    }
+
     @Test fun `points round trip through the csv codec`() {
         val pts = listOf(TripPoint(0, GeoPoint(43.6045, 1.444), 0.0), TripPoint(12_000, GeoPoint(43.60512, 1.44501), 36.4), TripPoint(30_000, GeoPoint(43.606, 1.446), null))
         val back = TripPointsCodec.decode(TripPointsCodec.encode(pts))

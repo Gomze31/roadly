@@ -65,6 +65,7 @@ fun ListRow(
     chevron: Boolean = onClick != null,
     divider: Boolean = true,
     enabled: Boolean = true,
+    subtitleLines: Int = 2,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val c = LocalRoadlyColors.current
@@ -78,8 +79,8 @@ fun ListRow(
         ) {
             if (icon != null) { IconTile(icon, style = iconStyle, size = 36.dp); Spacer(Modifier.width(RoadlySpacing.sm)) }
             Column(Modifier.weight(1f)) {
-                Text(title, style = RowTitle, color = if (enabled) c.textPrimary else c.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = c.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(title, style = RowTitle, color = if (enabled) c.textPrimary else c.textTertiary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = c.textSecondary, maxLines = subtitleLines, overflow = TextOverflow.Ellipsis)
             }
             if (value != null) { Spacer(Modifier.width(RoadlySpacing.s)); Text(value, style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, maxLines = 1) }
             if (trailing != null) { Spacer(Modifier.width(RoadlySpacing.s)); trailing() }
@@ -153,12 +154,12 @@ fun <T> SegmentedControl(
         options.forEach { o ->
             val isSel = o == selected
             Box(
-                Modifier.weight(1f).defaultMinSize(minHeight = 38.dp).clip(RoadlyShapes.Tile)
+                Modifier.weight(1f).defaultMinSize(minHeight = 48.dp).clip(RoadlyShapes.Tile)
                     .background(if (isSel) c.brand else androidx.compose.ui.graphics.Color.Transparent)
                     .selectable(selected = isSel, role = Role.RadioButton, onClick = { onSelect(o) }),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label(o), style = MaterialTheme.typography.labelLarge, color = if (isSel) c.onBrand else c.textSecondary, maxLines = 1)
+                Text(label(o), style = MaterialTheme.typography.labelLarge, color = if (isSel) c.onBrandAuto else c.textSecondary, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
     }

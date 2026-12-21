@@ -22,6 +22,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import fr.roadly.core.designsystem.theme.LocalDrivingMode
@@ -44,13 +46,14 @@ fun GlassChip(
 ) {
     val c = LocalRoadlyColors.current
     val minHeight = when {
-        compact -> 36.dp
+        compact -> RoadlySpacing.touchTarget
         LocalDrivingMode.current -> RoadlySpacing.touchTargetDriving
         else -> RoadlySpacing.touchTarget
     }
     val fg = if (selected) c.onBrandAuto else c.textPrimary
     Row(
         modifier
+            .semantics { this.selected = selected }
             .alpha(if (enabled) 1f else 0.5f)
             .defaultMinSize(minHeight = minHeight)
             .clip(RoadlyShapes.Chip)

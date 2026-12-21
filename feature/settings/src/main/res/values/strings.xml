@@ -267,7 +267,7 @@
 
     <string name="settings_group_plus">Roadly+ et assistance</string>
     <string name="settings_premium">Roadly+</string>
-    <string name="settings_premium_subtitle">Fonctions incluses, palier, boutique</string>
+    <string name="settings_premium_subtitle">Fonctions disponibles sur cet appareil</string>
     <string name="settings_assistance">Assistance</string>
     <string name="settings_assistance_subtitle">Signaler un bug, proposer une idée</string>
 
@@ -309,7 +309,7 @@
     <string name="assist_bug">Signaler un bug</string>
     <string name="assist_idea">Proposer une idée</string>
     <string name="assist_other">Autre demande</string>
-    <string name="assist_footer">Ouvre le partage Android avec un rapport pré-rempli (version, appareil). Vous choisissez le canal : e-mail, messagerie…</string>
+    <string name="assist_footer">Relisez le message et choisissez les informations à inclure avant de partager.</string>
     <string name="assist_group_history">Mes demandes</string>
     <string name="assist_history">Fil des demandes</string>
     <string name="assist_history_subtitle">Nécessite un compte Roadly</string>

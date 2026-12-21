@@ -2,18 +2,15 @@ package fr.roadly.core.data.repository
 
 import fr.roadly.core.data.db.TripDao
 import fr.roadly.core.data.db.TripEntity
-import fr.roadly.core.model.GeoPoint
 import fr.roadly.core.model.MonthStats
 import fr.roadly.core.model.TravelMode
 import fr.roadly.core.model.Trip
-import fr.roadly.core.model.TripPoint
 import fr.roadly.core.model.TripStats
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
-import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -40,22 +37,6 @@ class RoomTripRepository @Inject constructor(private val dao: TripDao) : TripRep
     override suspend fun clear() = dao.clear()
     override suspend fun setBatteryEnd(id: Long, pct: Int?) = dao.setBatteryEnd(id, pct?.coerceIn(0, 100))
     override suspend fun setToll(id: Long, eur: Double?) = dao.setToll(id, eur?.takeIf { it.isFinite() && it > 0.0 }?.coerceAtMost(TollInput.MAX_EUR))
-}
-
-/** Points sérialisés en `t,lat,lon,v;…` : compact, lisible, sans dépendance JSON dans la base. */
-object TripPointsCodec {
-    fun encode(points: List<TripPoint>): String = points.joinToString(";") { p ->
-        String.format(Locale.ROOT, "%d,%.5f,%.5f,%s", p.tMs, p.point.lat, p.point.lon, p.speedKmh?.let { String.format(Locale.ROOT, "%.1f", it) } ?: "")
-    }
-
-    fun decode(csv: String): List<TripPoint> = csv.split(';').mapNotNull { row ->
-        val c = row.split(',')
-        if (c.size < 3) return@mapNotNull null
-        val t = c[0].toLongOrNull() ?: return@mapNotNull null
-        val lat = c[1].toDoubleOrNull() ?: return@mapNotNull null
-        val lon = c[2].toDoubleOrNull() ?: return@mapNotNull null
-        TripPoint(t, GeoPoint(lat, lon), c.getOrNull(3)?.toDoubleOrNull())
-    }
 }
 
 /** Totaux d'une liste de trajets : carburant estimé et péages saisis séparés, trajets motorisés sans coût carburant comptés. */

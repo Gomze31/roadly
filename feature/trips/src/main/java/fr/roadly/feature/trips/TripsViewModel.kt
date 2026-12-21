@@ -1,12 +1,14 @@
 package fr.roadly.feature.trips
 
+import fr.roadly.core.data.repository.stats
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.roadly.core.data.repository.TripRepository
 import fr.roadly.core.data.repository.TollInput
 import fr.roadly.core.data.repository.monthlyStats
-import fr.roadly.core.data.repository.statsSince
 import fr.roadly.core.model.MonthStats
 import fr.roadly.core.model.Trip
 import fr.roadly.core.model.TripStats
@@ -30,10 +32,10 @@ import javax.inject.Inject
 
 data class TripsUiState(
     val trips: List<Trip> = emptyList(),
-    val month: TripStats = TripStats(0, 0.0, 0, 0.0),
     val all: TripStats = TripStats(0, 0.0, 0, 0.0),
     /** Historique mensuel, du plus récent au plus ancien (12 mois au plus). */
     val months: List<MonthStats> = emptyList(),
+    val hasHistory: Boolean = false,
 )
 
 /** Libellés (ressources de l'écran) des lieux créés à partir d'une trace : nom par défaut, début de trace, passage n. */
@@ -94,11 +96,16 @@ class TripsViewModel @Inject constructor(
     /** L'écran a traité l'état (navigation faite ou message fermé). */
     fun gpxImportHandled() { _gpxImport.value = GpxImportState.Idle }
 
+    internal val filter = MutableStateFlow(HistoryFilter())
+
     val uiState: StateFlow<TripsUiState> = repo.trips.map { trips ->
+        trips to HistoryIndex(trips)
+    }.combine(filter) { (trips, index), selection ->
         val zone = ZoneId.systemDefault()
         val monthStart = LocalDate.now(zone).withDayOfMonth(1).atStartOfDay(zone).toInstant().toEpochMilli()
-        TripsUiState(trips, trips.statsSince(monthStart), trips.statsSince(0), trips.monthlyStats(zone))
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TripsUiState())
+        val rows = index.select(selection, monthStart)
+        TripsUiState(rows, rows.stats(), if (selection.month) emptyList() else rows.monthlyStats(zone), trips.isNotEmpty())
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TripsUiState())
 
     fun delete(id: Long) { viewModelScope.launch { repo.delete(id) } }
 
