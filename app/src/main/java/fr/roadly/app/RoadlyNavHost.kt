@@ -79,6 +79,8 @@ fun RoadlyNavHost(
     navRequests: Flow<NavRequest> = emptyFlow(),
 ) {
     val nav = rememberNavController()
+    val onboarding: fr.roadly.feature.onboarding.OnboardingViewModel = hiltViewModel()
+    val ready = onboarding.done.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val backStackEntry by nav.currentBackStackEntryAsState()
     // Avant un guidage : réglages du téléphone qui peuvent le couper écran éteint (notifications refusées, batterie optimisée),
@@ -104,6 +106,14 @@ fun RoadlyNavHost(
     Box(Modifier.fillMaxSize()) {
     NavHost(navController = nav, startDestination = HomeRoute) {
         homeScreen(
+            showMap = {
+                if (ready.value == null) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                        fr.roadly.core.designsystem.component.RoadlyMark()
+                    }
+                }
+                ready.value == true
+            },
             isDark = isDark,
             onSearch = { nav.navigate(SearchRoute()) },
             onSettings = { nav.navigate(SettingsRoute()) },
@@ -173,8 +183,9 @@ fun RoadlyNavHost(
     }
     // Accueil du premier lancement, posé sur la carte de l'écran d'accueil (jamais par-dessus un guidage ouvert par la notification).
     if (backStackEntry?.destination?.hasRoute(HomeRoute::class) == true) {
-        locationIssue?.let { LocationIssueBanner(it, Modifier.align(androidx.compose.ui.Alignment.Center)) }
+        if (ready.value == true) locationIssue?.let { LocationIssueBanner(it, Modifier.align(androidx.compose.ui.Alignment.Center)) }
         OnboardingScreen(
+            vm = onboarding,
             onRequestLocationPermission = onRequestLocationPermission,
             onOpenAppSettings = onOpenAppSettings,
             withNotificationPermission = withNotificationPermission,

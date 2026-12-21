@@ -44,6 +44,7 @@ internal fun UpdatesGroup(vm: UpdatesViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val c = LocalRoadlyColors.current
     val context = LocalContext.current
+    val trial = context.packageName == "fr.roadly.debug"
     var editing by remember { mutableStateOf(false) }
     var repo by remember(ui.repository) { mutableStateOf(ui.repository) }
     var token by remember { mutableStateOf("") }
@@ -89,15 +90,14 @@ internal fun UpdatesGroup(vm: UpdatesViewModel) {
         if (st is UpdateState.Available && st.update.notes.isNotBlank()) {
             Text(st.update.notes.take(800), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
         }
-        if (playMarked && (st is UpdateState.Available || st is UpdateState.ReadyToInstall)) {
+        if (!trial && playMarked && (st is UpdateState.Available || st is UpdateState.ReadyToInstall)) {
             Text(
-                "Android Auto : Roadly est marqué « installé par le Play Store ». Installez cette version avec UnknownAuto pour le garder dans la voiture ; " +
-                    "« Installer quand même » le retirerait d'Android Auto.",
+                "Une installation depuis GitHub peut modifier la disponibilité de Roadly dans Android Auto. Privilégiez la même source que lors de l’installation.",
                 style = MaterialTheme.typography.bodySmall, color = c.warning,
             )
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(RoadlySpacing.s), verticalArrangement = Arrangement.spacedBy(RoadlySpacing.s)) {
-            when (st) {
+            if (!trial) when (st) {
                 is UpdateState.Available, is UpdateState.ReadyToInstall -> if (playMarked) {
                     GlassButton("Télécharger l'APK", onClick = {
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AndroidAutoReadiness.ROADLY_RELEASES_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -113,7 +113,10 @@ internal fun UpdatesGroup(vm: UpdatesViewModel) {
             }
             GlassButton("Vérifier maintenant", onClick = vm::check, style = GlassButtonStyle.Secondary, enabled = st !is UpdateState.Checking && st !is UpdateState.Downloading)
         }
-        ToggleRow("Vérifier au lancement", checked = ui.autoCheck, onCheckedChange = vm::setAutoCheck, subtitle = "À l'ouverture de Roadly, au plus toutes les 30 min", divider = false)
+        if (trial) {
+            Text("Roadly Essai peut consulter les versions disponibles. Les mises à jour officielles sont réservées à Roadly.",
+                modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
+        } else ToggleRow("Vérifier au lancement", checked = ui.autoCheck, onCheckedChange = vm::setAutoCheck, subtitle = "À l'ouverture de Roadly, au plus toutes les 30 min", divider = false)
         ExpandableContent(editing) {
             SettingsField("Dépôt GitHub (propriétaire/dépôt)", repo, { repo = it }, KeyboardType.Uri)
             SettingsField(if (ui.hasToken) "Nouveau jeton GitHub (laisser vide pour garder l'actuel)" else "Jeton GitHub (dépôt privé)", token, { token = it }, KeyboardType.Password)
