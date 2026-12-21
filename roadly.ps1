@@ -3,6 +3,7 @@
 param(
     [ValidateSet('trial','stable','beta','nightly')][string]$Channel='trial',
     [switch]$Publish,
+    [switch]$Prepare,
     [switch]$Screenshots
 )
 $ErrorActionPreference='Stop'
@@ -19,7 +20,7 @@ try {
     $pin='fd785ce163d39cf00ab361b3e5c2bd4b9b49b8d074a91df59d9156b7e0f27834'
     function Assert-RoadlySource {
         if ((git rev-parse HEAD) -ne $sha -or (git status --porcelain --untracked-files=all -- . ':(exclude).claude')) { throw 'Sources modifiées ou non suivies.' }
-        if ($Publish) {
+        if ($Publish -or $Prepare) {
             if ($trial -or $env:CI) {throw 'Publication locale officielle uniquement.'}
             if ((git remote get-url origin) -ne "https://github.com/$repo.git") {throw 'Dépôt inattendu.'}
             $main=gh api "repos/$repo/commits/main" --jq .sha
@@ -45,6 +46,7 @@ try {
         if ($channelName -ne 'stable') {$name+="-$channelName"}
         $tasks+=@(':app:assembleRelease',"-Proadly.versionName=$name",'-Proadly.debugSignedRelease=false','--no-configuration-cache')
         $apk='app/build/outputs/apk/release/app-release.apk'
+        $unsigned='app/build/outputs/apk/release/app-release-unsigned.apk'
         gitleaks git --redact --no-banner
         python tools/licenses/third_party_licenses.py --check
     }
@@ -54,6 +56,35 @@ try {
     if ($env:ROADLY_ROBOLECTRIC_DIR){$tasks+="-ProbolectricDir=$env:ROADLY_ROBOLECTRIC_DIR"}
     ./gradlew.bat @tasks
     Assert-RoadlySource
+    if (!$trial -and (Test-Path -LiteralPath $unsigned)) {
+        if (!$Publish -and !$Prepare) {throw 'APK non signé prêt. Utiliser -Prepare sur main pour demander la signature officielle.'}
+        $transfer='local-'+[guid]::NewGuid().ToString('N')
+        $digest=(Get-FileHash $unsigned -Algorithm SHA256).Hash.ToLowerInvariant()
+        $temp=Join-Path $dir $transfer
+        New-Item -ItemType Directory $temp | Out-Null
+        gh release create $transfer $unsigned -R $repo --draft --target $sha --title $transfer --notes "Transfert privé pour signature de $sha"
+        try {
+            $runUrl=gh workflow run release.yml -R $repo --ref main -f "transfer=$transfer" -f "digest=$digest" -f "version=$name" -f "code=$code"
+            Write-Host $runUrl
+            if ($runUrl -match '/runs/(\d+)') {$runId=$Matches[1]}
+            else {
+                Start-Sleep 5
+                $runId=gh run list -R $repo -w release.yml --commit $sha --json displayTitle,databaseId --jq ".[] | select(.displayTitle==`"Signature Roadly $transfer`") | .databaseId"
+            }
+            if (!$runId) {throw 'Signature introuvable.'}
+            gh run watch $runId -R $repo --exit-status --interval 5
+            gh run download $runId -R $repo -n release-files -D $temp
+            $apk=Join-Path $temp "roadly-$name.apk"
+            $manifest=Get-Content (Join-Path $temp update.json) -Raw | ConvertFrom-Json
+            if ($manifest.sha256 -ne (Get-FileHash $apk -Algorithm SHA256).Hash) {throw 'Fichier signé altéré.'}
+        } finally {
+            $draft=gh release view $transfer -R $repo --json isDraft,targetCommitish,tagName | ConvertFrom-Json
+            if ($draft.isDraft -and $draft.targetCommitish -eq $sha -and $draft.tagName -eq $transfer) {
+                gh release delete $transfer -R $repo --yes
+            }
+        }
+        Assert-RoadlySource
+    }
     if (!(Test-Path -LiteralPath $apk)){throw 'APK signé absent. Vérifier la clé de publication locale.'}
     $file="roadly-$name.apk"
     Copy-Item -LiteralPath $apk -Destination "$dir/$file" -Force
@@ -64,7 +95,7 @@ try {
     $identity=(& "$tools/aapt.exe" dump badging "$dir/$file" | Select-String '^package:').Line
     if (!$identity.StartsWith("package: name='$pkg' versionCode='$code' versionName='$name'")) {throw "APK inattendu $identity"}
     $hash=(Get-FileHash "$dir/$file" -Algorithm SHA256).Hash.ToLowerInvariant()
-    @{versionCode=$code;versionName=$name;apk=$file;sha256=$hash;minSdk=29;commit=$sha;channel=$channelName} | ConvertTo-Json | Set-Content "$dir/update.json" -Encoding utf8NoBOM
+    @{versionCode=$code;versionName=$name;apk=$file;sha256=$hash;minSdk=29;commit=$sha;channel=$channelName;signerSha256=($certLine[0].Line -split ': ')[-1]} | ConvertTo-Json | Set-Content "$dir/update.json" -Encoding utf8NoBOM
     "$hash  $file" | Set-Content "$dir/SHA256SUMS"
     $prev=git describe --tags --match 'v[0-9]*' --abbrev=0 HEAD~1
     git log --no-merges --format='- %s (%h)' "$prev..HEAD" | Set-Content "$dir/CHANGELOG.md"

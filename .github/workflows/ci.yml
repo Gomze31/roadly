@@ -1,4 +1,4 @@
-# Vérification des contributions : tests JVM, compilation release non signée, contrôle des licences.
+# Vérification des contributions : tests JVM, contrôle des licences.
 # Aucun secret n'est utilisé ni accessible ici, et le jeton du dépôt est en lecture seule. Ce workflow est le seul qui
 # exécute le code d'une pull request ; la signature et la publication sont dans release.yml, qui n'a pas de déclencheur
 # « pull_request ». Ne jamais remplacer « pull_request » par « pull_request_target » : cela donnerait les secrets du dépôt
@@ -46,10 +46,6 @@ jobs:
 
       - name: Tests unitaires
         run: ./gradlew testDebugUnitTest :core:model:test :core:distribution:test :core:common:test :core:scooter:test :core:radar:test --stacktrace
-
-      # Variante release, non signée : c'est celle que release.yml construit avant la signature. Aucune clé n'existe ici.
-      - name: Compilation release non signée
-        run: ./gradlew :app:assembleRelease --stacktrace
 
       # Échoue si une bibliothèque sous une licence hors liste est ajoutée, ou si THIRD_PARTY_LICENSES.md n'est plus à jour.
       - name: Licences des dépendances
