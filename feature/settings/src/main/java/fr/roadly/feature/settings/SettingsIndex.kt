@@ -19,7 +19,7 @@ internal fun findSettings(context: Context, query: String): List<SettingsEntry> 
                     SettingsPage.DISPLAY -> "amoled nuit jour luminosité thème carte couleur"
                     SettingsPage.ANDROID_AUTO -> "gemini volant ford sync tableau de bord"
                     SettingsPage.UPDATES -> "stable bêta nightly github apk téléchargement"
-                    SettingsPage.DATA -> "stockage exporter importer confidentialité sauvegarde effacer"
+                    SettingsPage.DATA -> "cartes carte hors ligne connexion téléchargement stockage exporter importer confidentialité sauvegarde effacer"
                     SettingsPage.ROUTES -> "péage autoroute ferry trajet"
                     SettingsPage.VOICE -> "audio son volume annonces"
                     SettingsPage.SPEED -> "limitation vitesse"

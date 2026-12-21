@@ -41,6 +41,7 @@ internal fun OfflineMapsGroup() {
     val store = remember { OfflineMapStore(context) }
     val scope = rememberCoroutineScope()
     var ui by remember { mutableStateOf<OfflineMapsUi>(OfflineMapsUi.Loading) }
+    var target by remember { mutableStateOf<fr.roadly.core.map.OfflineMapEntry?>(null) }
     var confirm by remember { mutableStateOf(false) }
     var deleteFailed by remember { mutableStateOf(false) }
     suspend fun refresh() { ui = store.summary()?.let { OfflineMapsUi.Known(it) } ?: OfflineMapsUi.Unreadable }
@@ -58,13 +59,23 @@ internal fun OfflineMapsGroup() {
                 OfflineMapsUi.Unreadable -> stringResource(R.string.settings_offline_maps_unreadable)
                 is OfflineMapsUi.Known ->
                     if (u.summary.count == 0) stringResource(R.string.settings_offline_maps_none)
+                    else if (u.summary.entries.any { it.bytes == null }) "${u.summary.count} cartes · taille totale inconnue"
                     else stringResource(R.string.settings_offline_maps_summary, u.summary.count, (u.summary.bytes / 1_000_000).toInt())
             },
             icon = Icons.Default.CloudDownload,
         )
+        (ui as? OfflineMapsUi.Known)?.summary?.entries?.forEach { entry ->
+            val status = when (entry.complete) {
+                true -> "Téléchargée"
+                false -> "Incomplète"
+                null -> "État inconnu"
+            }
+            ListRow(entry.name, subtitle = status + (entry.bytes?.let { " · " + android.text.format.Formatter.formatFileSize(context, it) } ?: ""),
+                icon = Icons.Default.Delete, onClick = { target = entry; confirm = true })
+        }
         ListRow(
             stringResource(R.string.settings_offline_maps_delete), icon = Icons.Default.Delete, iconStyle = IconTileStyle.Danger,
-            enabled = count > 0, onClick = { confirm = true }, divider = false,
+            enabled = count > 0, onClick = { target = null; confirm = true }, divider = false,
         )
     }
 
@@ -74,13 +85,15 @@ internal fun OfflineMapsGroup() {
             containerColor = c.surfaceElevated,
             titleContentColor = c.textPrimary,
             textContentColor = c.textSecondary,
-            title = { Text(stringResource(R.string.settings_offline_maps_confirm_title)) },
-            text = { Text(stringResource(R.string.settings_offline_maps_confirm_body, count)) },
+            title = { Text(if (target != null) "Supprimer cette carte ?" else stringResource(R.string.settings_offline_maps_confirm_title)) },
+            text = { Text(target?.name ?: stringResource(R.string.settings_offline_maps_confirm_body, count)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirm = false
+                    val entry = target
+                    ui = OfflineMapsUi.Loading
                     scope.launch {
-                        deleteFailed = !store.deleteAll()
+                        deleteFailed = !(if (entry == null) store.deleteAll() else store.deleteOne(entry))
                         refresh()
                     }
                 }) { Text(stringResource(R.string.settings_offline_maps_confirm_action), color = c.danger) }

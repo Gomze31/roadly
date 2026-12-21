@@ -51,7 +51,7 @@ class SteeringWheelScreenshots {
     @Test fun searchGoesStraightToTheRightPage() {
         val context = rule.activity
         for ((key, page) in listOf("gÉMini" to SettingsPage.ANDROID_AUTO, "amoled" to SettingsPage.DISPLAY,
-            "nightly" to SettingsPage.UPDATES, "péage" to SettingsPage.ROUTES)) {
+            "carte hors ligne" to SettingsPage.DATA, "nightly" to SettingsPage.UPDATES, "péage" to SettingsPage.ROUTES)) {
             assertTrue(SettingsEntry.Page(page) in findSettings(context, key))
         }
     }

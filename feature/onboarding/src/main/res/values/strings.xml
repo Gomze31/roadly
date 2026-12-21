@@ -20,9 +20,9 @@
 
     <string name="onboarding_location_title">Votre position</string>
     <string name="onboarding_location_subtitle">Indispensable pour la carte, le calcul des itinéraires et le guidage.</string>
-    <string name="onboarding_location_card_title">Reste sur votre téléphone</string>
-    <string name="onboarding_location_card_body">Roadly lit votre position pour vous situer et vous guider. Elle n\'est ni stockée sur un serveur, ni vendue.</string>
-    <string name="onboarding_location_card_note">Un signalement envoie seulement sa position, au moment où vous le faites.</string>
+    <string name="onboarding_location_card_title">Quand votre position est utilisée</string>
+    <string name="onboarding_location_card_body">Roadly utilise le GPS pour vous guider. Pour une recherche ou un itinéraire en ligne, les services choisis reçoivent les coordonnées nécessaires.</string>
+    <string name="onboarding_location_card_note">Si vous publiez un signalement, sa position est partagée avec le service communautaire.</string>
     <string name="onboarding_location_granted">Localisation autorisée</string>
     <string name="onboarding_location_pending">Pas encore autorisée</string>
     <string name="onboarding_location_denied_forever">Refusée : à autoriser dans les réglages d\'Android</string>

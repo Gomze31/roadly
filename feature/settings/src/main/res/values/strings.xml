@@ -146,7 +146,7 @@
     <string name="settings_group_personalization">Personnalisation</string>
     <string name="settings_tint">Teinte du cockpit</string>
     <string name="settings_tint_subtitle">Couleur du tracé, des boutons et des sélections</string>
-    <string name="settings_tint_footer">Violet, océan, menthe, corail, ambre. Appliquée immédiatement à toute l\'application, y compris le guidage.</string>
+    <string name="settings_tint_footer">La teinte choisie s’applique immédiatement à la carte et au guidage sur le téléphone.</string>
     <string name="settings_group_alerts">Alertes</string>
     <string name="settings_vigilance">Radars et zones de danger</string>
     <string name="settings_vigilance_off">Désactivé</string>

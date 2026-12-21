@@ -95,6 +95,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -598,7 +602,7 @@ private fun AppearanceGroup(current: ThemeMode, onSelect: (ThemeMode) -> Unit) {
     SettingsGroup(stringResource(R.string.settings_group_appearance)) {
         ListRow(
             stringResource(R.string.settings_theme),
-            subtitle = stringResource(R.string.settings_theme_auto),
+            subtitle = if (current == ThemeMode.AUTO_SOLAR) stringResource(R.string.settings_theme_auto) else current.shortLabel(),
             icon = Icons.Default.Palette,
             divider = false,
         )
@@ -799,21 +803,32 @@ private fun PrivacyGroup() {
 
 // ── Personnalisation : teinte du cockpit ────────────────────────────────────
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TintGroup(current: String?, onSelect: (String?) -> Unit) {
     val c = LocalRoadlyColors.current
     SettingsGroup(stringResource(R.string.settings_group_personalization), footer = stringResource(R.string.settings_tint_footer)) {
         ListRow(stringResource(R.string.settings_tint), subtitle = stringResource(R.string.settings_tint_subtitle), icon = Icons.Default.ColorLens, chevron = false, divider = false)
-        Row(Modifier.padding(start = RoadlySpacing.m, end = RoadlySpacing.m, bottom = RoadlySpacing.m), horizontalArrangement = Arrangement.spacedBy(RoadlySpacing.sm)) {
+        FlowRow(Modifier.padding(start = RoadlySpacing.m, end = RoadlySpacing.m, bottom = RoadlySpacing.m),
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             CockpitTint.entries.forEach { t ->
                 val color = if (c.isDark) t.night.second else t.day.first
                 val selected = (current ?: CockpitTint.VOLT.name) == t.name
+                val label = when (t) {
+                    CockpitTint.VOLT -> "Roadly"
+                    CockpitTint.AZUR -> "Azur"
+                    CockpitTint.VIOLET -> "Violet"
+                    CockpitTint.MAGENTA -> "Magenta"
+                    CockpitTint.MINT -> "Menthe"
+                    CockpitTint.CORAL -> "Corail"
+                    CockpitTint.AMBER -> "Ambre"
+                }
                 Box(
-                    Modifier.size(44.dp).clip(RoadlyShapes.Pill).background(color)
+                    Modifier.size(48.dp).clip(RoadlyShapes.Pill).background(color).semantics { contentDescription = label }
                         .border(if (selected) 3.dp else 0.dp, if (selected) c.textPrimary else androidx.compose.ui.graphics.Color.Transparent, RoadlyShapes.Pill)
-                        .clickable(role = Role.RadioButton) { onSelect(if (t == CockpitTint.VOLT) null else t.name) },
+                        .selectable(selected, role = Role.RadioButton) { onSelect(if (t == CockpitTint.VOLT) null else t.name) },
                     contentAlignment = Alignment.Center,
-                ) { if (selected) Icon(Icons.Default.Check, contentDescription = t.name, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(20.dp)) }
+                ) { if (selected) Icon(Icons.Default.Check, contentDescription = null, tint = if (color.luminance() > 0.18f) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(20.dp)) }
             }
         }
     }

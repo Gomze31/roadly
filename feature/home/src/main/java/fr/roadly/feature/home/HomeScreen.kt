@@ -740,7 +740,7 @@ internal fun HomeSearchPill(onSearch: () -> Unit, onVoice: () -> Unit, onSchedul
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
             )
             Box(Modifier.size(48.dp).clip(RoadlyShapes.Pill).clickable(role = Role.Button, onClick = onSchedule), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Schedule, contentDescription = stringResource(R.string.home_departure_edit), tint = c.textPrimary, modifier = Modifier.size(24.dp))
+                Icon(Icons.Default.Schedule, contentDescription = "Planifier le départ ou l’arrivée", tint = c.textPrimary, modifier = Modifier.size(24.dp))
             }
             Box(Modifier.size(48.dp).clip(RoadlyShapes.Pill).background(c.accent).clickable(role = Role.Button, onClick = onVoice), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.Mic, contentDescription = stringResource(R.string.home_voice_search), tint = c.onAccent, modifier = Modifier.size(24.dp))
