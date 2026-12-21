@@ -83,7 +83,8 @@ internal fun weatherColor(worst: WeatherHazard?): Color {
 @Composable
 internal fun WeatherPill(report: RouteWeatherReport, zone: ZoneId, onClick: () -> Unit) {
     val worst = report.points.flatMap { it.hazards }.maxOrNull()
-    StatusPill(RouteWeather.summary(report, zone), weatherIcon(worst), weatherColor(worst), onClick = onClick)
+    val dry = report.points.none { (it.weather.precipitationMm ?: 0.0) >= RouteWeather.DRY_MM_H }
+    StatusPill(RouteWeather.summary(report, zone), weatherIcon(worst, dry), weatherColor(worst), onClick = onClick)
 }
 
 /** Détail de la météo : une ligne par point interrogé (repère, heure de passage, temps, température) et la source. */

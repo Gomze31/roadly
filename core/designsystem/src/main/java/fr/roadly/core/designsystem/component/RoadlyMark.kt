@@ -19,12 +19,12 @@ import fr.roadly.core.designsystem.theme.RoadlyShapes
 import fr.roadly.core.designsystem.theme.RoadlyTheme
 
 /** Couleurs de la marque : elles ne suivent ni le thème ni la teinte du cockpit, c'est le logo. */
-private val MARK_GROUND = Color(0xFF0E1012)
-private val MARK_EDGE = Color(0xFFF4F5F6)
-private val MARK_LINE = Color(0xFFC8F031)
+private val MARK_GROUND = Color(0xFF061428)
+private val MARK_EDGE = Color(0xFFF2F8FF)
+private val MARK_LINE = Color(0xFF55F2CE)
 
 /**
- * Marque Roadly, « la route devant soi » : deux bords de chaussée qui convergent vers l'horizon et la ligne médiane en volt.
+ * Marque Roadly, « la route devant soi » : flèche et sillage.
  * Même dessin que l'icône de l'application (`ic_launcher_foreground`), tracé dans un carré de [size] ; [disc] l'inscrit dans
  * une pastille graphite, pour la poser sur un panneau ou sur la carte.
  */
@@ -44,13 +44,11 @@ private fun DrawScope.drawMark() {
         for (i in 2 until p.size step 2) lineTo(origin.x + (p[i] - 18f) * unit, origin.y + (p[i + 1] - 18f) * unit)
         close()
     }
-    drawPath(shape(33f, 78f, 41f, 78f, 53.2f, 30f, 50f, 30f), MARK_EDGE)
-    drawPath(shape(75f, 78f, 67f, 78f, 54.8f, 30f, 58f, 30f), MARK_EDGE)
-    drawPath(shape(51.2f, 78f, 56.8f, 78f, 56.2f, 66f, 51.8f, 66f), MARK_LINE)
-    drawPath(shape(52.1f, 59f, 55.9f, 59f, 55.5f, 50f, 52.5f, 50f), MARK_LINE)
+    drawPath(shape(29f, 70f, 54f, 27f, 79f, 70f, 54f, 57f), MARK_LINE)
+    drawPath(shape(34f, 77f, 54f, 64f, 74f, 77f, 54f, 73f), MARK_EDGE)
 }
 
-@Preview(name = "Marque", showBackground = true, backgroundColor = 0xFFF2F3F5)
+@Preview(name = "Marque", showBackground = true, backgroundColor = 0xFFEDF4FA)
 @Composable
 private fun RoadlyMarkPreview() {
     RoadlyTheme(darkTheme = false) { Row { RoadlyMark(); RoadlyMark(size = 72.dp); RoadlyMark(size = 24.dp) } }

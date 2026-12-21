@@ -5,6 +5,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -101,10 +105,14 @@ class RouteScreenshots {
                     SideRoundButton(Icons.Default.KeyboardArrowDown, "", c.brand, {})
                 }
             }
-            ChooseLabel({}, Modifier.align(Alignment.Center).padding(bottom = 340.dp))
-            Column(Modifier.align(Alignment.BottomCenter).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                RouteChoicePanel(s, false, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {})
-                RollButton({})
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                ChooseLabel({}, Modifier.align(Alignment.Center).padding(bottom = maxHeight * 0.25f))
+                Column(Modifier.align(Alignment.BottomCenter).heightIn(max = maxHeight * 0.56f).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                        RouteChoicePanel(s, false, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {})
+                    }
+                    RollButton({})
+                }
             }
         }
     }

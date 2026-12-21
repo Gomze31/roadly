@@ -1,5 +1,6 @@
 package fr.roadly.core.data.update
 
+import fr.roadly.core.common.update.ReleaseChannel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.Job
 import fr.roadly.core.common.AppError
@@ -26,13 +27,15 @@ import java.io.File
 
 /** Source des releases (GitHub). [token] null = accès anonyme (dépôt public seulement). */
 interface ReleaseSource {
-    suspend fun latest(owner: String, repo: String, token: String?): Outcome<GitHubRelease>
+    suspend fun latest(owner: String, repo: String, token: String?, channel: ReleaseChannel = ReleaseChannel.STABLE): Outcome<GitHubRelease>
     suspend fun text(asset: ReleaseAsset, token: String?): Outcome<String>
     suspend fun download(asset: ReleaseAsset, token: String?, dest: File, onProgress: (Long, Long) -> Unit): Outcome<File>
 }
 
 /** Réglages des mises à jour (dépôt, jeton chiffré, vérification automatique). */
 interface UpdateSettings {
+    val channel: Flow<ReleaseChannel>
+    suspend fun setChannel(value: ReleaseChannel)
     val repository: Flow<String>
     suspend fun setRepository(value: String)
     /** Jeton GitHub déchiffré ; null = aucun. */
@@ -68,7 +71,7 @@ interface ApkSignatureReader {
     /** Application installée. */
     fun installed(): ApkSigners?
     /** Fichier APK téléchargé. */
-    fun archive(file: File): ApkSigners?
+    fun archive(file: File, expectedCode: Int? = null): ApkSigners?
 }
 
 sealed interface UpdateState {
@@ -149,6 +152,12 @@ class AppUpdateController(
 
     suspend fun skip(update: AvailableUpdate) = settings.setSkippedVersionCode(update.manifest.versionCode)
 
+    suspend fun selectChannel(value: ReleaseChannel) = mutex.withLock {
+        if (_state.value is UpdateState.Installing) return@withLock
+        settings.setChannel(value)
+        _state.value = UpdateState.Idle
+    }
+
     suspend fun check(): UpdateState = mutex.withLock {
         _state.value = UpdateState.Checking
         val result = try { doCheck() } catch (e: CancellationException) { throw e } catch (e: Exception) { UpdateState.Failed(e.message ?: "Erreur inattendue") }
@@ -161,7 +170,7 @@ class AppUpdateController(
         val (owner, repo) = AppUpdates.parseRepository(settings.repository.first())
             ?: return UpdateState.Failed("Dépôt invalide : saisissez « propriétaire/dépôt »")
         val token = settings.token.first()
-        val release = when (val r = source.latest(owner, repo, token)) {
+        val release = when (val r = source.latest(owner, repo, token, settings.channel.first())) {
             is Outcome.Success -> r.value
             is Outcome.Failure -> return UpdateState.Failed(GitHubErrors.message(r.error, token != null))
         }
@@ -216,9 +225,9 @@ class AppUpdateController(
                 _state.value = UpdateState.Failed("Fichier corrompu (empreinte SHA-256 différente) : réessayez", update)
                 return
             }
-            // Signature comparée avant toute installation, à la clé installée et à la clé épinglée. Illisible : Android tranche.
+            // Signature comparée avant toute installation, à la clé installée et à la clé épinglée. Lecture obligatoire pour la distribution officielle.
             val verdict = try {
-                SignerCheck.verdict(signatures.installed(), signatures.archive(file), pinnedSigners)
+                SignerCheck.verdict(signatures.installed(), signatures.archive(file, update.manifest.versionCode), pinnedSigners)
             } catch (e: CancellationException) { throw e } catch (e: Exception) { SignerVerdict.UNKNOWN }
             if (!SignerCheck.mayInstall(verdict, pinnedSigners)) {
                 file.delete()
@@ -273,6 +282,7 @@ class AppUpdateController(
 object GitHubErrors {
     fun message(e: fr.roadly.core.common.AppError, hasToken: Boolean): String = when {
         e == GitHubReleaseSource.UNTRUSTED_HOST -> "Adresse de téléchargement refusée : seuls les serveurs GitHub sont acceptés"
+        e == GitHubReleaseSource.EMPTY_CHANNEL -> "Aucune version de ce canal parmi les 20 dernières publications. Essaie le canal Stable."
         e == GitHubReleaseSource.TOO_LARGE -> "Fichier trop volumineux pour une mise à jour de Roadly : rien n'a été téléchargé"
         e is fr.roadly.core.common.AppError.Http && e.code == 404 ->
             if (hasToken) "Aucune release publiée, ou le jeton n'a pas accès à ce dépôt" else "Aucune release trouvée : dépôt privé ? Ajoutez un jeton GitHub (lecture seule)"

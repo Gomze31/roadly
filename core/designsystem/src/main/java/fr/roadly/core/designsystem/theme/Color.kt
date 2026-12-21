@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.luminance
 private const val ON_BRAND_WHITE_MAX_LUMINANCE = 0.30f
 
 /** Texte sombre sur les teintes claires du cockpit (volt, ambre, menthe…) : même encre que le texte principal du jour. */
-private val ON_BRAND_DARK = Color(0xFF0B0D0F)
+private val ON_BRAND_DARK = Color(0xFF032331)
 
 /** Texte posé sur le magenta de nuit (teinte au choix) : le blanc n'y tient pas le contraste. */
 private val ON_MAGENTA_NIGHT = Color(0xFF1B0820)
@@ -85,7 +85,7 @@ data class RoadlyColorScheme(
  * [RoadlyColors.Night] et [RoadlyColors.Day], et le réglage ne l'enregistre pas (clé absente).
  */
 enum class CockpitTint(val night: Pair<Color, Color>, val day: Pair<Color, Color>) {
-    VOLT(Color(0xFFC8F031) to Color(0xFFD9F871), Color(0xFF14171A) to Color(0xFF3B4048)),
+    VOLT(Color(0xFF55F2CE) to Color(0xFF93F9E6), Color(0xFF0058CA) to Color(0xFF0763DB)),
     AZUR(Color(0xFF3A84F7) to Color(0xFF73AEFF), Color(0xFF1F63E0) to Color(0xFF3A84F7)),
     VIOLET(Color(0xFF8B5CF6) to Color(0xFFB794FF), Color(0xFF6D3FE0) to Color(0xFF8B5CF6)),
     MAGENTA(Color(0xFFF03CDC) to Color(0xFFFF79EE), Color(0xFFD01FC0) to Color(0xFFF03CDC)),
@@ -96,25 +96,25 @@ enum class CockpitTint(val night: Pair<Color, Color>, val day: Pair<Color, Color
 
 object RoadlyColors {
     val Night = RoadlyColorScheme(
-        background = Color(0xFF0A0B0D),
-        surface = Color(0xFF121417),
-        surfaceElevated = Color(0xFF1C1F24),
+        background = Color(0xFF050F20),
+        surface = Color(0xFF0B1C32),
+        surfaceElevated = Color(0xFF142D49),
         // Verre : graphite à 92 %, filet blanc à 12 %, reflet à peine perceptible. Pas de teinte : la carte garde ses couleurs.
-        glass = Color(0xEB14161A),
+        glass = Color(0xF00B1D32),
         glassBorder = Color(0x1FFFFFFF),
         glassHighlight = Color(0x0DFFFFFF),
-        textPrimary = Color(0xFFF4F5F6),
-        textSecondary = Color(0xFFA6ABB3),
-        textTertiary = Color(0xFF747A83),
-        brand = Color(0xFFC8F031),
-        brandBright = Color(0xFFD9F871),
-        onBrand = Color(0xFF0B0D0F),
-        accent = Color(0xFFC8F031),
-        onAccent = Color(0xFF0B0D0F),
-        routeActive = Color(0xFFC8F031),
-        routeInactive = Color(0xFF5C626B),
-        routeCasing = Color(0xFF050607),
-        buildings3d = Color(0xFF262A31),
+        textPrimary = Color(0xFFF2F8FF),
+        textSecondary = Color(0xFFB4C7DD),
+        textTertiary = Color(0xFF93AAC4),
+        brand = Color(0xFF55F2CE),
+        brandBright = Color(0xFF93F9E6),
+        onBrand = Color(0xFF032331),
+        accent = Color(0xFF55F2CE),
+        onAccent = Color(0xFF032331),
+        routeActive = Color(0xFF55F2CE),
+        routeInactive = Color(0xFF7994B3),
+        routeCasing = Color(0xFF073654),
+        buildings3d = Color(0xFF203552),
         danger = Color(0xFFFF5247),
         warning = Color(0xFFFFB627),
         success = Color(0xFF36D98C),
@@ -122,25 +122,25 @@ object RoadlyColors {
         isDark = true,
     )
     val Day = RoadlyColorScheme(
-        background = Color(0xFFF2F3F5),
+        background = Color(0xFFEDF4FA),
         surface = Color(0xFFFFFFFF),
-        surfaceElevated = Color(0xFFF7F8F9),
+        surfaceElevated = Color(0xFFF4F9FF),
         glass = Color(0xEBFFFFFF),
-        glassBorder = Color(0x1A0B0D0F),
+        glassBorder = Color(0x1A032331),
         glassHighlight = Color(0x66FFFFFF),
-        textPrimary = Color(0xFF0F1113),
-        textSecondary = Color(0xFF565C65),
-        textTertiary = Color(0xFF8A9099),
+        textPrimary = Color(0xFF081D35),
+        textSecondary = Color(0xFF405976),
+        textTertiary = Color(0xFF586E87),
         // Le jour, ce qui guide est à l'encre : contraste maximal en plein soleil. Le volt reste l'aplat des appels à l'action.
-        brand = Color(0xFF14171A),
-        brandBright = Color(0xFF3B4048),
+        brand = Color(0xFF0058CA),
+        brandBright = Color(0xFF0763DB),
         onBrand = Color(0xFFFFFFFF),
-        accent = Color(0xFFC2EA2A),
-        onAccent = Color(0xFF0B0D0F),
+        accent = Color(0xFF64F4D6),
+        onAccent = Color(0xFF032331),
         // Tracé à l'encre, liseré volt : lisible sur une carte claire, reconnaissable entre mille.
-        routeActive = Color(0xFF14171A),
+        routeActive = Color(0xFF0058CA),
         routeInactive = Color(0xFFAEB3BB),
-        routeCasing = Color(0xFFC2EA2A),
+        routeCasing = Color(0xFFFFFFFF),
         buildings3d = Color(0xFFD9DCE1),
         danger = Color(0xFFD92D20),
         // Ambre foncé : texte et icônes sur fond clair (contraste 5,1:1 sur blanc ; 0xFFD99A00 ne donnait que 2,4:1).

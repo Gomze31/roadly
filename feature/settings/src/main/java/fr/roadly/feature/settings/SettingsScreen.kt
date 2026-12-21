@@ -95,6 +95,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -252,6 +256,7 @@ internal object SettingsStack {
 @Composable
 fun SettingsScreen(onBack: () -> Unit, initialSection: String? = null, onOpenTrips: () -> Unit = {}, onOpenProfile: () -> Unit = {}, onOpenPremium: () -> Unit = {}, onOpenAssistance: () -> Unit = {}, onOpenRadar: () -> Unit = {}, onOpenLogbook: () -> Unit = {}, vm: SettingsViewModel = hiltViewModel(), scooterVm: ScooterSettingsViewModel = hiltViewModel(), updatesVm: UpdatesViewModel = hiltViewModel()) {
     val state by vm.uiState.collectAsStateWithLifecycle()
+    var filter by rememberSaveable { mutableStateOf("") }
     var stackText by rememberSaveable { mutableStateOf(SettingsStack.encode(SettingsStack.initial(initialSection))) }
     val stack = SettingsStack.decode(stackText)
     val top = stack.lastOrNull()
@@ -297,8 +302,33 @@ fun SettingsScreen(onBack: () -> Unit, initialSection: String? = null, onOpenTri
                     menu != null -> SettingsGroup(title = null) {
                         SettingsEntries(menu.entries, state, vm, updatesVm, open)
                     }
-                    else -> SettingsHomeGroups.forEach { (groupTitle, entries) ->
-                        SettingsGroup(stringResource(groupTitle)) { SettingsEntries(entries, state, vm, updatesVm, open) }
+                    else -> {
+                        fr.roadly.core.designsystem.component.GlassSearchBar(
+                            filter, { filter = it }, "Rechercher un réglage",
+                        )
+                        val context = androidx.compose.ui.platform.LocalContext.current
+                        if (filter.isBlank()) {
+                            SettingsHomeGroups.sortedBy { it.first == R.string.settings_home_plus }.forEach { (title, entries) ->
+                                if (title == R.string.settings_home_driving) {
+                                    SettingsGroup(stringResource(title)) {
+                                        SettingsEntries(listOf(SettingsEntry.Page(SettingsPage.DISPLAY)) +
+                                            SettingsMenu.NAVIGATION.entries + SettingsMenu.ALERTS.entries + SettingsMenu.VOICE.entries,
+                                            state, vm, updatesVm, open)
+                                    }
+                                    for (group in listOf(SettingsMenu.VEHICLE, SettingsMenu.SYSTEM, SettingsMenu.COMMUNITY)) {
+                                        SettingsGroup(stringResource(group.title)) {
+                                            SettingsEntries(group.entries, state, vm, updatesVm, open)
+                                        }
+                                    }
+                                } else SettingsGroup(stringResource(title)) { SettingsEntries(entries, state, vm, updatesVm, open) }
+                            }
+                        } else {
+                            val matches = remember(filter, context) { findSettings(context, filter) }
+                            if (matches.isEmpty()) Text("Aucun réglage trouvé. Essaie « voix » ou « carte ».")
+                            else SettingsGroup("Résultats · ${matches.size}") {
+                                SettingsEntries(matches, state, vm, updatesVm, open)
+                            }
+                        }
                     }
                 }
                 Spacer(Modifier.height(RoadlySpacing.s))
@@ -572,16 +602,18 @@ private fun AppearanceGroup(current: ThemeMode, onSelect: (ThemeMode) -> Unit) {
     SettingsGroup(stringResource(R.string.settings_group_appearance)) {
         ListRow(
             stringResource(R.string.settings_theme),
-            subtitle = stringResource(R.string.settings_theme_auto),
+            subtitle = if (current == ThemeMode.AUTO_SOLAR) stringResource(R.string.settings_theme_auto) else current.shortLabel(),
             icon = Icons.Default.Palette,
             divider = false,
         )
         // Les libellés sont résolus ici : le sélecteur reçoit une fonction non composable.
         val labels = ThemeMode.entries.associateWith { it.shortLabel() }
         SegmentedControl(
-            options = ThemeMode.entries, selected = current, onSelect = onSelect, label = { labels.getValue(it) },
+            options = ThemeMode.entries.filterNot { it == ThemeMode.AMOLED }, selected = if (current == ThemeMode.AMOLED) ThemeMode.DARK else current, onSelect = onSelect, label = { labels.getValue(it) },
             modifier = Modifier.padding(start = RoadlySpacing.m, end = RoadlySpacing.m, bottom = RoadlySpacing.m),
         )
+        ToggleRow("Noir AMOLED", checked = current == ThemeMode.AMOLED,
+            onCheckedChange = { onSelect(if (it) ThemeMode.AMOLED else ThemeMode.DARK) })
     }
 }
 
@@ -771,21 +803,32 @@ private fun PrivacyGroup() {
 
 // ── Personnalisation : teinte du cockpit ────────────────────────────────────
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TintGroup(current: String?, onSelect: (String?) -> Unit) {
     val c = LocalRoadlyColors.current
     SettingsGroup(stringResource(R.string.settings_group_personalization), footer = stringResource(R.string.settings_tint_footer)) {
         ListRow(stringResource(R.string.settings_tint), subtitle = stringResource(R.string.settings_tint_subtitle), icon = Icons.Default.ColorLens, chevron = false, divider = false)
-        Row(Modifier.padding(start = RoadlySpacing.m, end = RoadlySpacing.m, bottom = RoadlySpacing.m), horizontalArrangement = Arrangement.spacedBy(RoadlySpacing.sm)) {
+        FlowRow(Modifier.padding(start = RoadlySpacing.m, end = RoadlySpacing.m, bottom = RoadlySpacing.m),
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             CockpitTint.entries.forEach { t ->
                 val color = if (c.isDark) t.night.second else t.day.first
                 val selected = (current ?: CockpitTint.VOLT.name) == t.name
+                val label = when (t) {
+                    CockpitTint.VOLT -> "Roadly"
+                    CockpitTint.AZUR -> "Azur"
+                    CockpitTint.VIOLET -> "Violet"
+                    CockpitTint.MAGENTA -> "Magenta"
+                    CockpitTint.MINT -> "Menthe"
+                    CockpitTint.CORAL -> "Corail"
+                    CockpitTint.AMBER -> "Ambre"
+                }
                 Box(
-                    Modifier.size(44.dp).clip(RoadlyShapes.Pill).background(color)
+                    Modifier.size(48.dp).clip(RoadlyShapes.Pill).background(color).semantics { contentDescription = label }
                         .border(if (selected) 3.dp else 0.dp, if (selected) c.textPrimary else androidx.compose.ui.graphics.Color.Transparent, RoadlyShapes.Pill)
-                        .clickable(role = Role.RadioButton) { onSelect(if (t == CockpitTint.VOLT) null else t.name) },
+                        .selectable(selected, role = Role.RadioButton) { onSelect(if (t == CockpitTint.VOLT) null else t.name) },
                     contentAlignment = Alignment.Center,
-                ) { if (selected) Icon(Icons.Default.Check, contentDescription = t.name, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(20.dp)) }
+                ) { if (selected) Icon(Icons.Default.Check, contentDescription = null, tint = if (color.luminance() > 0.18f) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(20.dp)) }
             }
         }
     }
@@ -932,6 +975,7 @@ private fun ThemeMode.shortLabel(): String = stringResource(
         ThemeMode.SYSTEM -> R.string.settings_theme_system
         ThemeMode.LIGHT -> R.string.settings_theme_light
         ThemeMode.DARK -> R.string.settings_theme_dark
+        ThemeMode.AMOLED -> R.string.theme_amoled
         ThemeMode.AUTO_SOLAR -> R.string.settings_theme_auto_short
     },
 )

@@ -93,13 +93,13 @@ class MapController(internal val context: Context) {
     private var lastTraversedTail: String = TraversedFeatureBuilder.EMPTY
     private val traversed = TraversedLine()
     // Valeurs par défaut = palette de l'app (Android Auto n'appelle pas setRouteColors).
-    private var routeColorActive = "#C8F031"
+    private var routeColorActive = "#55F2CE"
     private var routeColorInactive = "#5A616B"
-    private var routeColorCasing = "#050607"
+    private var routeColorCasing = "#073654"
     private var userIconRes = R.drawable.ic_user_arrow
     private var placesVisible = true
     private var arrowColorBody = "#FFFFFF"
-    private var arrowColorCasing = "#14171A"
+    private var arrowColorCasing = "#0058CA"
     private var lastArrow: String = ManeuverArrowBuilder.EMPTY
     private var lastFlow = DangerZoneFeatures.EMPTY
     private var lastDanger: String = DangerZoneFeatures.EMPTY
@@ -475,17 +475,20 @@ class MapController(internal val context: Context) {
     }
 
     fun setRoutes(routes: List<Route>, activeId: String?) {
+        if (lastRoutes == routes && lastActiveRouteId == activeId) return
         lastRoutes = routes; lastActiveRouteId = activeId
         if (styleReady) map?.style?.getSourceAs<GeoJsonSource>(MapIds.SRC_ROUTES)?.setGeoJson(RouteFeatureBuilder.build(routes, activeId))
     }
 
     /** Signalements communautaires actifs autour de la position (couche dédiée, icône ambre). */
     fun setReports(reports: List<CommunityReport>) {
+        if (lastReports == reports) return
         lastReports = reports
         if (styleReady) map?.style?.getSourceAs<GeoJsonSource>(MapIds.SRC_REPORTS)?.setGeoJson(PointFeatureBuilder.reports(reports))
     }
 
     fun setMarkers(places: List<Place>) {
+        if (lastMarkers == places) return
         lastMarkers = places
         if (styleReady) map?.style?.getSourceAs<GeoJsonSource>(MapIds.SRC_MARKERS)?.setGeoJson(PointFeatureBuilder.markers(places))
     }
@@ -528,6 +531,7 @@ class MapController(internal val context: Context) {
 
     /** Flèche de manœuvre (GeoJSON de `ManeuverArrowBuilder`) ; vide = aucune flèche. */
     fun setManeuverArrow(geoJson: String) {
+        if (lastArrow == geoJson) return
         lastArrow = geoJson
         if (styleReady) map?.style?.getSourceAs<GeoJsonSource>(MapIds.SRC_ARROW)?.setGeoJson(geoJson)
     }

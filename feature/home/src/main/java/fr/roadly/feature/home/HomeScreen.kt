@@ -309,8 +309,8 @@ fun HomeScreen(
             if (!state.isOnline) OfflineBanner()
             // Emprise de la recherche et de la carte « Départ » : les étiquettes de stations ne sont pas dessinées dessous.
             Column(Modifier.onGloballyPositioned { headerBounds = it.boundsInRoot() }, verticalArrangement = Arrangement.spacedBy(RoadlySpacing.s)) {
-            HomeSearchPill(onSearch = onSearch, onVoice = listen)
-            DepartureCard(departurePlan, onClick = { showDeparture = true })
+            HomeSearchPill(onSearch, listen) { showDeparture = true }
+            if (departurePlan != null) DepartureCard(departurePlan, onClick = { showDeparture = true })
             // « Me prévenir » : proposé dès qu'une heure est choisie (ou qu'un rappel est déjà posé).
             AnimatedVisibility(
                 reminder != null || departurePlan?.let { it.epochMs > System.currentTimeMillis() } == true,
@@ -355,6 +355,7 @@ fun HomeScreen(
                 }
                 Spacer(Modifier.weight(1f))
                 Column(verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm), horizontalAlignment = Alignment.End) {
+                    RoundIconButton(Icons.Default.Settings, stringResource(R.string.home_settings), onClick = onSettings, size = 52.dp)
                     val chevron by animateFloatAsState(if (collapsed) 180f else 0f, label = "chevron")
                     RoundIconButton(
                         Icons.Default.KeyboardArrowUp, stringResource(if (collapsed) R.string.home_expand else R.string.home_collapse),
@@ -370,7 +371,6 @@ fun HomeScreen(
                                 saved = parked != null,
                             )
                             RoundIconButton(Icons.Default.EmojiEvents, stringResource(R.string.home_ranking), onClick = onOpenProfile, size = 52.dp)
-                            RoundIconButton(Icons.Default.Settings, stringResource(R.string.home_settings), onClick = onSettings, size = 52.dp)
                             assistantButton()
                         }
                     }
@@ -533,7 +533,7 @@ internal fun BottomPanel(
             }
             // Toucher sa position : adresse copiable et partageable (feuille).
             Row(
-                Modifier.fillMaxWidth().clip(RoadlyShapes.Tile).clickable(enabled = state.fix != null, role = Role.Button, onClick = onPosition).padding(vertical = 4.dp),
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoadlyShapes.Tile).clickable(enabled = state.fix != null, role = Role.Button, onClick = onPosition).padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconTile(Icons.Default.MyLocation, style = IconTileStyle.Neutral, size = 28.dp)
@@ -553,7 +553,7 @@ internal fun BottomPanel(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ShortcutTile(stringResource(R.string.home_home), Icons.Default.Home, state.home, onNavigateToRoute, onDefine, Modifier.weight(1f), travelTimes.home)
                 Box(
-                    Modifier.size(44.dp).clip(RoadlyShapes.Pill).border(1.dp, c.glassBorder, RoadlyShapes.Pill)
+                    Modifier.size(48.dp).clip(RoadlyShapes.Pill).border(1.dp, c.glassBorder, RoadlyShapes.Pill)
                         .clickable(role = Role.Button, onClick = onRouteOptions),
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Default.Tune, contentDescription = stringResource(R.string.home_route_options), tint = c.textSecondary, modifier = Modifier.size(20.dp)) }
@@ -729,22 +729,21 @@ internal fun ReportResultPill(message: String?, modifier: Modifier = Modifier) {
 
 /** Barre de recherche de l'accueil : marque, champ (ouvre la recherche), dictée, flèche « aller ». */
 @Composable
-internal fun HomeSearchPill(onSearch: () -> Unit, onVoice: () -> Unit) {
+internal fun HomeSearchPill(onSearch: () -> Unit, onVoice: () -> Unit, onSchedule: () -> Unit) {
     val c = LocalRoadlyColors.current
-    GlassPanel(Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoadlyShapes.Panel, contentPadding = 0.dp, onClick = onSearch) {
+    GlassPanel(Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoadlyShapes.Pill, contentPadding = 0.dp, onClick = onSearch) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            RoadlyMark(size = 38.dp)
+            RoadlyMark(size = 42.dp)
             Spacer(Modifier.width(RoadlySpacing.sm))
             Text(
-                stringResource(R.string.home_search_placeholder), style = MaterialTheme.typography.titleMedium, color = c.textSecondary,
+                stringResource(R.string.home_search_placeholder), style = MaterialTheme.typography.titleMedium, color = c.textPrimary,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
             )
-            Box(Modifier.size(44.dp).clip(RoadlyShapes.Pill).clickable(role = Role.Button, onClick = onVoice), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Mic, contentDescription = stringResource(R.string.home_voice_search), tint = c.textSecondary, modifier = Modifier.size(22.dp))
+            Box(Modifier.size(48.dp).clip(RoadlyShapes.Pill).clickable(role = Role.Button, onClick = onSchedule), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Schedule, contentDescription = "Planifier le départ ou l’arrivée", tint = c.textPrimary, modifier = Modifier.size(24.dp))
             }
-            Spacer(Modifier.width(4.dp))
-            Box(Modifier.size(44.dp).clip(RoadlyShapes.Pill).background(c.accent).clickable(role = Role.Button, onClick = onSearch), contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = stringResource(R.string.home_search_go), tint = c.onAccent, modifier = Modifier.size(22.dp))
+            Box(Modifier.size(48.dp).clip(RoadlyShapes.Pill).background(c.accent).clickable(role = Role.Button, onClick = onVoice), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Mic, contentDescription = stringResource(R.string.home_voice_search), tint = c.onAccent, modifier = Modifier.size(24.dp))
             }
         }
     }

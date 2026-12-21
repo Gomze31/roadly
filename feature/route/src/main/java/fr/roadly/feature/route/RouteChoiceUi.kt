@@ -197,7 +197,7 @@ internal fun RouteChoicePanel(
                     Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = c.brand, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.width(10.dp))
                     OverlineText(stringResource(R.string.route_choice_title), color = c.brandBright, dash = false, modifier = Modifier.weight(1f))
-                    Box(Modifier.size(36.dp).clip(RoadlyShapes.Pill).clickable(role = Role.Button, onClick = onToggleDetails), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(48.dp).clip(RoadlyShapes.Pill).clickable(role = Role.Button, onClick = onToggleDetails), contentAlignment = Alignment.Center) {
                         Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.route_details), tint = if (detailsOpen) c.brand else c.textSecondary, modifier = Modifier.size(24.dp))
                     }
                 }
@@ -209,9 +209,13 @@ internal fun RouteChoicePanel(
                     HeadStat(stringResource(R.string.route_distance_label), Formatters.distance(active.route.distanceMeters), alignEnd = true)
                 }
                 Spacer(Modifier.height(12.dp))
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // Météo à l'heure de passage, juste sous la durée ; absente tant qu'elle est inconnue (requête en cours, échec, hors horizon).
-                    s.weather[active.route.id]?.let { report -> WeatherPill(report, zone, onClick = onWeather) }
+                // Les contraintes de trajet restent visibles, même sur écran étroit.
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // ZFE : une interdiction doit se voir sans faire défiler.
+                    s.zfe[active.route.id]?.firstOrNull { it.verdict != fr.roadly.core.data.zfe.ZfeVerdict.NO_RESTRICTION }?.let { z ->
+                        val (text, color) = zfePill(z)
+                        StatusPill(text, Icons.Default.Eco, color, onClick = { onZfe(z) })
+                    }
                     // Véhicule électrique, en tête : charge estimée à l'arrivée ; sous 10 %, la pastille propose les bornes rapides du trajet.
                     s.ev?.let { ev ->
                         val arrival = ev.arrivals[active.route.id]
@@ -227,6 +231,11 @@ internal fun RouteChoicePanel(
                             )
                         }
                     }
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Météo à l'heure de passage, juste sous la durée ; absente tant qu'elle est inconnue (requête en cours, échec, hors horizon).
+                    s.weather[active.route.id]?.let { report -> WeatherPill(report, zone, onClick = onWeather) }
                     // Trajet de plus de deux heures : aire la plus proche des deux heures de conduite ; absente si aucune n'est connue.
                     s.restBreak[active.route.id]?.let { b -> BreakPill(b, zone, onClick = onBreak) }
                     // Incidents officiels en premier (comme « Incident détecté » de la référence), puis la ZFE.
@@ -254,11 +263,6 @@ internal fun RouteChoicePanel(
                     // Rappel des options d'évitement actives (pour ne jamais rouler sans savoir qu'on évite les péages, par exemple).
                     if (s.preferences.any) {
                         StatusPill(avoidSummary(s.preferences), Icons.Default.Tune, c.brandBright, onClick = onToggleDetails)
-                    }
-                    // ZFE : une interdiction doit se voir sans faire défiler.
-                    s.zfe[active.route.id]?.firstOrNull { it.verdict != fr.roadly.core.data.zfe.ZfeVerdict.NO_RESTRICTION }?.let { z ->
-                        val (text, color) = zfePill(z)
-                        StatusPill(text, Icons.Default.Eco, color, onClick = { onZfe(z) })
                     }
                     val arrive = s.arriveAtEpochMs
                     StatusPill(
@@ -381,7 +385,7 @@ internal fun StatusPill(text: String, icon: ImageVector, color: Color, onClick: 
     ) {
         Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(7.dp))
-        Text(text, style = ButtonLabel.copy(fontSize = 14.sp), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, style = ButtonLabel.copy(fontSize = 14.sp), color = color, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
 }
 

@@ -24,8 +24,9 @@ fun NavGraphBuilder.homeScreen(
     assistantPanel: @Composable () -> Unit = {},
     onFreeDrive: () -> Unit = {},
     onSearchText: (String) -> Unit = {},
+    showMap: @Composable () -> Boolean = { true },
 ) {
     composable<HomeRoute> {
-        HomeScreen(isDark, onSearch, onSettings, onNavigateToRoute, onRequestLocationPermission, onOpenAppSettings, onResumeGuidance, onSearchCategory, onOpenProfile, assistantButton, assistantPanel, onFreeDrive = onFreeDrive, onSearchText = onSearchText)
+        if (showMap()) HomeScreen(isDark, onSearch, onSettings, onNavigateToRoute, onRequestLocationPermission, onOpenAppSettings, onResumeGuidance, onSearchCategory, onOpenProfile, assistantButton, assistantPanel, onFreeDrive = onFreeDrive, onSearchText = onSearchText)
     }
 }

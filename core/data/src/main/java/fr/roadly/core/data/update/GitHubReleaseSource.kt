@@ -1,5 +1,6 @@
 package fr.roadly.core.data.update
 
+import fr.roadly.core.common.update.ReleaseChannel
 import fr.roadly.core.common.AppError
 import fr.roadly.core.common.Outcome
 import fr.roadly.core.common.update.AppUpdates
@@ -56,6 +57,7 @@ class GitHubReleaseSource(
         /** Adresse (ou redirection) hors des serveurs GitHub : rien n'est téléchargé. */
         val UNTRUSTED_HOST: AppError = AppError.Parse("hôte de téléchargement non autorisé")
         /** Réponse ou fichier au-delà de la taille maximale. */
+        val EMPTY_CHANNEL: AppError = AppError.Parse("canal sans version")
         val TOO_LARGE: AppError = AppError.Parse("téléchargement trop volumineux")
     }
 
@@ -96,11 +98,15 @@ class GitHubReleaseSource(
         }
         .build()
 
-    override suspend fun latest(owner: String, repo: String, token: String?): Outcome<GitHubRelease> {
-        val url = "${apiBase.trimEnd('/')}/repos/$owner/$repo/releases/latest".toHttpUrlOrNull() ?: return Outcome.Failure(AppError.ProviderUnavailable("github"))
+    override suspend fun latest(owner: String, repo: String, token: String?, channel: ReleaseChannel): Outcome<GitHubRelease> {
+        val endpoint = if (channel == ReleaseChannel.STABLE) "releases/latest" else "releases?per_page=20"
+        val url = "${apiBase.trimEnd('/')}/repos/$owner/$repo/$endpoint".toHttpUrlOrNull() ?: return Outcome.Failure(AppError.ProviderUnavailable("github"))
         if (!allowed(url)) return Outcome.Failure(UNTRUSTED_HOST)
         return when (val r = fetchText(request(url.toString(), token, "application/vnd.github+json"))) {
-            is Outcome.Success -> AppUpdates.parseRelease(r.value)?.let { Outcome.Success(it) } ?: Outcome.Failure(AppError.Parse("release GitHub"))
+            is Outcome.Success -> (if (channel == ReleaseChannel.STABLE) {
+                AppUpdates.parseRelease(r.value)?.takeIf(channel::accepts)
+            } else AppUpdates.newest(r.value, channel))?.let { Outcome.Success(it) }
+                ?: Outcome.Failure(if (channel == ReleaseChannel.STABLE) AppError.Parse("release GitHub") else EMPTY_CHANNEL)
             is Outcome.Failure -> r
         }
     }

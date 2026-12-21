@@ -26,6 +26,7 @@ android {
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 dependencies {
+    api(project(":core:distribution"))
     api(project(":core:model"))
     api(project(":core:common"))
     api(project(":core:radar"))

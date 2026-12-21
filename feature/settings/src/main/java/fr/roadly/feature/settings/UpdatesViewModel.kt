@@ -1,5 +1,6 @@
 package fr.roadly.feature.settings
 
+import fr.roadly.core.common.update.ReleaseChannel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -30,6 +31,11 @@ class UpdatesViewModel @Inject constructor(
     private val settings: UpdateSettings,
     private val version: AppVersion,
 ) : ViewModel() {
+    val channel = settings.channel.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReleaseChannel.STABLE)
+    fun selectChannel(value: ReleaseChannel) {
+        viewModelScope.launch { controller.selectChannel(value) }
+    }
+
     val ui: StateFlow<UpdatesUi> = combine(controller.state, settings.repository, settings.token, settings.autoCheck, settings.lastCheckAtMs) { st, repo, token, auto, last ->
         UpdatesUi(version, st, repo, !token.isNullOrBlank(), auto, last)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UpdatesUi(current = version))

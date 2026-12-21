@@ -25,7 +25,7 @@
     <string name="home_incidents">Incidents</string>
     <string name="home_locating">Recherche de la position…</string>
     <string name="home_permission_title">Roadly a besoin de votre position</string>
-    <string name="home_permission_body">Pour afficher votre position sur la carte et calculer des itinéraires depuis là où vous êtes. Votre position n\'est jamais envoyée à un tiers autre que les services de géocodage et de routage listés dans les réglages.</string>
+    <string name="home_permission_body">La position sert à afficher la carte et à calculer le trajet. Les services en ligne reçoivent les coordonnées utiles à votre demande.</string>
     <string name="home_permission_allow">Autoriser la localisation</string>
     <string name="home_permission_settings">Ouvrir les réglages système</string>
     <string name="home_picked_route">Itinéraire vers ce point</string>

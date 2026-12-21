@@ -32,6 +32,7 @@ class OfflineMapDownloader(private val context: Context) {
     val state: StateFlow<OfflineDownloadState> = _state.asStateFlow()
 
     fun download(styleUrl: String, route: List<GeoPoint>, name: String) {
+        if (_state.value is OfflineDownloadState.Downloading) return
         val plan = OfflineCorridor.plan(route)
         if (plan == null) {
             _state.value = OfflineDownloadState.Failed(if (route.size < 2) "pas de tracé" else "trajet trop long pour une carte hors connexion")
@@ -62,7 +63,11 @@ class OfflineMapDownloader(private val context: Context) {
 }
 
 /** Cartes hors connexion enregistrées : [bytes] additionne les régions (une tuile commune à deux trajets compte deux fois). */
-data class OfflineMapsSummary(val count: Int, val bytes: Long)
+data class OfflineMapEntry(val id: Long, val name: String, val bytes: Long?, val complete: Boolean?)
+data class OfflineMapsSummary(val entries: List<OfflineMapEntry>) {
+    val count get() = entries.size
+    val bytes get() = entries.sumOf { it.bytes ?: 0L }
+}
 
 /**
  * Inventaire et suppression des cartes hors connexion (Réglages › Données). À appeler sur le fil principal, comme
@@ -72,16 +77,27 @@ class OfflineMapStore(private val context: Context) {
     /** Null si le cache hors connexion ne peut pas être lu. */
     suspend fun summary(): OfflineMapsSummary? {
         val regions = regions() ?: return null
-        var bytes = 0L
-        for (r in regions) bytes += size(r)
-        return OfflineMapsSummary(regions.size, bytes)
+        return OfflineMapsSummary(regions.map { region ->
+            val status = status(region)
+            val name = region.metadata?.decodeToString()?.take(120)?.trim().orEmpty()
+            OfflineMapEntry(region.id, name.ifBlank { "Carte n°${region.id}" },
+                status?.completedResourceSize, status?.isComplete)
+        })
+    }
+
+    suspend fun deleteOne(entry: OfflineMapEntry): Boolean {
+        val region = regions()?.singleOrNull { it.id == entry.id } ?: return false
+        if (status(region)?.downloadState != OfflineRegion.STATE_INACTIVE) return false
+        return delete(region)
     }
 
     /** Vrai si toutes les régions ont été supprimées. */
     suspend fun deleteAll(): Boolean {
         val regions = regions() ?: return false
         var ok = true
-        for (r in regions) if (!delete(r)) ok = false
+        for (r in regions) {
+            if (status(r)?.downloadState != OfflineRegion.STATE_INACTIVE || !delete(r)) ok = false
+        }
         return ok
     }
 
@@ -92,10 +108,10 @@ class OfflineMapStore(private val context: Context) {
         })
     }
 
-    private suspend fun size(region: OfflineRegion): Long = suspendCancellableCoroutine { cont ->
+    private suspend fun status(region: OfflineRegion): OfflineRegionStatus? = suspendCancellableCoroutine { cont ->
         region.getStatus(object : OfflineRegion.OfflineRegionStatusCallback {
-            override fun onStatus(status: OfflineRegionStatus?) { if (cont.isActive) cont.resume(status?.completedResourceSize ?: 0L) }
-            override fun onError(error: String?) { if (cont.isActive) cont.resume(0L) }
+            override fun onStatus(status: OfflineRegionStatus?) { if (cont.isActive) cont.resume(status) }
+            override fun onError(error: String?) { if (cont.isActive) cont.resume(null) }
         })
     }
 

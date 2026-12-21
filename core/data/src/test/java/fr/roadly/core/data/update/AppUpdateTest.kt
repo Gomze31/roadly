@@ -1,5 +1,6 @@
 package fr.roadly.core.data.update
 
+import fr.roadly.core.common.update.ReleaseChannel
 import fr.roadly.core.common.update.SignerCheck
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.awaitCancellation
@@ -31,6 +32,8 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 
 class FakeUpdateSettings(token: String? = null, repo: String = AppUpdates.DEFAULT_REPOSITORY) : UpdateSettings {
+    override val channel = kotlinx.coroutines.flow.MutableStateFlow(ReleaseChannel.STABLE)
+    override suspend fun setChannel(value: ReleaseChannel) { channel.value = value }
     override val repository = MutableStateFlow(repo)
     override suspend fun setRepository(value: String) { repository.value = value }
     override val token = MutableStateFlow(token)
@@ -59,7 +62,7 @@ class FakeInstaller(var allowed: Boolean = true) : ApkInstaller {
 class FakeSignatures(var installed: ApkSigners? = ApkSigners(setOf("clé-a")), var archive: ApkSigners? = ApkSigners(setOf("clé-a")), var failing: Boolean = false) : ApkSignatureReader {
     var archiveReads = 0
     override fun installed(): ApkSigners? = installed
-    override fun archive(file: File): ApkSigners? { archiveReads++; if (failing) error("lecture impossible"); return archive }
+    override fun archive(file: File, expectedCode: Int?): ApkSigners? { archiveReads++; if (failing) error("lecture impossible"); return archive }
 }
 
 class AppUpdateControllerTest {
@@ -72,7 +75,7 @@ class AppUpdateControllerTest {
 
     private inner class FakeSource(var manifest: UpdateManifest = UpdateManifest(150, "0.2.0", "roadly-0.2.0.apk", apkSha, 29), var latestError: AppError? = null, var corrupt: Boolean = false) : ReleaseSource {
         val tokens = mutableListOf<String?>()
-        override suspend fun latest(owner: String, repo: String, token: String?): Outcome<GitHubRelease> {
+        override suspend fun latest(owner: String, repo: String, token: String?, channel: ReleaseChannel): Outcome<GitHubRelease> {
             tokens += token
             return latestError?.let { Outcome.Failure(it) } ?: Outcome.Success(release)
         }
@@ -231,15 +234,14 @@ class AppUpdateControllerTest {
         assertTrue(tmp.root.walk().none { it.name.endsWith(".apk") })
     }
 
-    @Test fun pinnedKeyLeavesAnApkWhoseSignatureCannotBeReadToAndroid() = runTest {
-        // Lecture impossible sur l'appareil : pas de blocage définitif des mises à jour ; Android vérifie la clé à l'installation.
+    @Test fun unreadablePinnedSignatureBlocksInstall() = runTest {
         val official = ApkSigners(setOf(SignerCheck.OFFICIAL_SIGNER))
         for (signatures in listOf(FakeSignatures(installed = official, archive = null), FakeSignatures(failing = true))) {
             val installer = FakeInstaller()
             val c = controller(FakeSource(), installer = installer, signatures = signatures, pinned = SignerCheck.PINNED_SIGNERS)
             c.downloadAndInstall((c.check() as UpdateState.Available).update)
-            assertEquals(1, installer.installed.size)
-            assertTrue(c.state.value is UpdateState.Installing)
+            assertEquals(0, installer.installed.size)
+            assertTrue(c.state.value is UpdateState.ReinstallRequired)
         }
     }
 

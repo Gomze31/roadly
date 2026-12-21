@@ -78,9 +78,9 @@ class FusedLocationRepositoryTest {
     private class World(val repo: FusedLocationRepository, val replay: LocationReplay, val seen: MutableList<LocationFix>, val listener: Job)
 
     /** Dépôt construit comme en production, plus un abonné qui note chaque position reçue. */
-    private fun TestScope.world(): World {
+    private fun TestScope.world(client: FusedLocationProviderClient? = fused.client): World {
         val replay = LocationReplay(backgroundScope)
-        val repo = FusedLocationRepository(app, backgroundScope, prefs, replay, fused.client)
+        val repo = FusedLocationRepository(app, backgroundScope, prefs, replay, client)
         val seen = mutableListOf<LocationFix>()
         val listener = backgroundScope.launch { repo.fixes.toList(seen) }
         settle()
@@ -96,6 +96,26 @@ class FusedLocationRepositoryTest {
     private fun location(lat: Double = 43.6, lon: Double = 1.44, configure: Location.() -> Unit = {}) = Location("gps").apply {
         latitude = lat; longitude = lon; time = 1_700_000_000_000L; elapsedRealtimeNanos = 5_000_000_000L
         configure()
+    }
+
+    @Test fun platformGpsWorksWithoutGoogleAndStopsWhenInactive() = runTest {
+        grant()
+        val manager = app.getSystemService(android.location.LocationManager::class.java)!!
+        val gps = shadowOf(manager)
+        gps.setProviderEnabled("gps", true)
+        val w = world(null)
+        w.repo.setMode(LocationMode.FOLLOW)
+        settle()
+        gps.simulateLocation(location())
+        settle()
+        assertTrue(fused.requests.isEmpty())
+        assertEquals(GeoPoint(43.6, 1.44), w.seen.last().point)
+        w.repo.setMode(LocationMode.OFF)
+        settle()
+        val count = w.seen.size
+        gps.simulateLocation(location(43.7))
+        settle()
+        assertEquals(count, w.seen.size)
     }
 
     // ---- Permission ----

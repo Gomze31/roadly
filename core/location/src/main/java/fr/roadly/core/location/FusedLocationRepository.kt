@@ -5,6 +5,13 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Looper
+import android.location.LocationManager
+import android.location.Location
+import android.location.LocationListener
+import com.google.android.gms.common.GoogleApiAvailabilityLight
+import com.google.android.gms.common.ConnectionResult
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
@@ -43,14 +50,17 @@ class FusedLocationRepository internal constructor(
     /** Outil de test : positions rejouées à la place du GPS tant qu'un rejeu est actif. */
     private val replay: LocationReplay,
     /** Client de localisation ; passé explicitement par les tests (TST-3), sinon celui des services Google Play. */
-    private val fused: FusedLocationProviderClient,
+    private val fused: FusedLocationProviderClient?,
 ) : LocationRepository {
     @Inject constructor(
         @ApplicationContext ctx: Context,
         @ApplicationScope scope: CoroutineScope,
         prefs: UserPreferencesRepository,
         replay: LocationReplay,
-    ) : this(ctx, scope, prefs, replay, LocationServices.getFusedLocationProviderClient(ctx))
+    ) : this(ctx, scope, prefs, replay,
+        if (GoogleApiAvailabilityLight.getInstance().isGooglePlayServicesAvailable(ctx) == ConnectionResult.SUCCESS)
+            LocationServices.getFusedLocationProviderClient(ctx) else null,
+    )
 
     private val mode = MutableStateFlow(LocationMode.OFF)
     private val guidance = MutableStateFlow(false)
@@ -77,8 +87,44 @@ class FusedLocationRepository internal constructor(
         .onEach { lastKnown = it }
         .shareIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000), replay = 1)
 
+    private fun updates(m: LocationMode): Flow<LocationFix> {
+        val client = fused ?: return platformUpdates(m)
+        return googleUpdates(m, client).catch { failure ->
+            if (failure !is Exception) throw failure
+            if (failure is SecurityException) refreshPermission()
+            else emitAll(platformUpdates(m))
+        }
+    }
+
+    /** Android sans Play Services ou échec d’inscription. Même durée de vie et cadence que le flux principal. */
     @SuppressLint("MissingPermission")
-    private fun updates(m: LocationMode): Flow<LocationFix> = callbackFlow {
+    private fun platformUpdates(m: LocationMode): Flow<LocationFix> = callbackFlow {
+        val manager = ctx.getSystemService(LocationManager::class.java) ?: run { close(); return@callbackFlow }
+        val fine = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val provider = if (fine && LocationManager.GPS_PROVIDER in manager.allProviders)
+            LocationManager.GPS_PROVIDER else LocationManager.NETWORK_PROVIDER
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) { trySend(location.toFix()) }
+            override fun onProviderEnabled(provider: String) = Unit
+            override fun onProviderDisabled(provider: String) = Unit
+            @Deprecated("API 29")
+            override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
+        }
+        try {
+            manager.requestLocationUpdates(provider, m.intervalMs, 0f, listener, Looper.getMainLooper())
+        } catch (_: SecurityException) {
+            refreshPermission()
+            close()
+            return@callbackFlow
+        } catch (_: IllegalArgumentException) {
+            close()
+            return@callbackFlow
+        }
+        awaitClose { manager.removeUpdates(listener) }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun googleUpdates(m: LocationMode, fused: FusedLocationProviderClient): Flow<LocationFix> = callbackFlow {
         fused.lastLocation.addOnSuccessListener { loc -> if (loc != null) trySend(loc.toFix()) }
         val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, m.intervalMs)
             .setMinUpdateIntervalMillis(m.intervalMs / 2)
@@ -87,7 +133,7 @@ class FusedLocationRepository internal constructor(
         val callback = object : LocationCallback() {
             override fun onLocationResult(result: LocationResult) { result.lastLocation?.let { trySend(it.toFix()) } }
         }
-        fused.requestLocationUpdates(request, callback, Looper.getMainLooper())
+        fused.requestLocationUpdates(request, callback, Looper.getMainLooper()).addOnFailureListener { close(it) }
         awaitClose { fused.removeLocationUpdates(callback) }
     }
 

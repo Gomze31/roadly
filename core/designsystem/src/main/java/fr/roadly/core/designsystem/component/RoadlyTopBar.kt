@@ -14,6 +14,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,7 +43,7 @@ fun RoadlyTopBar(
         }
         Column(Modifier.weight(1f)) {
             if (overline != null) OverlineText(overline, color = c.accentTint)
-            Text(title, style = MaterialTheme.typography.titleLarge, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         if (actions != null) { Spacer(Modifier.width(RoadlySpacing.s)); actions() }
     }
@@ -53,7 +55,7 @@ fun RoadlyScreen(modifier: Modifier = Modifier, content: @Composable () -> Unit)
     val c = LocalRoadlyColors.current
     // Écran pleine page : les barres du système reposent sur le fond de l'application.
     SystemBarIcons(darkIcons = !c.isDark)
-    Column(modifier.fillMaxSize().background(c.background).statusBarsPadding()) { content() }
+    Column(modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c.surfaceElevated, c.background, c.background))).statusBarsPadding()) { content() }
 }
 
 @Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF0A0B0D, widthDp = 380)

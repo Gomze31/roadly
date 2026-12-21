@@ -45,4 +45,8 @@ class SettingsTreeTest {
         assertEquals(SettingsMenu.ALERTS, SettingsStack.menuOf("menu:ALERTS"))
         assertEquals(null, SettingsStack.pageOf("menu:ALERTS"))
     }
+
+    @Test fun settingsSearchIgnoresCaseAndAccents() {
+        org.junit.Assert.assertEquals("peage", " PÉAGE ".searchKey())
+    }
 }

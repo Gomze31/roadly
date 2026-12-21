@@ -124,9 +124,8 @@ class SignerCheckTest {
         assertEquals(SignerVerdict.DIFFERENT, SignerCheck.verdict(ApkSigners(setOf(debugKey)), ApkSigners(setOf(debugKey))))
         // Version officielle proposée à une application signée en debug : clé différente de celle installée.
         assertEquals(SignerVerdict.DIFFERENT, SignerCheck.verdict(ApkSigners(setOf(debugKey)), official))
-        // Certificat illisible sur l'appareil : laissé à Android, qui refuse lui-même toute autre clé que celle installée.
         assertEquals(SignerVerdict.UNKNOWN, SignerCheck.verdict(official, null))
-        assertTrue(SignerCheck.mayInstall(SignerVerdict.UNKNOWN))
+        assertTrue(!SignerCheck.mayInstall(SignerVerdict.UNKNOWN))
     }
 
     @Test fun pinnedKeysRestrictWhatMayBeInstalled() {
@@ -142,7 +141,20 @@ class SignerCheckTest {
         assertTrue(SignerCheck.mayInstall(SignerVerdict.SAME))
         assertTrue(!SignerCheck.mayInstall(SignerVerdict.DIFFERENT))
         assertTrue(SignerCheck.mayInstall(SignerVerdict.UNKNOWN, pinned = emptySet()))
-        assertTrue(SignerCheck.mayInstall(SignerVerdict.UNKNOWN, pinned = setOf(releaseKey)))
+        assertTrue(!SignerCheck.mayInstall(SignerVerdict.UNKNOWN, pinned = setOf(releaseKey)))
         assertTrue(!SignerCheck.mayInstall(SignerVerdict.DIFFERENT, pinned = emptySet()))
+    }
+
+    @Test fun channelsRejectDraftsAndUnrelatedTags() {
+        val feed = """[
+            {"tag_name":"v0.1.9-beta","prerelease":true,"draft":true},
+            {"tag_name":"v0.1.8-nightly","prerelease":true},
+            {"tag_name":"v0.1.7-beta","prerelease":true},
+            {"tag_name":"v0.1.6"}
+        ]"""
+        org.junit.Assert.assertEquals("v0.1.7-beta", AppUpdates.newest(feed, ReleaseChannel.BETA)?.tag)
+        org.junit.Assert.assertEquals("v0.1.8-nightly", AppUpdates.newest(feed, ReleaseChannel.NIGHTLY)?.tag)
+        org.junit.Assert.assertEquals("v0.1.6", AppUpdates.newest(feed, ReleaseChannel.STABLE)?.tag)
+        org.junit.Assert.assertNull(AppUpdates.newest("[]", ReleaseChannel.BETA))
     }
 }

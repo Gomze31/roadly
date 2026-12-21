@@ -1,5 +1,8 @@
 package fr.roadly.feature.settings
 
+import fr.roadly.core.common.update.ReleaseChannel
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -41,6 +44,7 @@ internal fun UpdatesGroup(vm: UpdatesViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val c = LocalRoadlyColors.current
     val context = LocalContext.current
+    val trial = context.packageName == "fr.roadly.debug"
     var editing by remember { mutableStateOf(false) }
     var repo by remember(ui.repository) { mutableStateOf(ui.repository) }
     var token by remember { mutableStateOf("") }
@@ -50,6 +54,17 @@ internal fun UpdatesGroup(vm: UpdatesViewModel) {
     val playMarked = remember { AndroidAutoProbe.facts(context).installerPackage == AndroidAutoReadiness.PLAY_STORE }
     SettingsGroup("Mises à jour") {
         val st = ui.state
+        val channel by vm.channel.collectAsStateWithLifecycle()
+        if (st !is UpdateState.Installing && st !is UpdateState.Downloading && st !is UpdateState.Checking) {
+            fr.roadly.core.designsystem.component.SegmentedControl(
+                options = ReleaseChannel.entries, selected = channel, onSelect = vm::selectChannel,
+                label = { it.label }, modifier = Modifier.padding(12.dp),
+            )
+            if (channel != ReleaseChannel.STABLE) Text(
+                "Version de test. Le retour au canal stable attend une version plus récente.",
+                modifier = Modifier.padding(12.dp), color = c.textSecondary,
+            )
+        }
         val status = when (st) {
             UpdateState.Idle -> ui.lastCheckAtMs?.let { "Dernière vérification à ${Formatters.clockTime(it, ZoneId.systemDefault())}" } ?: "Jamais vérifié"
             UpdateState.Checking -> "Vérification sur GitHub…"
@@ -60,8 +75,7 @@ internal fun UpdatesGroup(vm: UpdatesViewModel) {
             is UpdateState.ReadyToInstall -> "Prête à installer"
             is UpdateState.NeedsPermission -> "Autorisez Roadly à installer des applications"
             is UpdateState.Installing -> "Installation : confirmez dans la fenêtre Android"
-            is UpdateState.ReinstallRequired -> "Version ${st.update.manifest.versionName} signée avec une autre clé : réinstallation nécessaire. " +
-                "Exportez vos favoris et trajets (Réglages › Données), désinstallez Roadly, puis installez cette version."
+            is UpdateState.ReinstallRequired -> "Mise à jour incompatible avec cette installation. Vérifie le canal, la version et la signature. Garde tes données."
             is UpdateState.Failed -> st.message
         }
         ListRow(
@@ -76,15 +90,14 @@ internal fun UpdatesGroup(vm: UpdatesViewModel) {
         if (st is UpdateState.Available && st.update.notes.isNotBlank()) {
             Text(st.update.notes.take(800), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
         }
-        if (playMarked && (st is UpdateState.Available || st is UpdateState.ReadyToInstall)) {
+        if (!trial && playMarked && (st is UpdateState.Available || st is UpdateState.ReadyToInstall)) {
             Text(
-                "Android Auto : Roadly est marqué « installé par le Play Store ». Installez cette version avec UnknownAuto pour le garder dans la voiture ; " +
-                    "« Installer quand même » le retirerait d'Android Auto.",
+                "Une installation depuis GitHub peut modifier la disponibilité de Roadly dans Android Auto. Privilégiez la même source que lors de l’installation.",
                 style = MaterialTheme.typography.bodySmall, color = c.warning,
             )
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(RoadlySpacing.s), verticalArrangement = Arrangement.spacedBy(RoadlySpacing.s)) {
-            when (st) {
+            if (!trial) when (st) {
                 is UpdateState.Available, is UpdateState.ReadyToInstall -> if (playMarked) {
                     GlassButton("Télécharger l'APK", onClick = {
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AndroidAutoReadiness.ROADLY_RELEASES_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -100,7 +113,10 @@ internal fun UpdatesGroup(vm: UpdatesViewModel) {
             }
             GlassButton("Vérifier maintenant", onClick = vm::check, style = GlassButtonStyle.Secondary, enabled = st !is UpdateState.Checking && st !is UpdateState.Downloading)
         }
-        ToggleRow("Vérifier au lancement", checked = ui.autoCheck, onCheckedChange = vm::setAutoCheck, subtitle = "À l'ouverture de Roadly, au plus toutes les 30 min", divider = false)
+        if (trial) {
+            Text("Roadly Essai peut consulter les versions disponibles. Les mises à jour officielles sont réservées à Roadly.",
+                modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
+        } else ToggleRow("Vérifier au lancement", checked = ui.autoCheck, onCheckedChange = vm::setAutoCheck, subtitle = "À l'ouverture de Roadly, au plus toutes les 30 min", divider = false)
         ExpandableContent(editing) {
             SettingsField("Dépôt GitHub (propriétaire/dépôt)", repo, { repo = it }, KeyboardType.Uri)
             SettingsField(if (ui.hasToken) "Nouveau jeton GitHub (laisser vide pour garder l'actuel)" else "Jeton GitHub (dépôt privé)", token, { token = it }, KeyboardType.Password)

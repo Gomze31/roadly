@@ -1,6 +1,8 @@
 # ARCHITECTURE.md — Roadly
 
-État au 2026-10-30 (Phase 2 : guidage). Les décisions d'exécution sont dans `docs/superpowers/DECISIONS-v1.md`, la spec dans `docs/superpowers/specs/2026-10-30-roadly-v1-design.md`.
+Pour la branche Next, consulter [le dossier de validation](docs/NEXT.md).
+
+Historique au 2026-10-30 (Phase 2 : guidage). Les décisions d'exécution sont dans `docs/superpowers/DECISIONS-v1.md`, la spec dans `docs/superpowers/specs/2026-10-30-roadly-v1-design.md`.
 
 ## 1. Principes
 

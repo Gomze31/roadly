@@ -1,5 +1,6 @@
 package fr.roadly.core.data.update
 
+import fr.roadly.core.common.update.ReleaseChannel
 import android.app.Application
 import android.content.Context
 import android.content.Intent
@@ -46,7 +47,7 @@ class UpdateTestApplication : Application(), GeneratedComponentManager<Any> {
 class OneReleaseSource(private val bytes: ByteArray) : ReleaseSource {
     private val apk = ReleaseAsset(1, "roadly-0.2.0.apk", bytes.size.toLong(), "api://1")
     private val manifest = UpdateManifest(150, "0.2.0", "roadly-0.2.0.apk", AppUpdates.sha256(bytes.inputStream()), 29)
-    override suspend fun latest(owner: String, repo: String, token: String?): Outcome<GitHubRelease> =
+    override suspend fun latest(owner: String, repo: String, token: String?, channel: ReleaseChannel): Outcome<GitHubRelease> =
         Outcome.Success(GitHubRelease("v0.2.0", body = "Notes", assets = listOf(apk, ReleaseAsset(2, "update.json", 100, "api://2"))))
     override suspend fun text(asset: ReleaseAsset, token: String?) = Outcome.Success(AppUpdates.encodeManifest(manifest))
     override suspend fun download(asset: ReleaseAsset, token: String?, dest: File, onProgress: (Long, Long) -> Unit): Outcome<File> {

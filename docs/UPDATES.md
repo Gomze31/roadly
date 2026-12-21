@@ -8,7 +8,7 @@ Roadly vérifie les **releases GitHub** du dépôt `Gomze31/roadly`, télécharg
 2. Lecture de `update.json` joint à la release : `versionCode`, `versionName`, nom de l'APK, SHA-256, `minSdk`.
 3. Proposée seulement si `versionCode` > version installée (Réglages › Mises à jour affiche « Version x (code) »).
 4. Téléchargement (lien signé GitHub ; le jeton n'est pas transmis à l'hôte de téléchargement), contrôle SHA-256 du fichier reçu.
-5. Comparaison du certificat de signature de l'APK avec celui de l'application installée (voir « Contrôles avant l'installation »). Certificat différent : rien n'est remis à Android, Roadly affiche « réinstallation nécessaire ».
+5. Comparaison du certificat de signature de l'APK avec celui de l'application installée (voir « Contrôles avant l'installation »). Certificat différent : rien n'est remis à Android, Roadly affiche une incompatibilité.
 6. Installation par `PackageInstaller` : le SHA-256 est recalculé sur les octets copiés dans la session d'installation ; s'il diffère, la session est abandonnée. Android demande ensuite la confirmation. À partir d'Android 12, une fois qu'une version a été installée par Roadly lui-même, les suivantes peuvent s'installer sans confirmation.
 
 Le `versionCode` est le **nombre de commits** (`git rev-list --count HEAD`), en local comme sur GitHub : il augmente à chaque commit sur `main`, et une compilation locale et une release du même commit ont le même code.
@@ -22,14 +22,14 @@ Le `versionCode` est le **nombre de commits** (`git rev-list --count HEAD`), en 
 | Serveurs | HTTPS uniquement, et seulement `api.github.com`, `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`. Vérifié sur la première adresse et sur chaque redirection. | « Adresse de téléchargement refusée » ; rien n'est téléchargé |
 | Tailles | 1 Mio pour la release et `update.json` ; 200 Mio pour l'APK (taille annoncée, `Content-Length` et octets réellement reçus) | « Fichier trop volumineux » |
 | Empreinte | SHA-256 de `update.json`, vérifié après le téléchargement puis à nouveau sur les octets remis à Android | « Fichier corrompu » ou « Fichier modifié depuis sa vérification » |
-| Certificat | Le signataire de l'APK doit être celui de l'application installée (une rotation de clé déclarée dans l'APK est acceptée) | « réinstallation nécessaire » ; l'APK est supprimé, l'installateur n'est jamais appelé, la version n'est plus proposée à l'ouverture |
+| Certificat | Le signataire de l'APK doit être celui de l'application installée (une rotation de clé déclarée dans l'APK est acceptée) | Incompatibilité, l'APK est supprimé, l'installateur n'est jamais appelé, la version n'est plus proposée à l'ouverture |
 
 **Ce que le contrôle du certificat garantit, et ce qu'il ne garantit pas.**
 
 - Il compare l'APK à l'application **déjà installée**. C'est la règle qu'Android applique lui-même à l'installation : le contrôle n'ajoute pas de confiance, il évite de proposer sans fin une mise à jour vouée à l'échec et dit quoi faire.
-- **Aucune clé de publication n'est épinglée** dans l'application : la clé qui signera les versions publiées n'est pas encore choisie (`docs/ROADLY-1.0/DECISIONS.md`), et `SignerCheck.PINNED_SIGNERS` est vide. Ce n'est donc pas une chaîne de confiance épinglée.
+- La signature officielle est épinglée dans SignerCheck. Le paquet et le code de version doivent également correspondre.
 - Le SHA-256 vient de la même release que l'APK : il détecte un fichier abîmé ou remplacé en route, pas une release malveillante. Qui peut publier dans le dépôt **et** signer avec la clé de l'application installée contrôle ce qui s'installe.
-- Si Android ne sait pas lire les certificats (cas non observé), l'APK est remis à Android, qui tranche. Ce cas sera refusé le jour où une clé sera épinglée.
+- Si Android ne sait pas lire les certificats, la version officielle bloque le fichier.
 - La lecture des certificats et la copie dans la session d'installation n'ont jamais été exécutées sur un appareil : seule leur logique est testée (JVM).
 
 Après un redémarrage de l'application, une version refusée pour sa clé réapparaît comme disponible dans Réglages › Mises à jour ; un nouveau téléchargement la refuse à nouveau.
@@ -88,7 +88,7 @@ Dans Roadly : Réglages › Mises à jour › toucher la ligne de version › co
 
 ## Publier une version
 
-**Automatique :** chaque push sur `main` (hors changements limités à la documentation) publie une release. Le téléphone la propose ensuite dans Réglages › Mises à jour (ou à l'ouverture de Roadly, au plus toutes les 30 min).
+Sur la branche Next, la publication locale est explicite et le secours GitHub manuel. Voir [le dossier de validation](NEXT.md).
 
 Le nom de cette release vient d'une seule formule, dans `app/build.gradle.kts` (le workflow la lit par `:app:printRoadlyVersion`) :
 

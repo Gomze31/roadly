@@ -46,7 +46,7 @@ fun roadlyTypography(scale: Float = 1f) = Typography(
     bodySmall = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 12.5.sp * scale, lineHeight = 17.sp * scale),
     labelLarge = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 14.sp * scale, lineHeight = 20.sp * scale),
     labelMedium = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 12.sp * scale, lineHeight = 16.sp * scale),
-    labelSmall = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 10.5.sp * scale, lineHeight = 14.sp * scale, letterSpacing = 1.0.sp),
+    labelSmall = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 12.sp * scale, lineHeight = 14.sp * scale, letterSpacing = 1.0.sp),
 )
 
 /** Chiffres de navigation (vitesse, distance) : grands, tabulaires, serrés. */
@@ -58,7 +58,7 @@ val NavDigits = TextStyle(
 
 /** Petit titre en capitales espacées (« VOTRE CHOIX », « DENSITÉ À VENIR »). */
 val Overline = TextStyle(
-    fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 1.4.sp,
+    fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 14.sp, letterSpacing = 0.9.sp,
     platformStyle = noPadding,
 )
 
