@@ -21,6 +21,7 @@ dependencies {
     api(project(":core:location"))
     api(project(":core:routing"))
     implementation(libs.androidx.core.ktx)
+    implementation(libs.car.app)
     implementation(libs.coroutines.android)
     implementation(libs.serialization.json)
     implementation(libs.okhttp)

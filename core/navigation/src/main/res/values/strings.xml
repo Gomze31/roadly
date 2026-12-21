@@ -13,4 +13,5 @@
     <string name="free_notif_limit">Limitation %1$d km/h</string>
     <string name="free_notif_limit_unknown">Limitation inconnue</string>
     <string name="free_notif_zone">Zone de vigilance · %1$s</string>
+    <string name="nav_notif_gps_lost">Signal GPS perdu</string>
 </resources>

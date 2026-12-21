@@ -29,6 +29,7 @@ class NavigationService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var collector: Job? = null
+    private var lastGuiding = false
     private var lastContent: Pair<String, String>? = null
     /** NAV-1 : une seule tentative de reprise par création du service, quoi qu'il arrive ensuite. */
     private var restoreAttempted = false
@@ -52,10 +53,12 @@ class NavigationService : Service() {
         val restore = intent == null && !restoreAttempted && restorer.idle()
         if (intent == null) restoreAttempted = true
         if (restore) restoring = true
-        val content = currentContent(session.state.value, freeDrive.state.value, carScreen.active.value)
+        val nav = session.state.value
+        val content = currentContent(nav, freeDrive.state.value, carScreen.active.value)
         // startForeground dans les 5 s suivant startForegroundService : immédiatement, avant toute autre chose.
         val foreground = try {
-            ServiceCompat.startForeground(this, NavigationNotifications.NOTIFICATION_ID, NavigationNotifications.build(this, content), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            ServiceCompat.startForeground(this, NavigationNotifications.NOTIFICATION_ID, NavigationNotifications.build(this, content, nav is NavigationState.Guiding), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            lastGuiding = nav is NavigationState.Guiding
             lastContent = content
             true
         } catch (e: SecurityException) {
@@ -109,9 +112,10 @@ class NavigationService : Service() {
             return
         }
         val content = currentContent(nav, free, car)
-        if (content == lastContent) return
+        if (content == lastContent && lastGuiding == (nav is NavigationState.Guiding)) return
+        lastGuiding = nav is NavigationState.Guiding
         lastContent = content
-        NavigationNotifications.notify(this, NavigationNotifications.build(this, content))
+        NavigationNotifications.notify(this, NavigationNotifications.build(this, content, nav is NavigationState.Guiding))
     }
 
     override fun onDestroy() {

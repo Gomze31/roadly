@@ -28,7 +28,23 @@ class CarScreenPresence @Inject constructor() {
 
     private val _directions = MutableStateFlow(CarDirections.IDLE)
     val directions = _directions.asStateFlow()
-    fun report(value: CarDirections) { _directions.value = value }
+    private val _sent = MutableStateFlow(0)
+    val sent = _sent.asStateFlow()
+    private val _interruptions = MutableStateFlow(0)
+    val interruptions = _interruptions.asStateFlow()
+
+    fun startSession() {
+        received(CarRequest.NONE)
+        _sent.value = 0
+        _interruptions.value = 0
+        _directions.value = CarDirections.IDLE
+    }
+
+    fun report(value: CarDirections) {
+        if (value == CarDirections.SENT) _sent.value++
+        if (value == CarDirections.INTERRUPTED) _interruptions.value++
+        _directions.value = value
+    }
 
     private val _active = MutableStateFlow(false)
     val active: StateFlow<Boolean> = _active.asStateFlow()

@@ -9,14 +9,17 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.car.app.notification.CarAppExtender
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import fr.roadly.core.common.Formatters
 
 /** Canal, contenu et actions de la notification persistante du guidage. */
+const val GUIDANCE_CHANNEL_ID = "roadly.navigation"
+
 internal object NavigationNotifications {
-    const val CHANNEL_ID = "roadly.navigation"
+    const val CHANNEL_ID = GUIDANCE_CHANNEL_ID
     const val NOTIFICATION_ID = 4201
 
     fun ensureChannel(ctx: Context) {
@@ -31,7 +34,8 @@ internal object NavigationNotifications {
     /** (titre, texte) affichés ; sert aussi à ne notifier que lorsqu'ils changent. */
     fun content(ctx: Context, state: NavigationState.Guiding?): Pair<String, String> {
         if (state == null) return ctx.getString(R.string.nav_notif_title_default) to ""
-        if (state.rerouting) return ctx.getString(R.string.nav_notif_rerouting) to ""
+        if (state.gpsLost) return ctx.getString(R.string.nav_notif_gps_lost) to ""
+        if (state.rerouting || state.route.maneuvers.isEmpty()) return ctx.getString(R.string.nav_notif_rerouting) to ""
         val m = state.route.maneuvers[state.progress.nextManeuverIndex.coerceIn(0, state.route.maneuvers.lastIndex)]
         val text = ctx.getString(R.string.nav_notif_text, Formatters.maneuverDistance(state.progress.distanceToNextManeuverM), Formatters.clockTime(state.etaEpochMs))
         return m.instruction to text
@@ -50,7 +54,7 @@ internal object NavigationNotifications {
     /** NAV-1 : service recréé par Android après l'arrêt du processus, le temps de recalculer l'itinéraire vers la destination mémorisée. */
     fun restoringContent(ctx: Context): Pair<String, String> = ctx.getString(R.string.nav_notif_restoring) to ""
 
-    fun build(ctx: Context, content: Pair<String, String>): Notification {
+    fun build(ctx: Context, content: Pair<String, String>, guiding: Boolean): Notification {
         val open = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.apply {
             action = NavigationService.ACTION_OPEN_NAVIGATION
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -68,6 +72,17 @@ internal object NavigationNotifications {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
+            .apply {
+                // Seul le guidage avec destination doit apparaître dans le widget de navigation Android Auto.
+                if (guiding) extend(
+                    CarAppExtender.Builder()
+                        .setContentTitle(content.first)
+                        .setContentText(content.second)
+                        .setSmallIcon(R.drawable.ic_stat_navigation)
+                        .setImportance(NotificationManagerCompat.IMPORTANCE_LOW)
+                        .build()
+                )
+            }
             .setContentIntent(openPending)
             .addAction(0, ctx.getString(R.string.nav_notif_stop), stopPending)
             .build()

@@ -20,19 +20,24 @@ internal class CarTripPublisher(
 ) {
     private var sentTripKey: Any? = null
 
-    /** Résumé pour le combiné d'instruments et les notifications de l'hôte. */
-    fun update(g: NavigationState.Guiding) {
+    private var lastSentAt: Long? = null
+
+    /** Résumé pour le combiné et les notifications de l’hôte. */
+    fun update(g: NavigationState.Guiding, force: Boolean = false) {
         val model = CarGuidanceMapper.map(g)
         // Même étape, mêmes textes, même minute d'arrivée : l'hôte a déjà ce résumé (l'état est émis à chaque position).
         val key = CarGuidanceMapper.tripKey(g.route.id, g.progress.nextManeuverIndex, model, deps.guidance.destinationName)
-        if (key == sentTripKey) return
+        val now = deps.clock.nowMs()
+        // Rafraîchir les longues lignes droites même si la distance arrondie reste identique.
+        if (!force && key == sentTripKey && lastSentAt?.let { now - it in 0L until 10_000L } == true) return
         val trip = if (model == null || model.rerouting || model.gpsLost) {
             Trip.Builder().setLoading(true).build()
         } else {
-            val now = deps.clock.nowMs()
             val speedMps = ((g.speedKmh ?: 0.0) / 3.6).coerceAtLeast(MIN_STEP_SPEED_MPS)
             val stepEta = now + (model.distanceToCurrentM / speedMps * 1000).toLong()
-            val stepEstimate = TravelEstimate.Builder(distance(CarDistances.maneuver(model.distanceToCurrentM)), DateTimeWithZone.create(stepEta, TimeZone.getDefault())).build()
+            val stepEstimate = TravelEstimate.Builder(distance(CarDistances.maneuver(model.distanceToCurrentM)), DateTimeWithZone.create(stepEta, TimeZone.getDefault()))
+                .setRemainingTimeSeconds((stepEta - now) / 1000)
+                .build()
             val destination = Destination.Builder().setName(deps.guidance.destinationName ?: carContext.getString(R.string.car_destination)).build()
             Trip.Builder()
                 .addStep(step(model.current, model.lanes), stepEstimate)
@@ -42,6 +47,7 @@ internal class CarTripPublisher(
         }
         try {
             navigationManager.updateTrip(trip)
+            lastSentAt = now
             sentTripKey = key
             deps.carScreen.report(if (trip.isLoading) CarDirections.WAITING else CarDirections.SENT)
         } catch (e: IllegalStateException) {

@@ -24,6 +24,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Android Auto vérifie la capacité NAVIGATE sur l’activité avant de solliciter la session voiture. -->
+            <intent-filter>
+                <action android:name="androidx.car.app.action.NAVIGATE" />
+                <action android:name="android.intent.action.NAVIGATE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="geo" />
+            </intent-filter>
             <!-- Autres applications et Assistant : « geo:lat,lon?q=… » ; les coordonnées 0,0 avec q= ouvrent la recherche. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

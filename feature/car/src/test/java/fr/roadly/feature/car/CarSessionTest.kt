@@ -55,6 +55,55 @@ class CarSessionTest {
 
     private fun navigate(uri: String) = Intent(CarContext.ACTION_NAVIGATE, Uri.parse(uri))
 
+    @Test fun `return to the car republishes a stationary maneuver without restarting navigation`() {
+        val w = world()
+        val (_, controller) = w.session()
+        w.startGuidance()
+        val first = w.nav.tripsSent.single()
+        assertTrue(first.stepTravelEstimates.single().remainingTimeSeconds >= 0)
+        w.moveTo(controller, Lifecycle.State.CREATED)
+        w.moveTo(controller, Lifecycle.State.STARTED)
+        assertEquals(2, w.nav.tripsSent.size)
+        assertEquals(first.steps, w.nav.tripsSent.last().steps)
+        assertEquals(1, w.nav.navigationStartedCount)
+        assertEquals(2, w.deps.carScreen.sent.value)
+    }
+
+    @Test fun `standard navigate intent reaches the car with an active session`() {
+        val w = world()
+        w.location.lastKnown = w.fixAtPoint(0)
+        val (session, _) = w.session()
+        w.results = listOf(w.address())
+        session.onNewIntent(Intent("android.intent.action.NAVIGATE", Uri.parse("geo:0,0?q=10+rue+de+la+Paix+Toulouse&entry=assistant")))
+        w.idle()
+        assertEquals(CarRequest.STARTED, w.deps.carScreen.request.value)
+        assertEquals(w.address().point, w.routeRequests.single().destination)
+        assertTrue(w.nav.tripsSent.last().steps.isNotEmpty())
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test fun `unchanged trip refreshes on a later update and loses the arrow without GPS`() {
+        val w = world()
+        w.session()
+        w.startGuidance()
+        val g = w.navigation.state.value as NavigationState.Guiding
+        val publisher = CarTripPublisher(w.carContext, w.deps, w.nav)
+        publisher.update(g)
+        val count = w.nav.tripsSent.size
+        publisher.update(g)
+        assertEquals(count, w.nav.tripsSent.size)
+        w.scheduler.advanceTimeBy(10_000L)
+        val before = w.nav.tripsSent.size
+        publisher.update(g)
+        assertEquals(before + 1, w.nav.tripsSent.size)
+        publisher.update(g.copy(gpsLost = true))
+        assertTrue(w.nav.tripsSent.last().isLoading)
+        assertTrue(w.nav.tripsSent.last().steps.isEmpty())
+        publisher.update(g)
+        assertFalse(w.nav.tripsSent.last().isLoading)
+        assertTrue(w.nav.tripsSent.last().steps.isNotEmpty())
+    }
+
     // --- Création ---
 
     @Test fun `the session opens on the home screen and gives the host its map surface`() {

@@ -48,7 +48,7 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
     private var lastFree: FreeDriveState? = null
 
     override fun onCreateScreen(intent: Intent): Screen {
-        deps.carScreen.received(CarRequest.NONE)
+        deps.carScreen.startSession()
         renderer = CarMapRenderer(carContext)
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(renderer)
         navigationManager = carContext.getCarService(NavigationManager::class.java)
@@ -65,13 +65,18 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
             // Téléphone verrouillé ou sur une autre application : sans service de premier plan `location`, Android suspend la
             // position et la carte de la voiture reste figée (constaté sur le HONOR, demande « inactive »).
             override fun onStart(owner: LifecycleOwner) {
+                // Après un changement d’écran, renvoyer aussi une manœuvre inchangée.
+                if (returning) (deps.navigation.state.value as? NavigationState.Guiding)?.let { publisher?.update(it, force = true) }
+                returning = false
                 deps.carScreen.set(true)
                 deps.location.setCarDisplayActive(true)
                 // État relu : une autorisation donnée dans les réglages du téléphone depuis le dernier affichage est prise en compte.
                 deps.location.refreshPermission()
                 startLocationService()
             }
+            private var returning = false
             override fun onStop(owner: LifecycleOwner) {
+                returning = true
                 deps.carScreen.set(false)
                 deps.location.setCarDisplayActive(false)
             }
@@ -193,7 +198,7 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
     private fun handleIntent(intent: Intent) {
         val uri = intent.dataString?.takeIf { it.length <= CarNavigateIntent.MAX_URI } ?: return
         val view = intent.action == Intent.ACTION_VIEW
-        if (!view && intent.action != CarContext.ACTION_NAVIGATE) return
+        if (!view && intent.action != CarContext.ACTION_NAVIGATE && intent.action != "android.intent.action.NAVIGATE") return
         val params = CarNavigateIntent.parameters(uri)
         if (view && uri.startsWith("geo.action:?")) {
             val action = params["act"]
