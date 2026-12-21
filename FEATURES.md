@@ -198,7 +198,7 @@ Mise à jour : 2026-12-09 (voir la section « Passe du 2026-12-09 » en fin de f
 | Domicile / travail dans les réglages | en cours | Définis via la fiche lieu ; pas d'écran dédié |
 | Roadly+ (architecture gratuit / premium) | fonctionnelle | `Entitlements`, écran Roadly+ ; tout inclus tant qu'aucune boutique n'est intégrée (LOT 11) |
 | Achat, essai, restauration (Google Play Billing) | non commencée | `BillingProvider` prêt ; produit Play à créer par l'exploitant (`docs/PREMIUM.md`) |
-| Assistance (bug / idée / autre) | fonctionnelle | Partage Android d'un rapport pré-rempli (LOT 11) ; fil des demandes : nécessite un compte |
+| Assistance (bug / idée / autre) | fonctionnelle | Diagnostic local, relecture du message et partage Android avec informations appareil facultatives |
 | Compte | non commencée | Exige le backend Supabase configuré |
 
 ## 14. Plateforme

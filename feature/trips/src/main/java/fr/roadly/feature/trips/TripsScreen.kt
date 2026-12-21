@@ -2,12 +2,7 @@ package fr.roadly.feature.trips
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.filled.FileOpen
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalContext
-import fr.roadly.core.designsystem.component.GlassButton
-import fr.roadly.core.designsystem.component.GlassButtonStyle
-import fr.roadly.core.model.Place
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,62 +10,71 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ElectricScooter
+import androidx.compose.material.icons.filled.FileOpen
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.PedalBike
+import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Toll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.text.input.KeyboardType
-import fr.roadly.core.model.MonthStats
-import java.time.Month
-import java.time.format.TextStyle
-import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Route
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.roadly.core.common.Formatters
 import fr.roadly.core.designsystem.component.EmptyState
+import fr.roadly.core.designsystem.component.GlassButton
+import fr.roadly.core.designsystem.component.GlassButtonStyle
+import fr.roadly.core.designsystem.component.GlassChip
+import fr.roadly.core.designsystem.component.GlassSearchBar
 import fr.roadly.core.designsystem.component.IconTileStyle
 import fr.roadly.core.designsystem.component.ListRow
 import fr.roadly.core.designsystem.component.RoadlyScreen
 import fr.roadly.core.designsystem.component.RoadlyTopBar
-import fr.roadly.core.designsystem.component.RoundButtonStyle
 import fr.roadly.core.designsystem.component.RoundIconButton
 import fr.roadly.core.designsystem.component.SettingsGroup
 import fr.roadly.core.designsystem.component.StatTile
 import fr.roadly.core.designsystem.component.SurfaceCard
 import fr.roadly.core.designsystem.theme.LocalRoadlyColors
 import fr.roadly.core.designsystem.theme.RoadlySpacing
-import fr.roadly.core.model.Trip
+import fr.roadly.core.model.MonthStats
+import fr.roadly.core.model.Place
 import fr.roadly.core.model.TravelMode
-import androidx.compose.material.icons.filled.ElectricScooter
-import androidx.compose.material.icons.filled.PedalBike
-import kotlin.math.roundToInt
+import fr.roadly.core.model.Trip
 import fr.roadly.core.model.TripStats
 import java.text.DateFormat
+import java.time.Month
+import java.time.format.TextStyle
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /** Historique des trajets : bilan du mois, totaux, liste (touchez un trajet pour le rejouer). */
 @Composable
@@ -91,7 +95,7 @@ fun TripsScreen(onBack: () -> Unit, onOpenTrip: (Long) -> Unit, onFollowTrack: (
         (gpxImport as? GpxImportState.Ready)?.let { ready -> vm.gpxImportHandled(); onFollowTrack(ready.destination) }
     }
     RoadlyScreen {
-        RoadlyTopBar(stringResource(R.string.trips_title), onBack = onBack, backDescription = stringResource(R.string.trips_back))
+        RoadlyTopBar(stringResource(R.string.trips_title), overline = "Journal de bord", onBack = onBack, backDescription = stringResource(R.string.trips_back))
         GlassButton(
             stringResource(if (gpxImport == GpxImportState.Working) R.string.gpx_import_working else R.string.gpx_import), icon = Icons.Default.FileOpen, style = GlassButtonStyle.Secondary,
             modifier = Modifier.fillMaxWidth().padding(horizontal = RoadlySpacing.m, vertical = RoadlySpacing.s), enabled = gpxImport != GpxImportState.Working,
@@ -101,25 +105,58 @@ fun TripsScreen(onBack: () -> Unit, onOpenTrip: (Long) -> Unit, onFollowTrack: (
             GpxNoticeSheet(stringResource(R.string.gpx_import_failed_title), stringResource(failed.error.message()), onDismiss = vm::gpxImportHandled)
         }
         if (noPicker) GpxNoticeSheet(stringResource(R.string.gpx_no_picker_title), stringResource(R.string.gpx_no_picker_body), onDismiss = { noPicker = false })
-        if (state.trips.isEmpty()) {
+        if (!state.hasHistory) {
             EmptyState(Icons.Default.History, stringResource(R.string.trips_empty_title), stringResource(R.string.trips_empty_subtitle))
             return@RoadlyScreen
         }
-        LazyColumn(contentPadding = PaddingValues(start = RoadlySpacing.m, end = RoadlySpacing.m, top = RoadlySpacing.s, bottom = RoadlySpacing.l), verticalArrangement = Arrangement.spacedBy(RoadlySpacing.l), modifier = Modifier.navigationBarsPadding()) {
-            item { StatsCard(stringResource(R.string.trips_month), state.month) }
-            item { StatsCard(stringResource(R.string.trips_all), state.all) }
+        val filter by vm.filter.collectAsStateWithLifecycle()
+        val focus = LocalFocusManager.current
+        var deleting by remember { mutableStateOf<Trip?>(null) }
+        var expanded by remember { mutableStateOf(false) }
+        LazyColumn(contentPadding = PaddingValues(RoadlySpacing.m), verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm), modifier = Modifier.navigationBarsPadding().imePadding()) {
             item {
-                SettingsGroup(stringResource(R.string.trips_by_month), footer = stringResource(R.string.trips_by_month_footer)) {
-                    state.months.forEachIndexed { i, m -> MonthRow(m, divider = i < state.months.lastIndex) }
-                }
+                GlassSearchBar(filter.query, { vm.filter.value = filter.copy(query = it.take(100)) },
+                    stringResource(R.string.history_search), onSearch = { focus.clearFocus() })
             }
             item {
-                SettingsGroup(stringResource(R.string.trips_list), footer = stringResource(R.string.trips_footer)) {
-                    state.trips.forEachIndexed { i, t ->
-                        TripRow(t, onOpen = { onOpenTrip(t.id) }, onDelete = { vm.delete(t.id) }, onToll = { tollFor = t }, divider = i < state.trips.lastIndex)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GlassChip(stringResource(R.string.trips_month), { vm.filter.value = filter.copy(month = !filter.month) }, selected = filter.month)
+                    TravelMode.entries.forEach { mode ->
+                        val label = when (mode) {
+                            TravelMode.CAR -> "Voiture"
+                            TravelMode.MOTORCYCLE -> "Moto"
+                            TravelMode.ELECTRIC_SCOOTER -> "Trottinette"
+                            TravelMode.BICYCLE -> "Vélo"
+                        }
+                        GlassChip(label, { vm.filter.value = filter.copy(mode = mode.takeUnless { filter.mode == it }) }, selected = filter.mode == mode)
                     }
                 }
             }
+            if (state.trips.isEmpty()) item {
+                GlassButton(stringResource(R.string.history_reset), modifier = Modifier.fillMaxWidth(), onClick = { vm.filter.value = HistoryFilter() })
+            } else {
+                item { StatsCard(stringResource(if (filter == HistoryFilter()) R.string.trips_all else R.string.history_result), state.all) }
+                if (!filter.month) item {
+                    SettingsGroup(null, footer = if (expanded) stringResource(R.string.trips_by_month_footer) else null) {
+                        ListRow(stringResource(R.string.trips_by_month), icon = Icons.Default.CalendarMonth,
+                            value = if (expanded) "Réduire" else "Voir", onClick = { expanded = !expanded }, divider = expanded)
+                        if (expanded) state.months.forEachIndexed { i, m -> MonthRow(m, divider = i < state.months.lastIndex) }
+                    }
+                }
+                item { Text(stringResource(R.string.trips_footer), style = MaterialTheme.typography.bodySmall, color = c.textSecondary) }
+                items(state.trips, key = { it.id }) { t ->
+                    SurfaceCard(Modifier.fillMaxWidth()) {
+                        TripRow(t, onOpen = { onOpenTrip(t.id) }, onDelete = { deleting = t }, onToll = { tollFor = t }, divider = false)
+                    }
+                }
+            }
+        }
+        deleting?.let { t ->
+            AlertDialog(onDismissRequest = { deleting = null },
+                title = { Text(stringResource(R.string.history_remove)) },
+                text = { Text(stringResource(R.string.history_remove_detail, t.destinationName)) },
+                confirmButton = { TextButton(onClick = { deleting = null; vm.delete(t.id) }) { Text(stringResource(R.string.trips_delete)) } },
+                dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.trips_toll_cancel)) } })
         }
     }
     tollFor?.let { t -> TollDialog(t, onSave = { text -> vm.setToll(t.id, text) }, onDismiss = { tollFor = null }) }
@@ -142,12 +179,16 @@ private fun totalOrDash(s: TripStats): String = if (s.totalEur > 0) Formatters.e
 @Composable
 private fun StatsCard(title: String, s: TripStats) {
     SettingsGroup(title) {
-        Row(Modifier.fillMaxWidth().padding(RoadlySpacing.m), horizontalArrangement = Arrangement.SpaceBetween) {
-            StatTile(s.trips.toString(), stringResource(R.string.trips_stat_trips))
-            StatTile(String.format(Locale.FRANCE, "%.0f", s.distanceM / 1000), stringResource(R.string.trips_stat_km))
-            StatTile(Formatters.duration(s.durationS.toDouble()), stringResource(R.string.trips_stat_time))
-            // Avec des péages saisis, la tuile additionne les deux et le dit ; sinon c'est le carburant seul, comme avant.
-            StatTile(totalOrDash(s), stringResource(if (s.tollEur > 0) R.string.trips_stat_cost_total else R.string.trips_stat_cost))
+        Column(Modifier.fillMaxWidth().padding(RoadlySpacing.m), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row {
+                StatTile(Formatters.distance(s.distanceM), "Distance", Modifier.weight(1f), valueColor = LocalRoadlyColors.current.brand)
+                StatTile(Formatters.duration(s.durationS.toDouble()), stringResource(R.string.trips_stat_time), Modifier.weight(1f))
+            }
+            Row {
+                StatTile(s.trips.toString(), stringResource(R.string.trips_stat_trips), Modifier.weight(1f))
+                StatTile(totalOrDash(s), stringResource(if (s.tollEur > 0) R.string.trips_stat_cost_total else R.string.trips_stat_cost), Modifier.weight(1f))
+            }
+            if (s.uncosted > 0) Text(pluralStringResource(R.plurals.history_unknown_fuel, s.uncosted, s.uncosted), style = MaterialTheme.typography.bodySmall, color = LocalRoadlyColors.current.textSecondary)
         }
     }
 }
@@ -211,12 +252,12 @@ private fun TripRow(t: Trip, onOpen: () -> Unit, onDelete: () -> Unit, onToll: (
         subtitle = "$date · ${Formatters.distance(t.distanceM)} · ${Formatters.duration(t.durationS.toDouble())}$cost$scooter · " + stringResource(if (t.arrived) R.string.trips_arrived else R.string.trips_stopped),
         icon = if (t.travelMode == TravelMode.ELECTRIC_SCOOTER) Icons.Default.ElectricScooter else if (bicycle) Icons.Default.PedalBike else if (t.arrived) Icons.Default.Flag else Icons.Default.Route,
         iconStyle = if (t.arrived) IconTileStyle.Brand else IconTileStyle.Neutral,
-        onClick = onOpen, divider = divider,
+        onClick = onOpen, chevron = false, divider = divider, subtitleLines = 6,
         trailing = {
             Row(horizontalArrangement = Arrangement.spacedBy(RoadlySpacing.xs)) {
                 // Péage : voiture et moto seulement.
-                if (t.expectsFuelCost) RoundIconButton(Icons.Default.Toll, stringResource(R.string.trips_toll_title), onClick = onToll, size = 36.dp)
-                RoundIconButton(Icons.Default.Delete, stringResource(R.string.trips_delete), onClick = onDelete, size = 36.dp)
+                if (t.expectsFuelCost) RoundIconButton(Icons.Default.Toll, stringResource(R.string.trips_toll_title), onClick = onToll, size = 48.dp)
+                RoundIconButton(Icons.Default.Delete, stringResource(R.string.trips_delete), onClick = onDelete, size = 48.dp)
             }
         },
     )

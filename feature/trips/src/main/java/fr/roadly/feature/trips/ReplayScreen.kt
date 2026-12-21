@@ -3,11 +3,7 @@ package fr.roadly.feature.trips
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.filled.FileDownload
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,12 +12,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -32,12 +32,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -58,8 +65,8 @@ import fr.roadly.core.designsystem.theme.RoadlySpacing
 import fr.roadly.core.map.RoadlyMap
 import fr.roadly.core.map.rememberMapController
 import fr.roadly.core.model.LocationFix
-import fr.roadly.core.model.ManeuverType
 import fr.roadly.core.model.Maneuver
+import fr.roadly.core.model.ManeuverType
 import fr.roadly.core.model.Place
 import fr.roadly.core.model.PlaceKind
 import fr.roadly.core.model.Route
@@ -83,6 +90,7 @@ fun ReplayScreen(isDark: Boolean, onBack: () -> Unit, onNavigateTo: (Place) -> U
     val createGpx = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gpx+xml")) { uri ->
         if (uri != null) vm.exportGpx(open = { resolver.openOutputStream(uri, "wt") }, discard = { DocumentsContract.deleteDocument(resolver, uri) })
     }
+    val missing by vm.missing.collectAsStateWithLifecycle()
     val trip = state.trip
     LaunchedEffect(trip?.id) {
         if (trip != null && trip.points.size >= 2) {
@@ -111,7 +119,8 @@ fun ReplayScreen(isDark: Boolean, onBack: () -> Unit, onNavigateTo: (Place) -> U
             }
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(RoadlySpacing.screenEdge)) {
-            GlassPanel(Modifier.fillMaxWidth()) {
+            GlassPanel(Modifier.fillMaxWidth().heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.55f).verticalScroll(rememberScrollState())) {
+                if (missing) { Text(stringResource(R.string.replay_missing), color = c.textPrimary); return@GlassPanel }
                 if (trip == null) { LoadingRow(stringResource(R.string.replay_loading)); return@GlassPanel }
                 val total = trip.points.lastOrNull()?.tMs ?: 0L
                 Column(verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm)) {
@@ -120,16 +129,19 @@ fun ReplayScreen(isDark: Boolean, onBack: () -> Unit, onNavigateTo: (Place) -> U
                         StatTile(frame?.speedKmh?.let { String.format(Locale.FRANCE, "%.0f", it) } ?: "—", stringResource(R.string.replay_speed))
                         StatTile(Formatters.distance(trip.distanceM), stringResource(R.string.replay_distance), align = Alignment.End)
                     }
-                    Slider(
-                        value = state.elapsedMs.toFloat(), onValueChange = { vm.seek(it.toLong()) }, valueRange = 0f..total.coerceAtLeast(1L).toFloat(),
-                        colors = SliderDefaults.colors(thumbColor = c.brand, activeTrackColor = c.brand, inactiveTrackColor = c.glassBorder),
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RoadlySpacing.s)) {
-                        RoundIconButton(if (state.playing) Icons.Default.Pause else Icons.Default.PlayArrow, stringResource(if (state.playing) R.string.replay_pause else R.string.replay_play), onClick = vm::togglePlay, style = RoundButtonStyle.Brand)
-                        listOf(1, 2, 4, 8).forEach { x -> GlassChip(stringResource(R.string.replay_rate, x), onClick = { vm.setSpeed(x) }, selected = state.speed == x, compact = true) }
-                    }
+                    if (total > 0 && trip.points.size >= 2) {
+                        Slider(
+                            modifier = Modifier.semantics { stateDescription = clock(state.elapsedMs) + " / " + clock(total) },
+                            value = state.elapsedMs.toFloat(), onValueChange = { vm.seek(it.toLong()) }, valueRange = 0f..total.coerceAtLeast(1L).toFloat(),
+                            colors = SliderDefaults.colors(thumbColor = c.brand, activeTrackColor = c.brand, inactiveTrackColor = c.glassBorder),
+                        )
+                        Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RoadlySpacing.s)) {
+                            RoundIconButton(if (state.playing) Icons.Default.Pause else Icons.Default.PlayArrow, stringResource(if (state.playing) R.string.replay_pause else R.string.replay_play), onClick = vm::togglePlay, style = RoundButtonStyle.Brand)
+                            listOf(1, 2, 4, 8).forEach { x -> GlassChip(stringResource(R.string.replay_rate, x), onClick = { vm.setSpeed(x) }, selected = state.speed == x, compact = false) }
+                        }
+                    } else Text(stringResource(R.string.replay_empty), color = c.textSecondary)
                     Text(stringResource(R.string.replay_summary, Formatters.duration(trip.durationS.toDouble()), Formatters.distance(trip.distanceM), trip.maxSpeedKmh.toInt()), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
-                    GlassButton(
+                    if (trip.points.isNotEmpty()) GlassButton(
                         stringResource(R.string.replay_return), icon = Icons.Default.Navigation, style = GlassButtonStyle.Primary, modifier = Modifier.fillMaxWidth(),
                         onClick = { trip.points.lastOrNull()?.let { onNavigateTo(Place("replay-${trip.id}", trip.destinationName, null, it.point, PlaceKind.POI, "local")) } },
                     )

@@ -1,5 +1,10 @@
 package fr.roadly.core.designsystem.component
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,6 +51,7 @@ fun RoadlyTopBar(
             Text(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         if (actions != null) { Spacer(Modifier.width(RoadlySpacing.s)); actions() }
+        else if (overline != null && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 360) RoadlyMark(size = 36.dp)
     }
 }
 
@@ -55,7 +61,7 @@ fun RoadlyScreen(modifier: Modifier = Modifier, content: @Composable () -> Unit)
     val c = LocalRoadlyColors.current
     // Écran pleine page : les barres du système reposent sur le fond de l'application.
     SystemBarIcons(darkIcons = !c.isDark)
-    Column(modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c.surfaceElevated, c.background, c.background))).statusBarsPadding()) { content() }
+    Column(modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c.surfaceElevated, c.background, c.background))).statusBarsPadding().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) { content() }
 }
 
 @Preview(name = "Nuit", showBackground = true, backgroundColor = 0xFF0A0B0D, widthDp = 380)

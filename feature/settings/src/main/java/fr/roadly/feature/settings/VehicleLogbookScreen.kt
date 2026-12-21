@@ -16,8 +16,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.EvStation
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
@@ -57,16 +57,17 @@ import fr.roadly.core.designsystem.component.ListRow
 import fr.roadly.core.designsystem.component.RoadlyScreen
 import fr.roadly.core.designsystem.component.RoadlyTopBar
 import fr.roadly.core.designsystem.component.RoundIconButton
+import fr.roadly.core.designsystem.component.SegmentedControl
 import fr.roadly.core.designsystem.component.SettingsGroup
 import fr.roadly.core.designsystem.component.StatRow
 import fr.roadly.core.designsystem.component.Tag
 import fr.roadly.core.designsystem.component.ToggleRow
 import fr.roadly.core.designsystem.theme.LocalRoadlyColors
 import fr.roadly.core.designsystem.theme.RoadlySpacing
-import kotlinx.serialization.Serializable
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.serialization.Serializable
 
 /** Carnet du véhicule : échéances d'entretien et pleins. Ouvert depuis Réglages › Véhicule et depuis « Mon profil ». */
 @Serializable object VehicleLogbookRoute
@@ -93,7 +94,7 @@ fun VehicleLogbookScreen(onBack: () -> Unit, vm: VehicleLogbookViewModel = hiltV
     var sheet by remember { mutableStateOf<LogbookSheet?>(null) }
     val c = LocalRoadlyColors.current
     RoadlyScreen {
-        RoadlyTopBar(title = stringResource(R.string.logbook_title), onBack = onBack, backDescription = stringResource(R.string.settings_back))
+        RoadlyTopBar(title = stringResource(R.string.logbook_title), overline = "Mon véhicule", onBack = onBack, backDescription = stringResource(R.string.settings_back))
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                 .padding(horizontal = RoadlySpacing.m, vertical = RoadlySpacing.s)
@@ -112,8 +113,14 @@ fun VehicleLogbookScreen(onBack: () -> Unit, vm: VehicleLogbookViewModel = hiltV
                 }
             }
             OdometerGroup(ui, onEdit = { sheet = LogbookSheet.Odometer })
-            MaintenanceGroup(ui, onOpen = { sheet = LogbookSheet.Item(it) }, onAdd = { sheet = LogbookSheet.Item(null) })
-            FuelGroup(ui, onAdd = { sheet = LogbookSheet.Fill }, onDelete = vm::removeFill, onUseConsumption = vm::useMeasuredConsumption)
+            var fuel by rememberSaveable { mutableStateOf(false) }
+            val dueCount = ui.snapshot.maintenance.count { (_, due) -> due.status == DueStatus.LATE || due.status == DueStatus.SOON }
+            SegmentedControl(
+                options = listOf(false, true), selected = fuel, onSelect = { fuel = it },
+                label = { if (it) "Pleins · " + ui.fills.size else "Entretien" + if (dueCount > 0) " · $dueCount" else "" },
+            )
+            if (!fuel) MaintenanceGroup(ui, onOpen = { sheet = LogbookSheet.Item(it) }, onAdd = { sheet = LogbookSheet.Item(null) })
+            else FuelGroup(ui, onAdd = { sheet = LogbookSheet.Fill }, onDelete = vm::removeFill, onUseConsumption = vm::useMeasuredConsumption)
             Text(stringResource(R.string.logbook_footer), style = MaterialTheme.typography.bodySmall, color = c.textTertiary, modifier = Modifier.padding(horizontal = 6.dp))
             Spacer(Modifier.height(RoadlySpacing.s))
         }
@@ -310,7 +317,7 @@ private fun FuelGroup(ui: LogbookUi, onAdd: () -> Unit, onDelete: (FuelFill) -> 
             ListRow(
                 stringResource(row, LogbookInput.date(fill.epochDay), decimal(fill.quantity, 2), decimal(fill.totalEur, 2)),
                 subtitle = sub + measured, chevron = false, divider = i < shown.lastIndex || shown.size < ui.fills.size,
-                trailing = { RoundIconButton(Icons.Default.Delete, stringResource(R.string.logbook_fill_delete), onClick = { onDelete(fill) }, size = 40.dp) },
+                trailing = { RoundIconButton(Icons.Default.Delete, stringResource(R.string.logbook_fill_delete), onClick = { onDelete(fill) }, size = 48.dp) },
             )
         }
         if (shown.size < ui.fills.size) {

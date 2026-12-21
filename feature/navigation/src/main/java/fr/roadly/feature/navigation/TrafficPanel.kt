@@ -1,5 +1,6 @@
 package fr.roadly.feature.navigation
 
+import fr.roadly.core.navigation.measuredAhead
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
@@ -93,10 +94,14 @@ internal fun TrafficCard(
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("Trafic sur le trajet", modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
             Text("Bison Futé · Rennes Métropole / Autoroutes Trafic · Bordeaux Métropole", style = MaterialTheme.typography.bodyMedium)
-            if (data.remainingM > 0 && data.spans.isNotEmpty()) {
-                Text("Maintenant → ${Formatters.distance(minOf(30_000.0, data.remainingM))}")
+            val horizon = minOf(30_000.0, data.remainingM)
+            if (horizon > 0 && data.routeId != null) {
+                val covered = measuredAhead(data.spans, data.positionM, horizon)
+                Text("Circulation mesurée sur " + Formatters.distance(covered) + " / " + Formatters.distance(horizon),
+                    style = MaterialTheme.typography.titleMedium)
                 TrafficStrip(data)
-                Text("Gris · aucune mesure", style = MaterialTheme.typography.bodySmall)
+                Text(if (covered == 0.0) "Aucune mesure sur cette portion. Des incidents peuvent néanmoins être signalés."
+                    else "Les parties grises ne sont pas renseignées.", style = MaterialTheme.typography.bodySmall)
             }
             val delay = data.delay
             Text(delay.label, style = MaterialTheme.typography.titleLarge)

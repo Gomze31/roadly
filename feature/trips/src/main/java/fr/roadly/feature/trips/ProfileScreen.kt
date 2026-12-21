@@ -23,16 +23,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.roadly.core.common.Formatters
 import fr.roadly.core.designsystem.component.ErrorState
+import fr.roadly.core.designsystem.component.GlassChip
 import fr.roadly.core.designsystem.component.IconTile
 import fr.roadly.core.designsystem.component.IconTileStyle
 import fr.roadly.core.designsystem.component.ListRow
@@ -56,8 +62,8 @@ fun ProfileScreen(onBack: () -> Unit, onOpenTrips: () -> Unit, onOpenLogbook: ()
     val state by vm.uiState.collectAsStateWithLifecycle()
     val c = LocalRoadlyColors.current
     RoadlyScreen {
-        RoadlyTopBar(stringResource(R.string.profile_title), onBack = onBack, backDescription = stringResource(R.string.trips_back), actions = {
-            if (state.server !is ServerSide.Unconfigured) RoundIconButton(Icons.Default.Refresh, stringResource(R.string.profile_refresh), onClick = vm::refresh, size = 40.dp)
+        RoadlyTopBar(stringResource(R.string.profile_title), overline = "Mon espace", onBack = onBack, backDescription = stringResource(R.string.trips_back), actions = {
+            if (state.server !is ServerSide.Unconfigured) RoundIconButton(Icons.Default.Refresh, stringResource(R.string.profile_refresh), onClick = vm::refresh, size = 48.dp)
         })
         LazyColumn(contentPadding = PaddingValues(start = RoadlySpacing.m, end = RoadlySpacing.m, top = RoadlySpacing.s, bottom = RoadlySpacing.l), verticalArrangement = Arrangement.spacedBy(RoadlySpacing.l), modifier = Modifier.navigationBarsPadding()) {
             item {
@@ -91,11 +97,17 @@ fun ProfileScreen(onBack: () -> Unit, onOpenTrips: () -> Unit, onOpenLogbook: ()
             item {
                 SettingsGroup(stringResource(R.string.profile_trophies), footer = stringResource(R.string.profile_trophies_footer)) {
                     Column(Modifier.padding(RoadlySpacing.m), verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm)) {
-                        state.trophies.forEach { TrophyRow(it) }
+                        val earned = state.trophies.count { it.unlocked }
+                        var all by rememberSaveable { mutableStateOf(false) }
+                        Text(stringResource(R.string.profile_progress, earned, state.trophies.size),
+                            style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
+                        val ordered = state.trophies.sortedByDescending { if (it.unlocked) -1.0 else it.progress / it.target }
+                        ordered.take(if (all) ordered.size else 3).forEach { TrophyRow(it) }
+                        if (ordered.size > 3) GlassChip(if (all) "Réduire" else "Tous les trophées", { all = !all }, selected = all)
                     }
                 }
             }
-            item {
+            if (state.server !is ServerSide.Unconfigured) item {
                 SettingsGroup(stringResource(R.string.profile_leaderboard), footer = stringResource(R.string.profile_leaderboard_footer)) {
                     when (val s = state.server) {
                         ServerSide.Unconfigured -> ListRow(stringResource(R.string.profile_leaderboard), subtitle = stringResource(R.string.profile_leaderboard_unconfigured), icon = Icons.Default.Groups, iconStyle = IconTileStyle.Neutral, chevron = false, divider = false)
@@ -122,7 +134,9 @@ private fun TrophyRow(t: Trophy) {
         Trophies.TRIPS_1 -> R.string.trophy_trips_1; Trophies.TRIPS_10 -> R.string.trophy_trips_10; Trophies.TRIPS_100 -> R.string.trophy_trips_100
         Trophies.LONGEST_50 -> R.string.trophy_longest_50; else -> R.string.trophy_longest_200
     })
-    Row(Modifier.fillMaxWidth().alpha(if (t.unlocked) 1f else 0.6f), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
+        progressBarRangeInfo = ProgressBarRangeInfo((t.progress / t.target).toFloat().coerceIn(0f, 1f), 0f..1f)
+    }, verticalAlignment = Alignment.CenterVertically) {
         IconTile(Icons.Default.EmojiEvents, style = if (t.unlocked) IconTileStyle.Accent else IconTileStyle.Neutral, size = 36.dp)
         Spacer(Modifier.width(RoadlySpacing.sm))
         Column(Modifier.weight(1f)) {

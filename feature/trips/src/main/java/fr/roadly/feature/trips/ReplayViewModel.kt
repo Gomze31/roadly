@@ -48,7 +48,18 @@ class ReplayViewModel @Inject constructor(savedStateHandle: SavedStateHandle, pr
     private val isDark = MutableStateFlow(true)
     private var ticker: Job? = null
 
-    init { viewModelScope.launch { trip.value = repo.byId(tripId) } }
+    private val _missing = MutableStateFlow(false)
+    val missing: StateFlow<Boolean> = _missing
+
+    init {
+        viewModelScope.launch {
+            val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                repo.byId(tripId)?.let { it.copy(points = it.points.sortedBy { point -> point.tMs }) }
+            }
+            trip.value = loaded
+            _missing.value = loaded == null
+        }
+    }
 
     val uiState: StateFlow<ReplayUiState> = combine(trip, elapsed, playing, speed, combine(isDark, config.config) { d, c -> if (d) c.mapStyleDarkUrl else c.mapStyleLightUrl }) { t, e, p, s, style ->
         ReplayUiState(t, style, e, p, s, t?.let { frameAt(it.points, e) })
@@ -112,7 +123,14 @@ class ReplayViewModel @Inject constructor(savedStateHandle: SavedStateHandle, pr
         /** Interpolation linéaire entre les deux points qui encadrent [elapsedMs]. */
         internal fun frameAt(points: List<TripPoint>, elapsedMs: Long): ReplayFrame? {
             if (points.isEmpty()) return null
-            val i = points.indexOfLast { it.tMs <= elapsedMs }.coerceAtLeast(0)
+            // Borne supérieure, y compris si plusieurs mesures ont le même horodatage.
+            var low = 0
+            var high = points.size
+            while (low < high) {
+                val mid = low + (high - low) / 2
+                if (points[mid].tMs <= elapsedMs) low = mid + 1 else high = mid
+            }
+            val i = (low - 1).coerceAtLeast(0)
             val a = points[i]
             val b = points.getOrNull(i + 1) ?: return ReplayFrame(a.point, bearing(points.getOrNull(i - 1)?.point, a.point), a.speedKmh, elapsedMs)
             val span = (b.tMs - a.tMs).coerceAtLeast(1)

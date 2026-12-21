@@ -54,7 +54,7 @@ fun PremiumScreen(onBack: () -> Unit, vm: PremiumViewModel = hiltViewModel()) {
     val c = LocalRoadlyColors.current
     val e = state.entitlements
     RoadlyScreen {
-        RoadlyTopBar(stringResource(R.string.premium_title), onBack = onBack, backDescription = stringResource(R.string.settings_back))
+        RoadlyTopBar(stringResource(R.string.premium_title), overline = "Fonctions incluses", onBack = onBack, backDescription = stringResource(R.string.settings_back))
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = RoadlySpacing.m, vertical = RoadlySpacing.s).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -87,7 +87,7 @@ fun PremiumScreen(onBack: () -> Unit, vm: PremiumViewModel = hiltViewModel()) {
                 plus.forEachIndexed { i, f -> FeatureRow(f, included = e.includes(f), divider = i < plus.lastIndex) }
             }
 
-            SettingsGroup(stringResource(R.string.premium_group_store), footer = stringResource(R.string.premium_store_footer)) {
+            if (e.storeConfigured) SettingsGroup(stringResource(R.string.premium_group_store), footer = stringResource(R.string.premium_store_footer)) {
                 when (val s = state.store) {
                     null -> Unit
                     is StoreState.Unavailable -> ListRow(

@@ -95,4 +95,16 @@
     <string name="profile_logbook_soon">Échéances à venir bientôt : %1$d</string>
     <string name="profile_logbook_tag_late">En retard</string>
     <string name="profile_logbook_tag_soon">Bientôt</string>
+    <string name="history_search">Rechercher une destination</string>
+    <string name="history_reset">Aucun trajet · Effacer les filtres</string>
+    <string name="history_result">Bilan de la sélection</string>
+    <string name="history_remove">Supprimer ce trajet ?</string>
+    <string name="history_remove_detail">Le tracé vers %1$s et son bilan seront effacés de ce téléphone.</string>
+    <string name="profile_progress">%1$d sur %2$d obtenus</string>
+    <string name="replay_missing">Trajet introuvable</string>
+    <string name="replay_empty">Tracé insuffisant pour la lecture</string>
+    <plurals name="history_unknown_fuel">
+        <item quantity="one">Carburant inconnu pour %1$d trajet</item>
+        <item quantity="other">Carburant inconnu pour %1$d trajets</item>
+    </plurals>
 </resources>
