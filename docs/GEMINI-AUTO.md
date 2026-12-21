@@ -2,8 +2,8 @@
 
 ## Essai à l’arrêt
 
-1. Vérifier la présence de **Roadly Essai** dans le lanceur Android Auto. Le paquet de test est `fr.roadly.debug`. Il conserve les données des versions d’essai antérieures et reste séparé du paquet de publication. Les favoris et autorisations des deux applications sont distincts.
-2. Sur le téléphone, ouvrir **Réglages → Android Auto → Commandes au volant** dans cette version. Effacer le résultat précédent si nécessaire. Sur l’écran central de la voiture, ouvrir Roadly Essai en dernier. [Google précise que le dernier GPS lancé reçoit les demandes de navigation dans Android Auto](https://developer.android.com/training/cars/apps/navigation#default-navigation-car-app).
+1. Vérifier la présence de **Roadly** dans le lanceur Android Auto. La version officielle est `fr.roadly`. Roadly Essai est une installation séparée avec ses propres autorisations et favoris.
+2. Sur le téléphone, ouvrir **Réglages → Android Auto → Commandes au volant** dans cette version. Effacer le résultat précédent si nécessaire. Sur l’écran central de la voiture, ouvrir Roadly en dernier. [Google précise que le dernier GPS lancé reçoit les demandes de navigation dans Android Auto](https://developer.android.com/training/cars/apps/navigation#default-navigation-car-app).
 3. [Maintenir le bouton vocal du volant jusqu’au signal](https://support.google.com/androidauto/answer/6348334?hl=fr). Demander « Navigue vers » avec un numéro, une rue et une commune. Choisir une adresse publique locale facile à vérifier. Attendre la confirmation vocale ou l’apparition du guidage avant tout départ.
 4. Redemander une autre destination. Le trajet précédent est remplacé seulement après calcul. Essayer aussi une étape pendant le guidage, puis l’arrêt. À l’arrêt, contrôler le diagnostic après chaque essai.
 
@@ -42,3 +42,20 @@ Comparaison documentaire au 17 décembre 2026. Aucune mesure comparative en cond
 Les tests de session injectent les demandes Android dans le service simulé. Le test d’interface rend le diagnostic en 360 dp avec le texte à 130 % et vérifie le bouton d’effacement. Le panneau de trafic a un interrupteur avec libellé et une cible d’au moins 48 dp. Les rendus simulés ne vérifient ni TalkBack sur téléphone, ni la reconnaissance vocale, ni le choix du GPS par Gemini, ni le matériel Ford.
 
 [Les essais en véhicule peuvent exiger une installation de confiance](https://developer.android.com/training/cars/testing). Si la version d’essai n’apparaît pas dans Android Auto après installation de l’APK, la voie prise en charge est le partage interne ou une piste de test Google Play. Une commande envoyée directement à l’activité du téléphone ne valide pas le service Android Auto.
+
+## Contrôle après la 0.1.313
+
+Sur Android 14 émulé, la version officielle 313 répondait à VIEW mais aucune activité ne répondait aux deux actions NAVIGATE. Les filtres geo de MainActivity permettent à Android de trouver Roadly. La session Android Auto traite la demande de guidage dans onCreateScreen et onNewIntent. Sur le téléphone seul, une demande externe conserve la confirmation avant départ. Une recherche VIEW reste une recherche.
+
+Pour reproduire le contrôle sans démarrer de guidage, exécuter sur un appareil de test avec ADB.
+
+```sh
+adb shell cmd package resolve-activity --brief -a androidx.car.app.action.NAVIGATE -d 'geo:0,0?q=Toulouse' -p fr.roadly
+adb shell cmd package resolve-activity --brief -a android.intent.action.NAVIGATE -d 'geo:0,0?q=Toulouse' -p fr.roadly
+```
+
+Le résultat attendu est MainActivity dans les deux cas. En essai local, le guidage simulé à Toulouse a affiché rue Lafayette à 40 m et la notification système de navigation contenait androidx.car.app.EXTENSIONS. Cette extension concerne le rappel Android Auto. Le combiné utilise les métadonnées envoyées par NavigationManager.updateTrip. La prochaine étape contient aussi le temps estimé. Une nouvelle position peut renouveler le résumé inchangé après dix secondes. Le retour de session force le renvoi. La perte de GPS retire la flèche.
+
+À l’arrêt dans la Ford, comparer un départ manuel et un départ demandé au volant vers la même adresse. Garder la même connexion et le même écran du combiné que pour Sillaxe. Dans Réglages → Android Auto, relever le résultat de la commande et les compteurs d’envois et d’interruptions. Ils restent en mémoire jusqu’à la prochaine session ou la fermeture du processus, sans adresse. Un envoi compte un appel revenu sans exception, pas une confirmation de rendu par SYNC. Le micro du système, le bouton du volant et l’afficheur Ford restent à tester sur le véhicule.
+
+Références Google [déclaration des commandes](https://developer.android.com/develop/devices/assistant/intents-assistant-nav-app) et [guidage Android Auto](https://developer.android.com/training/cars/apps/navigation).

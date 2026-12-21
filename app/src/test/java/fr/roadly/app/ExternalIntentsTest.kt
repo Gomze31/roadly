@@ -5,6 +5,13 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ExternalIntentsTest {
+    @Test fun `both assistant navigation actions resolve geo and reject unrelated schemes`() {
+        for (action in listOf("androidx.car.app.action.NAVIGATE", "android.intent.action.NAVIGATE")) {
+            assertEquals(ExternalRequest.Search("Gare Toulouse"), ExternalIntents.parse(action, "geo:0,0?q=Gare+Toulouse&entry=assistant"))
+            assertNull(ExternalIntents.parse(action, "https://example.org"))
+        }
+    }
+
     private fun view(uri: String) = ExternalIntents.parse(ExternalIntents.ACTION_VIEW, uri)
 
     @Test fun `shortcut actions map to home, work and search`() {

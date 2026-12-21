@@ -98,6 +98,10 @@ class NavigationServiceTest {
         val shadow = shadowOf(s)
         assertEquals(NavigationNotifications.NOTIFICATION_ID, shadow.lastForegroundNotificationId)
         assertTrue(shadow.isLastForegroundNotificationAttached)
+        val notification = shadow.lastForegroundNotification
+        assertTrue(androidx.car.app.notification.CarAppExtender.isExtended(notification))
+        assertEquals(title(s), androidx.car.app.notification.CarAppExtender(notification).contentTitle.toString())
+        assertEquals(s.getString(R.string.nav_notif_gps_lost), NavigationNotifications.content(s, w.guiding!!.copy(gpsLost = true)).first)
         assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION, s.foregroundServiceType)
         // La notification annonce la prochaine manœuvre, pas celle du départ.
         assertEquals(w.route.maneuvers[w.guiding!!.progress.nextManeuverIndex].instruction, title(s))
@@ -111,6 +115,7 @@ class NavigationServiceTest {
         assertEquals(Service.START_NOT_STICKY, free.onStartCommand(intent, 0, 1))
         assertFalse(shadowOf(free).isStoppedBySelf)
         assertTrue(shadowOf(free).isLastForegroundNotificationAttached)
+        assertFalse(androidx.car.app.notification.CarAppExtender.isExtended(shadowOf(free).lastForegroundNotification))
         w.freeDrive.stop()
         idle()
         assertTrue(shadowOf(free).isStoppedBySelf)

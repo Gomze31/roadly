@@ -85,15 +85,25 @@ internal object AndroidAutoProbe {
 @Composable
 internal fun AndroidAutoGroup(carScreen: CarScreenPresence) {
     val visible by carScreen.active.collectAsStateWithLifecycle()
+    val sent by carScreen.sent.collectAsStateWithLifecycle()
+    val interruptions by carScreen.interruptions.collectAsStateWithLifecycle()
     val directions by carScreen.directions.collectAsStateWithLifecycle()
     val request by carScreen.request.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val c = LocalRoadlyColors.current
     var facts by remember { mutableStateOf(AndroidAutoProbe.facts(context)) }
+    var notifications by remember { mutableStateOf(false) }
     var showSteps by remember { mutableStateOf(false) }
     // Réévalué au retour au premier plan (après être passé par les réglages d'Android Auto).
     val owner = LocalLifecycleOwner.current
-    LaunchedEffect(owner) { owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { facts = AndroidAutoProbe.facts(context) } }
+    LaunchedEffect(owner) {
+        owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            facts = AndroidAutoProbe.facts(context)
+            val manager = context.getSystemService(android.app.NotificationManager::class.java)
+            notifications = manager.areNotificationsEnabled() &&
+                manager.getNotificationChannel(fr.roadly.core.navigation.GUIDANCE_CHANNEL_ID)?.importance != android.app.NotificationManager.IMPORTANCE_NONE
+        }
+    }
 
     SettingsGroup("Guidage en voiture") {
         ListRow(
@@ -103,7 +113,7 @@ internal fun AndroidAutoGroup(carScreen: CarScreenPresence) {
             chevron = false,
         )
         ListRow(
-            "Derrière le volant",
+            "Derrière le volant", subtitleLines = 5,
             subtitle = when (directions) {
                 CarDirections.IDLE -> "Lancez un itinéraire pour transmettre la prochaine manœuvre."
                 CarDirections.WAITING -> "Manœuvre en attente du signal GPS ou du calcul du trajet."
@@ -116,7 +126,23 @@ internal fun AndroidAutoGroup(carScreen: CarScreenPresence) {
                 else -> Icons.Default.DirectionsCar
             },
             chevron = false,
-            divider = false,
+            divider = sent > 0 || interruptions > 0,
+        )
+        if (sent > 0 || interruptions > 0) ListRow(
+            "Dernière session Android Auto",
+            subtitle = "Envois de guidage · $sent\nInterruptions · $interruptions\nLe véhicule ne confirme pas l’affichage.",
+            subtitleLines = 5, chevron = false, divider = false,
+        )
+    }
+    if (!notifications) SettingsGroup("Notifications de guidage") {
+        ListRow(
+            "Notifications désactivées",
+            subtitle = "Touchez pour vérifier les autorisations et le canal de guidage. Le rappel Android Auto peut être masqué.",
+            subtitleLines = 5, icon = Icons.Default.Warning, divider = false,
+            onClick = {
+                val settings = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                try { context.startActivity(settings) } catch (_: ActivityNotFoundException) { AndroidAutoProbe.open(context) }
+            },
         )
     }
     SteeringWheelDiagnostic(request) { carScreen.received(CarRequest.NONE) }

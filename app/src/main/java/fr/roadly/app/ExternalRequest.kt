@@ -28,6 +28,9 @@ object ExternalIntents {
         ACTION_WORK -> ExternalRequest.Work
         ACTION_SEARCH -> ExternalRequest.Search(null)
         ACTION_FREE_DRIVE -> ExternalRequest.FreeDrive
+        // Hors session voiture, conserver la confirmation sur le téléphone pour les demandes externes.
+        "androidx.car.app.action.NAVIGATE", "android.intent.action.NAVIGATE" ->
+            data?.takeIf { it.startsWith("geo:") }?.let(::parseUri)
         ACTION_VIEW -> data?.let(::parseUri)
         else -> null
     }
