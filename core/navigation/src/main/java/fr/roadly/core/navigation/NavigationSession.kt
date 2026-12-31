@@ -287,6 +287,10 @@ class NavigationSession @Inject constructor(
         }
     }
 
+    fun setArrivalReminder(enabled: Boolean) {
+        synchronized(stateLock) { current?.reminder = enabled }
+    }
+
     fun setMuted(muted: Boolean) {
         _muted.value = muted
         // E1 : seul le guidage se tait ; un message de l'assistant en cours ou en file n'est ni coupé ni effacé.
@@ -391,6 +395,7 @@ class NavigationSession @Inject constructor(
         private var lastRerouteAtMs: Long? = null
         private var rerouting = false
         /** « Recalcul de l'itinéraire. » n'est dit qu'une fois par épisode hors itinéraire. */
+        @Volatile var reminder = false
         private var rerouteAnnounced = false
         /** Recalculs échoués d'affilée : espace les essais (10, 20, 40, 60 s) et garde l'écran en « recalcul » entre deux essais. */
         private var rerouteFailures = 0
@@ -520,6 +525,11 @@ class NavigationSession @Inject constructor(
             if ((tracker.isOffRoute && !afterLongGap) || missed || strayed) maybeReroute(fix, now)
             updateRoundabout(progress)
             announce(progress)
+            if (reminder && !rerouteShown && !progress.extrapolated && !tracker.isOffRoute &&
+                progress.remainingDurationS + estimateTraffic(tracker, samples, progress.distanceAlongM, clock.nowMs()).seconds <= 600) {
+                reminder = false
+                say("Vous êtes à moins de dix minutes de votre destination.", route.id)
+            }
             updateRouteProfile(progress)
             if (routeLimitKmh == null) refreshSpeedLimit()
             checkOverSpeed()
@@ -1189,6 +1199,7 @@ class NavigationSession @Inject constructor(
                 lastAdvanceAtMs = now
                 updateRoundabout(progress)
                 announce(progress)
+
                 updateRouteProfile(progress)
                 updateZone(progress)
                 updateJunction(progress, now, gpsLost = silentMs > GuidanceConstants.GPS_LOST_BADGE_AFTER_MS)

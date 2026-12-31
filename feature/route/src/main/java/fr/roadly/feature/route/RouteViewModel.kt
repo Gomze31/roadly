@@ -88,6 +88,7 @@ class RouteViewModel @Inject constructor(
     private val routeWeather: fr.roadly.core.navigation.RouteWeatherProvider? = null,
     /** Lieux à proximité (parkings autour de la destination) ; null (tests existants) = action absente. */
     private val nearbyPoi: fr.roadly.core.geocoding.NearbyPoiProvider? = null,
+    private val history: fr.roadly.core.data.repository.TripRepository? = null,
     private val prepared: fr.roadly.core.navigation.PreparedRoute? = null,
 ) : ViewModel() {
     suspend fun prepareOffline(id: String): Boolean {
@@ -95,6 +96,22 @@ class RouteViewModel @Inject constructor(
         if (content.stops.isNotEmpty() || id.startsWith("offline-") || computedScooter != null) return false
         val route = content.options.firstOrNull { it.route.id == id }?.route ?: return false
         return prepared?.store(route, computedWith, computedVehicle, destination) == true
+    }
+    suspend fun compare(option: RouteOption, departure: Long) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        val route = option.route
+        val now = System.currentTimeMillis()
+        val live = departure - now <= 900_000L
+        val samples = if (!live || traffic == null) emptyList() else try {
+            kotlinx.coroutines.withTimeoutOrNull(9000) { traffic.speeds(route.geometry) }.orEmpty()
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptyList() }
+        val measured = fr.roadly.core.navigation.estimateTraffic(fr.roadly.core.navigation.RouteTracker(route), samples, 0.0, now)
+        val windows = if (history == null) emptyList() else listOf(0, 60, 120).map { offset ->
+            val start = maxOf(now, departure) + offset * 60000L
+            val usual = try { fr.roadly.core.navigation.usualJourney(history, route, start) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+            start to usual
+        }
+        TripComparison(measured, windows)
     }
     val previewBuildings = prefs.map3dEnabled
 

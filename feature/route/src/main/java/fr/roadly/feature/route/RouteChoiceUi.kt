@@ -183,6 +183,7 @@ internal fun RouteChoicePanel(
     onChargePlan: () -> Unit = {},
     /** Pastille « Pause conseillée » : ouvre la feuille des aires. */
     onBreak: () -> Unit = {},
+    onCompare: (() -> Unit)? = null,
 ) {
     val c = LocalRoadlyColors.current
     val active = s.options.firstOrNull { it.route.id == s.activeId } ?: s.options.first()
@@ -234,6 +235,7 @@ internal fun RouteChoicePanel(
                 }
                 Spacer(Modifier.height(6.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (onCompare != null) GlassChip("Comparer", onClick = onCompare, compact = false)
                     // Météo à l'heure de passage, juste sous la durée ; absente tant qu'elle est inconnue (requête en cours, échec, hors horizon).
                     s.weather[active.route.id]?.let { report -> WeatherPill(report, zone, onClick = onWeather) }
                     // Trajet de plus de deux heures : aire la plus proche des deux heures de conduite ; absente si aucune n'est connue.

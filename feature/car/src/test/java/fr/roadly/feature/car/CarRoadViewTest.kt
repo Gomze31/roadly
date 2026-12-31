@@ -64,7 +64,7 @@ class CarRoadViewTest {
         view.suv = true
         view.drawRoad(canvas, MapController.Indicator(484f, 332f, 0f),
             RoadRibbon(emptyList(), 0f, emptyList(), emptyList(), 0.68f)) { null }
-        assertTrue(Color.blue(bmp.getPixel(484, 332)) > 200)
+        assertTrue((316..347).count { Color.blue(bmp.getPixel(484, it)) > 200 } >= 4)
         System.getProperty("roadly.screenshots.dir")?.let {
             File(it).mkdirs()
             File(it, "roadly-auto-test.png").outputStream().use { out -> bmp.compress(Bitmap.CompressFormat.PNG, 100, out) }

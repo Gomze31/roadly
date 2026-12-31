@@ -129,6 +129,7 @@ fun RouteScreen(
     val map = rememberMapController(routePreview = true)
     val density = LocalDensity.current
     var showTimePicker by remember { mutableStateOf(false) }
+    var compare by remember { mutableStateOf(false) }
     var detailsOpen by rememberSaveable { mutableStateOf(false) }
     var zfeShown by remember { mutableStateOf<fr.roadly.core.data.zfe.ZfeCrossing?>(null) }
     var trafficShown by remember { mutableStateOf<List<fr.roadly.core.data.traffic.TrafficHit>?>(null) }
@@ -360,6 +361,7 @@ fun RouteScreen(
                             onAddChargePlan = vm::addChargePlan,
                             onChargePlan = { chargePlanShown = true },
                             onBreak = { breakShown = true },
+                            onCompare = { compare = true },
                             // Carte hors connexion du corridor du trajet choisi, comme en trottinette.
                             offline = offline,
                             onDownload = {
@@ -413,6 +415,7 @@ fun RouteScreen(
         if (suggestion != null) BreakSheet(suggestion, content?.stops.orEmpty(),ZoneId.systemDefault(), onAdd = { breakShown = false; vm.addRestArea(it) }, onDismiss = { breakShown = false }) else breakShown = false
     }
 
+    if (compare && phase is RouteUiState.Content) TripComparisonSheet(phase, vm) { compare = false }
     if (showTimePicker) {
         val now = Instant.now().atZone(ZoneId.systemDefault())
         val tp = rememberTimePickerState(initialHour = now.hour, initialMinute = now.minute, is24Hour = true)

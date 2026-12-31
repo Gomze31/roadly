@@ -19,6 +19,9 @@ sealed interface VoiceIntent {
     data object StopGuidance : VoiceIntent
     data class Avoid(val option: AvoidOption, val enabled: Boolean) : VoiceIntent
     data class FindStop(val category: PoiCategory, val arrival: Boolean = false) : VoiceIntent
+    data class Reminder(val enable: Boolean) : VoiceIntent
+    data object ReturnCost : VoiceIntent
+    data class Deadline(val minutes: Int) : VoiceIntent
     data object ConfirmStop : VoiceIntent
     data object CancelStop : VoiceIntent
     data object Lanes : VoiceIntent
@@ -58,6 +61,10 @@ object VoiceCommandParser {
         if (t in setOf("accepte le detour", "accepter le detour", "prends le detour", "prendre le detour")) return VoiceIntent.Detour(true)
         if (t in setOf("refuse le detour", "garde mon trajet", "garde cet itineraire")) return VoiceIntent.Detour(false)
         when (t) {
+            "combien va me couter ce trajet aller retour", "prix aller retour", "cout aller retour" -> return VoiceIntent.ReturnCost
+            "previens moi quand je serai a dix minutes de chez moi", "previens moi dix minutes avant l arrivee",
+            "previens moi 10 minutes avant l arrivee", "rappel dans les dix dernieres minutes" -> return VoiceIntent.Reminder(true)
+            "annule le rappel" -> return VoiceIntent.Reminder(false)
             "confirme l etape", "ajoute cette etape", "confirmer l etape" -> return VoiceIntent.ConfirmStop
             "annule l etape", "refuse l etape" -> return VoiceIntent.CancelStop
             "trouve moi un parking pres de ma destination", "parking a l arrivee", "trouve un parking a l arrivee" ->
@@ -66,6 +73,11 @@ object VoiceCommandParser {
                 return VoiceIntent.FindStop(PoiCategory.BAKERY)
             "trouve moi une station service sur mon trajet", "ajoute une station service", "station service sur ma route" ->
                 return VoiceIntent.FindStop(PoiCategory.FUEL)
+        }
+        Regex("""(?:je veux arriver avant|serai je a l heure pour) ([0-9]{1,2}) *(?:h|heures?)(?: *([0-9]{1,2}))?""").matchEntire(t)?.let {
+            val h = it.groupValues[1].toInt()
+            val m = it.groupValues[2].toIntOrNull() ?: 0
+            if (h < 24 && m < 60) return VoiceIntent.Deadline(60*h + m)
         }
         if (t in setOf("quelle voie", "quelle voie prendre", "sur quelle voie me placer", "quelles voies prendre", "quelle file prendre")) return VoiceIntent.Lanes
         if (t in setOf("compare mon trajet", "suis je en avance", "suis je en retard", "temps habituel", "quelle est ma duree habituelle")) return VoiceIntent.Comparison

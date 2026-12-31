@@ -47,6 +47,7 @@ class VoiceCommandExecutor @Inject constructor(
     private val location: LocationRepository,
     private val navigator: AppNavigator,
     private val speech: SpeechService,
+    private val profiles: fr.roadly.core.data.repository.VehicleProfileRepository,
     private val nearby: fr.roadly.core.geocoding.NearbyPoiProvider,
 ) {
     private data class Proposal(val route: java.lang.ref.WeakReference<fr.roadly.core.model.Route>,
@@ -69,6 +70,27 @@ class VoiceCommandExecutor @Inject constructor(
         is VoiceIntent.Navigate -> navigate(intent.target)
         VoiceIntent.StopGuidance -> if (guiding == null) VoiceReply(VoiceReplies.NOT_GUIDING, ok = false) else { guidance.stop(); VoiceReply(VoiceReplies.STOPPED) }
         is VoiceIntent.Avoid -> avoid(intent)
+        is VoiceIntent.Reminder -> guiding?.let {
+            session.setArrivalReminder(intent.enable)
+            VoiceReply(if (intent.enable) "Rappel activé dix minutes avant l’arrivée, si le son du guidage est actif." else "Rappel annulé.")
+        } ?: VoiceReply(VoiceReplies.NOT_GUIDING, ok = false)
+        VoiceIntent.ReturnCost -> guiding?.let { g ->
+            val v = profiles.profile.first()
+            val price = v?.fuelPriceEur ?: 0.0
+            if (v == null || price <= 0.0 || v.consumptionPer100 <= 0) VoiceReply("Indiquez le prix et la consommation dans le profil véhicule.", ok = false)
+            else VoiceReply("Pour deux fois ce tracé, environ " + Formatters.euros(2 * g.route.distanceMeters / 100000 * v.consumptionPer100 * price) + " d’énergie, hors péages.")
+        } ?: VoiceReply(VoiceReplies.NOT_GUIDING, ok = false)
+        is VoiceIntent.Deadline -> guiding?.let { g ->
+            val now = java.time.ZonedDateTime.now()
+            val target = now.toLocalDate().atStartOfDay(now.zone).withHour(intent.minutes / 60).withMinute(intent.minutes % 60)
+            val deadline = if (target.isBefore(now)) target.plusDays(1) else target
+            val gap = (deadline.toInstant().toEpochMilli() - g.etaEpochMs) / 60000
+            VoiceReply(when {
+                gap > 0 -> "Vous avez environ $gap minutes de marge."
+                gap < 0 -> "Arrivée prévue avec ${-gap} minutes de retard."
+                else -> "Arrivée prévue à une minute près de l’heure demandée."
+            })
+        } ?: VoiceReply(VoiceReplies.NOT_GUIDING, ok = false)
         is VoiceIntent.FindStop -> proposeStop(intent)
         VoiceIntent.CancelStop -> { proposal = null; VoiceReply("Proposition annulée.") }
         VoiceIntent.ConfirmStop -> confirmStop()
