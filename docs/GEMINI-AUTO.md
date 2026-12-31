@@ -1,5 +1,16 @@
 # Gemini sur Android Auto et Ford SYNC 3
 
+## Guidage et affichage derrière le volant
+
+Roadly traite les demandes de navigation dans la session principale Android Auto. Une commande de navigation qui arrive sur le téléphone peut aussi rejoindre la session visible. Une simple recherche reste une recherche. Pour remplacer un trajet actif depuis une application du téléphone, confirmez le lieu dans la voiture. Les commandes de navigation de l’hôte suivent le chemin direct. Les homonymes restent à confirmer.
+
+Dans **Réglages → Android Auto**, vérifiez le canal de réception de la dernière commande et les envois du guidage. Le canal ne révèle pas quelle application a émis la demande. Aucune adresse ne figure dans ces compteurs.
+
+- Les indications classiques passent par NavigationManager et Trip. La prochaine manœuvre est envoyée en premier, suivie de la suivante lorsque sa distance est connue. La voiture peut en afficher une seule. Le rappel est rafraîchi même si le véhicule est immobile. En cas de refus des images, le mode simplifié conserve le type de virage, la rue et la distance.
+- À partir du niveau 6 de l’API voiture, un hôte compatible peut demander une surface supplémentaire. Elle affiche la carte et le trajet sans commandes. Le diagnostic indique son raccordement. L’absence de cette surface ne permet pas de conclure à l’absence des flèches.
+- Le bouton du volant relève du système. La comparaison à l’arrêt avec le micro Android Auto permet de distinguer un défaut de déclenchement de la voix d’une demande envoyée à un autre GPS.
+- Le guidage 3D de l’écran central reprend le tracé lumineux, le repère avec anneau d’approche et les feux cartographiés. Les lentilles blanches ne donnent aucune information sur leur couleur réelle. Le survol accéléré avant départ reste sur téléphone.
+
 ## Essai à l’arrêt
 
 1. Vérifier la présence de **Roadly** dans le lanceur Android Auto. La version officielle est `fr.roadly`. Roadly Essai est une installation séparée avec ses propres autorisations et favoris.

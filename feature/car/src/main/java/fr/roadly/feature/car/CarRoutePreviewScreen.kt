@@ -150,6 +150,7 @@ internal class CarRoutePreviewScreen(
         val second = listOfNotNull(
             carContext.getString(R.string.car_route_arrival, Formatters.clockTime(o.arrivalEpochMs)),
             carContext.getString(R.string.car_route_toll).takeIf { r.hasToll },
+            o.cost?.let { "Carburant ≈ " + Formatters.euros(it.fuelEur) },
             zones[r.id]?.let { n -> if (n == 0) carContext.getString(R.string.car_danger_zones_none) else carContext.resources.getQuantityString(R.plurals.car_danger_zones, n, n) },
             incidents[r.id]?.takeIf { it > 0 }?.let { n -> carContext.resources.getQuantityString(R.plurals.car_incidents, n, n) },
             zfe[r.id]?.let { z -> carContext.getString(carZfeText(z.verdict), z.rule.name) },

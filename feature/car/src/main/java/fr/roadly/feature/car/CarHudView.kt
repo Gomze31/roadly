@@ -188,7 +188,7 @@ internal class CarHudView(context: Context) : View(context) {
     companion object {
         private const val MARGIN_DP = 12
         private const val NEXT_LIMIT_SIZE_DP = 36
-        const val ROAD_PILL = 0xF22B1A66.toInt()
+        const val ROAD_PILL = 0xF20A2542.toInt()
         private const val PANEL_HEIGHT_DP = 68
         private const val SIGN_DP = 52
 
@@ -199,7 +199,7 @@ internal class CarHudView(context: Context) : View(context) {
         const val BLACK = 0xFF111111.toInt()
         const val MUTED = 0xFFA6ABB3.toInt()
         /** Mêmes teintes que l'app (RoadlyColors.Night) : verre graphite, filet blanc discret. */
-        const val PANEL = 0xEB14161A.toInt()
+        const val PANEL = 0xF40A1C33.toInt()
         const val PANEL_BORDER = 0x33FFFFFF
         const val LIMIT_RED = 0xFFE0263C.toInt()
         const val OVER_RED = 0xFFFF5252.toInt()

@@ -21,10 +21,45 @@ enum class CarDirections { IDLE, WAITING, SENT, INTERRUPTED }
  */
 @Singleton
 class CarScreenPresence @Inject constructor() {
+    // Un seul destinataire au premier plan. Pas de file d'attente ni de rejeu après déconnexion.
+    private var phoneReceiver: ((String) -> Unit)? = null
+    fun bindNavigation(receiver: (String) -> Unit) { phoneReceiver = receiver }
+    fun unbindNavigation(receiver: (String) -> Unit) {
+        if (phoneReceiver === receiver) phoneReceiver = null
+    }
+
+    fun handOff(action: String?, data: String?): Boolean {
+        val receive = phoneReceiver ?: return false
+        if (!active.value || data == null || data.length > 2000 || data.any { it.isISOControl() }) return false
+        val uri = when {
+            action in setOf("androidx.car.app.action.NAVIGATE", "android.intent.action.NAVIGATE") &&
+                data.startsWith("geo:") -> data
+            action == "android.intent.action.VIEW" && data.startsWith("google.navigation:") ->
+                "geo:0,0?" + data.substringAfter(':').removePrefix("?")
+            else -> return false
+        }
+        if (uri.substringBefore('?') == "geo:0,0" && !Regex("[?&]q=[^&]+").containsMatchIn(uri)) return false
+        receive(uri)
+        return true
+    }
+
+    private val _phoneCommand = MutableStateFlow(false)
+    val phoneCommand = _phoneCommand.asStateFlow()
+    fun commandFromPhone(value: Boolean) { _phoneCommand.value = value }
+
+    private val _cluster = MutableStateFlow(0)
+    val cluster = _cluster.asStateFlow()
+    fun clusterChanged(attached: Boolean) {
+        _cluster.value = (_cluster.value + if (attached) 1 else -1).coerceAtLeast(0)
+    }
+
     // Diagnostic en mémoire, sans texte dicté, coordonnées ni identifiant personnel.
     private val _request = MutableStateFlow(CarRequest.NONE)
     val request = _request.asStateFlow()
-    fun received(value: CarRequest) { _request.value = value }
+    fun received(value: CarRequest) {
+        if (value == CarRequest.NONE) _phoneCommand.value = false
+        _request.value = value
+    }
 
     private val _directions = MutableStateFlow(CarDirections.IDLE)
     val directions = _directions.asStateFlow()

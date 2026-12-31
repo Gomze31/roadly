@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var location: LocationRepository
     @Inject lateinit var permissionEvents: PermissionEvents
     @Inject lateinit var navigator: AppNavigator
+    @Inject lateinit var carScreen: fr.roadly.core.navigation.CarScreenPresence
     @Inject lateinit var session: NavigationSession
     /** Mode image dans l'image en cours (petite fenêtre de guidage). */
     private val inPip = MutableStateFlow(false)
@@ -142,6 +143,10 @@ class MainActivity : ComponentActivity() {
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
         if (intent.action == NavigationService.ACTION_OPEN_NAVIGATION) { openNavigation.value = true; return }
+        if (carScreen.handOff(intent.action, intent.dataString)) {
+            external.value = null
+            return
+        }
         ExternalIntents.parse(intent.action, intent.dataString)?.let { external.value = it }
     }
 

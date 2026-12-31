@@ -23,6 +23,7 @@ import fr.roadly.core.model.PlaceKind
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
@@ -60,7 +61,7 @@ class CarSessionTest {
         val (_, controller) = w.session()
         w.startGuidance()
         val first = w.nav.tripsSent.single()
-        assertTrue(first.stepTravelEstimates.single().remainingTimeSeconds >= 0)
+        assertTrue(first.stepTravelEstimates.first().remainingTimeSeconds >= 0)
         w.moveTo(controller, Lifecycle.State.CREATED)
         w.moveTo(controller, Lifecycle.State.STARTED)
         assertEquals(2, w.nav.tripsSent.size)
@@ -104,6 +105,102 @@ class CarSessionTest {
         assertTrue(w.nav.tripsSent.last().steps.isNotEmpty())
     }
 
+    @Test fun clusterTripCanBeSerializedForTheHost() {
+        val w = world()
+        w.session()
+        w.startGuidance()
+        val sent = w.nav.tripsSent.single()
+        val copy = androidx.car.app.serialization.Bundleable.create(sent).get() as androidx.car.app.navigation.model.Trip
+        assertEquals(sent.steps.size, copy.steps.size)
+        assertEquals(sent.steps.first().maneuver!!.type, copy.steps.first().maneuver!!.type)
+        assertEquals(sent.steps.first().road.toString(), copy.steps.first().road.toString())
+        assertEquals(sent.stepTravelEstimates.first().remainingDistance, copy.stepTravelEstimates.first().remainingDistance)
+    }
+
+    @Test fun clusterDoesNotOwnGuidanceOrReplaceMainSession() {
+        val w = world()
+        val service = service(debuggable = true).apply { deps = w.deps }
+        val cluster = service.onCreateSession(SessionInfo(SessionInfo.DISPLAY_TYPE_CLUSTER, "instruments"))
+        assertTrue(cluster is ClusterSession)
+        val controller = SessionController(cluster, w.carContext, Intent(Intent.ACTION_MAIN))
+        w.moveTo(controller, Lifecycle.State.STARTED)
+        assertTrue(w.screens.top.onGetTemplate() is androidx.car.app.navigation.model.NavigationTemplate)
+        assertNotNull(w.carContext.getCarService(TestAppManager::class.java).surfaceCallback)
+        w.startGuidance()
+        assertEquals(0, w.nav.navigationStartedCount)
+        assertFalse(w.deps.carScreen.active.value)
+        w.moveTo(controller, Lifecycle.State.DESTROYED)
+        assertTrue(w.navigation.state.value is NavigationState.Guiding)
+    }
+
+    @Test fun phoneHandoffIsBoundedAndNeverReplayed() {
+        val w = world()
+        val link = w.deps.carScreen
+        w.location.lastKnown = w.fixAtPoint(0)
+        w.results = listOf(w.address())
+        val nav = "androidx.car.app.action.NAVIGATE"
+        val uri = "geo:0,0?q=10+rue+de+la+Paix+Toulouse&entry=assistant"
+        assertFalse(link.handOff(nav, uri))
+        val (_, controller) = w.session()
+        assertFalse(link.handOff(Intent.ACTION_VIEW, uri))
+        assertFalse(link.handOff(nav, "geo:0,0?q=" + "a".repeat(2001)))
+        assertFalse(link.handOff(nav, "geo.action:?act=exit_navigation"))
+        assertTrue(link.handOff(nav, uri))
+        w.idle()
+        assertEquals(w.address().point, w.routeRequests.single().destination)
+        assertEquals(CarRequest.STARTED, link.request.value)
+        assertTrue(link.phoneCommand.value)
+        assertEquals(1, w.nav.navigationStartedCount)
+        w.moveTo(controller, Lifecycle.State.CREATED)
+        assertFalse(link.handOff(nav, uri))
+        w.moveTo(controller, Lifecycle.State.STARTED)
+        assertEquals(1, w.routeRequests.size)
+    }
+
+    @Test fun externalPhoneIntentDoesNotSilentlyReplaceAnActiveTrip() {
+        val w = world()
+        w.session()
+        w.startGuidance()
+        assertTrue(w.deps.carScreen.handOff(Intent.ACTION_VIEW, "google.navigation:q=48.85,2.32"))
+        w.idle()
+        assertTrue(w.screens.top is CarSearchScreen)
+        assertTrue(w.routeRequests.isEmpty())
+        assertEquals(CarRequest.CHOOSE, w.deps.carScreen.request.value)
+        assertTrue(w.navigation.state.value is NavigationState.Guiding)
+    }
+
+    @Test fun noRoutingForMalformedSpokenAddress() {
+        val w = world()
+        w.session(navigate("geo:0,0?q=Paris%00Lyon"))
+        assertTrue(w.routeRequests.isEmpty())
+        assertTrue(w.searches.isEmpty())
+        assertEquals(CarRequest.FAILED, w.deps.carScreen.request.value)
+    }
+
+    @Test fun legacyGoogleNavigationAndExplicitViewNavigationReplaceDestination() {
+        val w = world()
+        w.location.lastKnown = w.fixAtPoint(0)
+        val (s, _) = w.session(Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=48.85,2.32&mode=d")))
+        assertEquals(2.32, w.routeRequests.single().destination.lon, 0.00001)
+        s.onNewIntent(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=48.84,2.31&intent=navigation")))
+        w.idle()
+        assertEquals(2.31, w.routeRequests.last().destination.lon, 0.00001)
+        assertEquals(2, w.routeRequests.size)
+    }
+
+    @Test fun carRibbonUsesOnlyRealUpcomingLightsAndStopsOnLostGps() {
+        val w = world()
+        w.startGuidance()
+        val g = w.navigation.state.value as NavigationState.Guiding
+        val light = fr.roadly.core.model.HazardKind.TRAFFIC_LIGHT
+        val state = g.copy(hazards = listOf(-1.0, 60.0, 401.0).map { fr.roadly.core.model.RouteHazard(light, it, it) })
+        val ribbon = requireNotNull(RoadRibbon.from(state))
+        assertEquals(g.progress.snapped, ribbon.line.first())
+        assertEquals(60.0, g.progress.snapped.distanceTo(ribbon.lights.single()), 0.5)
+        assertNull(RoadRibbon.from(state.copy(gpsLost = true)))
+        assertNull(RoadRibbon.from(state.copy(rerouting = true)))
+    }
+
     // --- Création ---
 
     @Test fun `the session opens on the home screen and gives the host its map surface`() {
@@ -130,7 +227,10 @@ class CarSessionTest {
         w.session(state = Lifecycle.State.RESUMED)
         w.startGuidance()
         val first = w.nav.tripsSent.single()
-        assertEquals("Rue d'Essai", first.steps.single().road.toString())
+        assertEquals("Rue d'Essai", first.steps.first().road.toString())
+        assertEquals(2, first.steps.size)
+        assertEquals(androidx.car.app.navigation.model.Maneuver.TYPE_DESTINATION, first.steps.last().maneuver!!.type)
+        assertTrue(first.stepTravelEstimates.last().remainingTimeSeconds >= first.stepTravelEstimates.first().remainingTimeSeconds)
         assertEquals(null, first.currentRoad)
         assertEquals(fr.roadly.core.navigation.CarDirections.SENT, w.deps.carScreen.directions.value)
         w.screens.pop()
@@ -138,8 +238,8 @@ class CarSessionTest {
         assertTrue(w.screens.top is CarHomeScreen)
         w.emit(w.fixAtPoint(2))
         assertTrue(w.nav.tripsSent.size > 1)
-        assertTrue(w.nav.tripsSent.last().stepTravelEstimates.single().remainingDistance!!.displayDistance <
-            first.stepTravelEstimates.single().remainingDistance!!.displayDistance)
+        assertTrue(w.nav.tripsSent.last().stepTravelEstimates.first().remainingDistance!!.displayDistance <
+            first.stepTravelEstimates.first().remainingDistance!!.displayDistance)
         for (index in 3..w.route.geometry.lastIndex) {
             w.scheduler.advanceTimeBy(7300L)
             w.emit(w.fixAtPoint(index))

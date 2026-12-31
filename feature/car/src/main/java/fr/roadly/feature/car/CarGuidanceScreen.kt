@@ -134,6 +134,7 @@ internal class CarGuidanceScreen(
         trafficLabel = null
         renderer.setTraffic(TrafficFeatures.EMPTY)
         renderer.setHud(CarHudModel.forState(s, toleranceKmh))
+        renderer.setRibbon(null)
         renderer.setUser(null)
         renderer.setManeuverArrow(ManeuverArrowBuilder.EMPTY)
         shownArrowIndex = -1
@@ -162,7 +163,9 @@ internal class CarGuidanceScreen(
                 else ManeuverArrowBuilder.build(route.geometry, m.beginShapeIndex),
             )
         }
-        val bearing = p.bearingDeg?.toDouble()
+        val ribbon = RoadRibbon.from(g)
+        renderer.setRibbon(ribbon)
+        val bearing = ribbon?.heading?.toDouble() ?: p.bearingDeg?.toDouble()
         // Position projetée sur le tracé (celle du guidage), pas un fix inventé : même point que la caméra.
         renderer.setUser(LocationFix(point = p.snapped, bearingDeg = p.bearingDeg, speedMps = g.speedKmh?.let { (it / 3.6).toFloat() }, accuracyM = SNAPPED_ACCURACY_M, timestampMs = deps.clock.nowMs()))
         // Caméra : croisière selon la vitesse, puis glissement vers le cadrage de la manœuvre à son approche (rond-point, sortie).
@@ -257,8 +260,8 @@ internal class CarGuidanceScreen(
 
     private companion object {
         /** Fond des cartes de manœuvre : bleu nuit de l'app (interface sombre de jour comme de nuit). */
-        const val CARD_DAY = 0xFF121417.toInt()
-        const val CARD_NIGHT = 0xFF121417.toInt()
+        const val CARD_DAY = 0xFF0A1C33.toInt()
+        const val CARD_NIGHT = 0xFF0A1C33.toInt()
         const val SNAPPED_ACCURACY_M = 5f
         const val HOME_SAME_DESTINATION_M = 150.0
     }

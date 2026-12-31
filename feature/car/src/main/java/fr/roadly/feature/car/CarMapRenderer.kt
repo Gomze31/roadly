@@ -36,8 +36,26 @@ internal enum class FollowProfile(val zoom: Double, val tilt: Double, val anchor
  * Carte de l'écran de la voiture (une seule par session, `AppManager.setSurfaceCallback`). L'état voulu (tracés, position, caméra,
  * indications) est gardé ici et rejoué à chaque nouvelle surface : l'hôte la détruit et la recrée (rotation, changement de taille).
  */
-internal class CarMapRenderer(private val carContext: CarContext) : SurfaceCallback {
+internal class CarMapRenderer(
+    private val carContext: CarContext,
+    private val cluster: Boolean = false,
+    private val onClusterSurface: (Boolean) -> Unit = {},
+) : SurfaceCallback {
     private var host: SurfaceMapHost? = null
+    private var road: CarRoadView? = null
+    private var ribbon: RoadRibbon? = null
+    private var buildings = true
+    fun setBuildings(enabled: Boolean) {
+        buildings = enabled
+        host?.controller?.let(::applyPalette)
+    }
+
+    fun setRibbon(value: RoadRibbon?) {
+        ribbon = value
+        road?.update(value)
+        host?.controller?.setAhead(value?.line.orEmpty(), value != null)
+    }
+
     private var hud: CarHudView? = null
     private var visible: SurfaceArea? = null
 
@@ -95,6 +113,7 @@ internal class CarMapRenderer(private val carContext: CarContext) : SurfaceCallb
 
     /** Repère sur l'arrivée du tracé actif (aperçu et guidage) : le dernier point réel de la géométrie, rien sans tracé. */
     private fun destinationMarkers(): List<Place> {
+        if (cluster) return emptyList()
         val end = (routes.firstOrNull { it.id == activeRouteId } ?: routes.firstOrNull())?.geometry?.lastOrNull() ?: return emptyList()
         return listOf(Place(id = "car-destination", name = "", address = null, point = end, kind = PlaceKind.COORDINATES, source = "android-auto"))
     }
@@ -124,6 +143,7 @@ internal class CarMapRenderer(private val carContext: CarContext) : SurfaceCallb
     }
 
     fun clearRoutes() {
+        setRibbon(null)
         setTraffic(fr.roadly.core.map.TrafficFeatures.EMPTY)
         setDangerZones(emptyList())
         setRoutes(emptyList(), null)
@@ -163,12 +183,12 @@ internal class CarMapRenderer(private val carContext: CarContext) : SurfaceCallb
             // Mêmes valeurs que RoadlyColors.Night : tracé volt cerné de noir.
             c.setRouteColors(active = "#55F2CE", inactive = "#7994B3", casing = "#073654")
             c.setArrowColor(body = "#FFFFFF", casing = "#032331")
-            c.setBuildings3d(true, "#203552")
+            c.setBuildings3d(buildings && !cluster, "#203552")
         } else {
             // Mêmes valeurs que RoadlyColors.Day : tracé à l'encre, liseré volt.
             c.setRouteColors(active = "#0058CA", inactive = "#AEB3BB", casing = "#FFFFFF")
             c.setArrowColor(body = "#FFFFFF", casing = "#032331")
-            c.setBuildings3d(true, "#D9DCE1")
+            c.setBuildings3d(buildings && !cluster, "#D9DCE1")
         }
     }
 
@@ -220,12 +240,21 @@ internal class CarMapRenderer(private val carContext: CarContext) : SurfaceCallb
         releaseHost()
         val h = SurfaceMapHost(carContext, surface, surfaceContainer.width, surfaceContainer.height, surfaceContainer.dpi)
         host = h
-        val view = CarHudView(h.overlay.context)
-        h.overlay.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        hud = view
-        h.bottomStartReservePx = CarHudView.bottomStartHeightPx(view.context)
-        visible?.let { h.setVisibleArea(it); view.setArea(it) }
-        view.update(hudModel)
+        if (cluster) {
+            onClusterSurface(true)
+            visible?.let(h::setVisibleArea)
+        } else {
+            val indicator = CarRoadView(h.overlay.context, h.controller)
+            road = indicator
+            h.overlay.addView(indicator, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            setRibbon(ribbon)
+            val view = CarHudView(h.overlay.context)
+            h.overlay.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            hud = view
+            h.bottomStartReservePx = CarHudView.bottomStartHeightPx(view.context)
+            visible?.let { h.setVisibleArea(it); view.setArea(it) }
+            view.update(hudModel)
+        }
         // Écran de voiture : tracés et repères plus épais ; détail selon la vitesse ([setSpeed]).
         h.controller.setOverlayScale(OVERLAY_SCALE)
         applyPalette(h.controller)
@@ -256,6 +285,7 @@ internal class CarMapRenderer(private val carContext: CarContext) : SurfaceCallb
     override fun onSurfaceDestroyed(surfaceContainer: SurfaceContainer) = releaseHost()
 
     override fun onScroll(distanceX: Float, distanceY: Float) {
+        if (cluster) return
         panned = true
         host?.scrollBy(distanceX, distanceY)
     }
@@ -263,7 +293,7 @@ internal class CarMapRenderer(private val carContext: CarContext) : SurfaceCallb
     override fun onFling(velocityX: Float, velocityY: Float) = Unit
 
     override fun onScale(focusX: Float, focusY: Float, scaleFactor: Float) {
-        if (scaleFactor <= 0f) return
+        if (cluster || scaleFactor <= 0f) return
         val delta = ln(scaleFactor.toDouble()) / ln(2.0)
         // Carte libre ou aperçu : zoom autour du point touché ; en suivi, le zoom s'ajoute au cadrage (le véhicule reste en place).
         if (panned || overview != null || follow == null) {
@@ -278,6 +308,8 @@ internal class CarMapRenderer(private val carContext: CarContext) : SurfaceCallb
     }
 
     private fun releaseHost() {
+        if (cluster && host != null) onClusterSurface(false)
+        road = null
         hud = null
         host?.release()
         host = null

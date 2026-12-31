@@ -43,6 +43,9 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
     private lateinit var renderer: CarMapRenderer
     private lateinit var navigationManager: NavigationManager
     private val dark = MutableStateFlow(true)
+    private val phoneReceiver: (String) -> Unit = { uri ->
+        handleIntent(Intent(CarContext.ACTION_NAVIGATE, android.net.Uri.parse(uri)), fromPhone = true)
+    }
     private var publisher: CarTripPublisher? = null
     private var lastNav: NavigationState? = null
     private var lastFree: FreeDriveState? = null
@@ -68,6 +71,7 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
                 // Après un changement d’écran, renvoyer aussi une manœuvre inchangée.
                 if (returning) (deps.navigation.state.value as? NavigationState.Guiding)?.let { publisher?.update(it, force = true) }
                 returning = false
+                deps.carScreen.bindNavigation(phoneReceiver)
                 deps.carScreen.set(true)
                 deps.location.setCarDisplayActive(true)
                 // État relu : une autorisation donnée dans les réglages du téléphone depuis le dernier affichage est prise en compte.
@@ -77,10 +81,12 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
             private var returning = false
             override fun onStop(owner: LifecycleOwner) {
                 returning = true
+                deps.carScreen.unbindNavigation(phoneReceiver)
                 deps.carScreen.set(false)
                 deps.location.setCarDisplayActive(false)
             }
             override fun onDestroy(owner: LifecycleOwner) {
+                deps.carScreen.unbindNavigation(phoneReceiver)
                 deps.carScreen.set(false)
                 deps.location.setCarDisplayActive(false)
                 endNavigation()
@@ -97,10 +103,21 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
             combine(deps.prefs.mapAerial, dark) { a, d -> a to d }.distinctUntilChanged().collect { (a, d) -> renderer.setAerial(a, d) }
         }
         lifecycleScope.launch(Dispatchers.Main) { deps.navigation.state.collect(::onNavigationState) }
+        // Un arrêt au feu peut ne produire aucune nouvelle valeur de StateFlow.
+        lifecycleScope.launch(Dispatchers.Main) {
+            while (true) {
+                kotlinx.coroutines.delay(10_000L)
+                val g = deps.navigation.state.value as? NavigationState.Guiding ?: continue
+                publish(g)
+            }
+        }
         lifecycleScope.launch(Dispatchers.Main) { deps.freeDrive.state.collect(::onFreeDriveState) }
         // Autorisation accordée pendant que l'écran de la voiture est affiché (bouton de l'accueil) : le service démarre alors.
         lifecycleScope.launch(Dispatchers.Main) {
             deps.location.permissionState.drop(1).collect { if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) startLocationService() }
+        }
+        lifecycleScope.launch(Dispatchers.Main) {
+            deps.prefs.map3dEnabled.collect(renderer::setBuildings)
         }
         val home = CarHomeScreen(carContext, deps, renderer)
         handleIntent(intent)
@@ -128,11 +145,7 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
         val sm = carContext.getCarService(androidx.car.app.ScreenManager::class.java)
         when (state) {
             is NavigationState.Guiding -> {
-                if (publisher == null) {
-                    navigationManager.navigationStarted()
-                    publisher = CarTripPublisher(carContext, deps, navigationManager)
-                }
-                publisher?.update(state)
+                publish(state)
                 // Nouveau guidage (ou session ouverte pendant un guidage) : écran de guidage au-dessus de l'accueil.
                 if (previous !is NavigationState.Guiding && sm.top !is CarGuidanceScreen) {
                     sm.popToRoot()
@@ -147,11 +160,29 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
         }
     }
 
+    private fun publish(state: NavigationState.Guiding) {
+        try {
+            if (publisher == null) {
+                navigationManager.navigationStarted()
+                publisher = CarTripPublisher(carContext, deps, navigationManager)
+            }
+            publisher?.update(state)
+        } catch (_: androidx.car.app.HostException) {
+            deps.carScreen.report(fr.roadly.core.navigation.CarDirections.INTERRUPTED)
+        } catch (_: IllegalStateException) {
+            deps.carScreen.report(fr.roadly.core.navigation.CarDirections.INTERRUPTED)
+        }
+    }
+
     private fun endNavigation() {
         if (publisher == null) return
         publisher = null
         deps.carScreen.report(fr.roadly.core.navigation.CarDirections.IDLE)
-        navigationManager.navigationEnded()
+        try {
+            navigationManager.navigationEnded()
+        } catch (_: androidx.car.app.HostException) {
+            deps.carScreen.report(fr.roadly.core.navigation.CarDirections.INTERRUPTED)
+        }
     }
 
     private fun onFreeDriveState(state: FreeDriveState) {
@@ -195,11 +226,19 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
         }
     }
 
-    private fun handleIntent(intent: Intent) {
-        val uri = intent.dataString?.takeIf { it.length <= CarNavigateIntent.MAX_URI } ?: return
-        val view = intent.action == Intent.ACTION_VIEW
-        if (!view && intent.action != CarContext.ACTION_NAVIGATE && intent.action != "android.intent.action.NAVIGATE") return
+    private fun handleIntent(intent: Intent, fromPhone: Boolean = false) {
+        val raw = intent.dataString?.takeIf { it.length <= CarNavigateIntent.MAX_URI && it.none(Char::isISOControl) } ?: return
+        val legacy = raw.startsWith("google.navigation:")
+        val uri = if (legacy) "geo:0,0?" + raw.substringAfter(':').removePrefix("?") else raw
+        val view = intent.action == Intent.ACTION_VIEW && !legacy
+        if (intent.action != Intent.ACTION_VIEW && intent.action != CarContext.ACTION_NAVIGATE && intent.action != "android.intent.action.NAVIGATE") return
+        if (!uri.startsWith("geo:", true) && !uri.startsWith("geo.action:?")) return
+        deps.carScreen.commandFromPhone(fromPhone)
         val params = CarNavigateIntent.parameters(uri)
+        if (params.values.any { value -> value.any(Char::isISOControl) }) {
+            deps.carScreen.received(CarRequest.FAILED)
+            return
+        }
         if (view && uri.startsWith("geo.action:?")) {
             val action = params["act"]
             if (action == "exit_navigation") requestJob?.cancel()
@@ -219,7 +258,7 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
             if (!view && uri.startsWith("geo:")) deps.carScreen.received(CarRequest.FAILED)
             return
         }
-        if (view) {
+        if (view && params["intent"] !in setOf("navigation", "add_a_stop")) {
             val query = params["q"]?.trim()?.takeIf { it.isNotEmpty() }?.take(CarNavigateIntent.MAX_TEXT) ?: return
             execute {
                 deps.carScreen.received(CarRequest.SEARCH)
@@ -250,7 +289,13 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
                 )
                 is CarNavigateTarget.Query -> resolve(target.text, add, avoid) ?: return@execute
             }
-            navigate(place, add, avoid)
+            // L'activité exportée ne peut pas certifier l'auteur de la demande.
+            // Une application externe ne doit pas remplacer silencieusement un trajet en cours.
+            if (fromPhone && deps.navigation.state.value is NavigationState.Guiding) {
+                deps.carScreen.received(CarRequest.CHOOSE)
+                screens.push(CarSearchScreen(carContext, deps, renderer, initialQuery = place.name,
+                    initialResults = listOf(place), onDestination = { chosen -> execute { navigate(chosen, add, avoid) } }))
+            } else navigate(place, add, avoid)
         }
     }
 

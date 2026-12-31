@@ -18,6 +18,8 @@ internal class CarTripPublisher(
     private val deps: CarDependencies,
     private val navigationManager: NavigationManager,
 ) {
+    private var compact = false
+    private var needsStart = false
     private var sentTripKey: Any? = null
 
     private var lastSentAt: Long? = null
@@ -30,31 +32,69 @@ internal class CarTripPublisher(
         val now = deps.clock.nowMs()
         // Rafraîchir les longues lignes droites même si la distance arrondie reste identique.
         if (!force && key == sentTripKey && lastSentAt?.let { now - it in 0L until 10_000L } == true) return
-        val trip = if (model == null || model.rerouting || model.gpsLost) {
+        fun buildTrip(minimal: Boolean): Trip = if (model == null || model.rerouting || model.gpsLost) {
             Trip.Builder().setLoading(true).build()
         } else {
             val speedMps = ((g.speedKmh ?: 0.0) / 3.6).coerceAtLeast(MIN_STEP_SPEED_MPS)
-            val stepEta = now + (model.distanceToCurrentM / speedMps * 1000).toLong()
+            val seconds = (model.distanceToCurrentM / speedMps).coerceAtMost(model.remainingDurationS)
+            val stepEta = now + (seconds * 1000).toLong()
             val stepEstimate = TravelEstimate.Builder(distance(CarDistances.maneuver(model.distanceToCurrentM)), DateTimeWithZone.create(stepEta, TimeZone.getDefault()))
                 .setRemainingTimeSeconds((stepEta - now) / 1000)
                 .build()
             val destination = Destination.Builder().setName(deps.guidance.destinationName ?: carContext.getString(R.string.car_destination)).build()
             Trip.Builder()
-                .addStep(step(model.current, model.lanes), stepEstimate)
+                .addStep(step(model.current, model.lanes, minimal), stepEstimate)
+                .apply {
+                    // L'entrée de rond-point peut déjà inclure la sortie. Ne pas la compter deux fois.
+                    if (!minimal && model.next != null) {
+                        val index = g.progress.nextManeuverIndex
+                        val path = g.route.maneuvers
+                        val skip = model.current.type == fr.roadly.core.model.ManeuverType.ROUNDABOUT_ENTER &&
+                            path.getOrNull(index + 1)?.type == fr.roadly.core.model.ManeuverType.ROUNDABOUT_EXIT
+                        val end = index + if (skip) 2 else 1
+                        if (index >= 0 && end in path.indices) {
+                            val legs = path.subList(index, end)
+                            val meters = minOf(model.remainingDistanceM, model.distanceToCurrentM + legs.sumOf { it.lengthMeters })
+                            val delay = minOf(model.remainingDurationS, seconds + legs.sumOf { it.durationSeconds })
+                            if (meters.isFinite() && meters > model.distanceToCurrentM && delay.isFinite() && delay >= seconds) {
+                                val eta = DateTimeWithZone.create(now + (delay * 1000).toLong(), TimeZone.getDefault())
+                                addStep(step(model.next), TravelEstimate.Builder(distance(CarDistances.maneuver(meters)), eta)
+                                    .setRemainingTimeSeconds(delay.toLong()).build())
+                            }
+                        }
+                    }
+                }
                 .addDestination(destination, destinationEstimate(model))
                 .apply { model.currentRoad?.let { setCurrentRoad(it) } }
                 .build()
         }
         try {
-            navigationManager.updateTrip(trip)
+            if (needsStart) {
+                navigationManager.navigationStarted()
+                needsStart = false
+            }
+            val trip = try {
+                buildTrip(compact).also(navigationManager::updateTrip)
+            } catch (e: IllegalArgumentException) {
+                // Refus de sérialisation des images ou des voies. Conserver le type, la rue et la distance.
+                if (compact) throw e
+                compact = true
+                buildTrip(true).also(navigationManager::updateTrip)
+            }
             lastSentAt = now
             sentTripKey = key
             deps.carScreen.report(if (trip.isLoading) CarDirections.WAITING else CarDirections.SENT)
+        } catch (e: IllegalArgumentException) {
+            sentTripKey = null
+            deps.carScreen.report(CarDirections.INTERRUPTED)
         } catch (e: IllegalStateException) {
-            // Une reconnexion peut invalider la session entre deux positions.
+            // La bibliothèque refuse updateTrip quand le statut de navigation a été perdu.
+            needsStart = true
             sentTripKey = null
             deps.carScreen.report(CarDirections.INTERRUPTED)
         } catch (e: androidx.car.app.HostException) {
+            compact = true
+            needsStart = true
             sentTripKey = null
             deps.carScreen.report(CarDirections.INTERRUPTED)
         }
@@ -66,12 +106,14 @@ internal class CarTripPublisher(
 }
 
 /** [lanes] : voies à l'approche (étape courante seulement) — la bibliothèque exige les voies et leur image ensemble. */
-internal fun step(s: CarStep, lanes: List<fr.roadly.core.model.Lane> = emptyList()): Step {
+internal fun step(s: CarStep, lanes: List<fr.roadly.core.model.Lane> = emptyList(), minimal: Boolean = false): Step {
     // Numéro de sortie posé seulement sur un type qui l'accepte (sinon la bibliothèque lève une exception).
-    val maneuver = CarGuidanceMapper.maneuverBuilder(s).setIcon(CarIcons.maneuver(s.type)).build()
+    val maneuver = CarGuidanceMapper.maneuverBuilder(s).apply {
+        if (!minimal) setIcon(CarIcons.maneuver(s.type))
+    }.build()
     val cue = s.cue.ifBlank { s.road.orEmpty() }
     // Une voie sans direction connue : pas de bloc de voies du tout (ni voies, ni image).
-    val carLanes = CarLanes.toCar(lanes)
+    val carLanes = CarLanes.toCar(if (minimal) emptyList() else lanes)
     return Step.Builder(cue).setManeuver(maneuver).apply {
         s.road?.let { setRoad(it) }
         if (carLanes.isNotEmpty()) {

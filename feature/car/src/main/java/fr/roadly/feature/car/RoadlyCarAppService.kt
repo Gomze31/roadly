@@ -67,5 +67,7 @@ class RoadlyCarAppService : CarAppService() {
             HostValidator.Builder(applicationContext).addAllowedHosts(androidx.car.app.R.array.hosts_allowlist_sample).build()
         }
 
-    override fun onCreateSession(sessionInfo: SessionInfo): Session = RoadlyCarSession(deps)
+    override fun onCreateSession(sessionInfo: SessionInfo): Session =
+        if (sessionInfo.displayType == SessionInfo.DISPLAY_TYPE_CLUSTER) ClusterSession(deps)
+        else RoadlyCarSession(deps)
 }

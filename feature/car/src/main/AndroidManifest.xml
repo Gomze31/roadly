@@ -21,10 +21,12 @@
             <intent-filter>
                 <action android:name="androidx.car.app.CarAppService" />
                 <category android:name="androidx.car.app.category.NAVIGATION" />
+                <category android:name="androidx.car.app.category.FEATURE_CLUSTER" />
             </intent-filter>
             <!-- « Navigue vers … » (Assistant) et autres applications de la voiture : geo:lat,lon ou geo:0,0?q=adresse. -->
             <intent-filter>
                 <action android:name="androidx.car.app.action.NAVIGATE" />
+                <action android:name="android.intent.action.NAVIGATE" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="geo" />
             </intent-filter>
@@ -33,6 +35,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="geo" />
                 <data android:scheme="geo.action" />
+                <data android:scheme="google.navigation" />
             </intent-filter>
         </service>
     </application>
