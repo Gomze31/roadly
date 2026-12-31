@@ -392,43 +392,51 @@ internal fun StatusPill(text: String, icon: ImageVector, color: Color, onClick: 
 @Composable
 private fun AlternativeRow(o: RouteOption, active: RouteOption, dangerZones: Int, onClick: () -> Unit, zfe: fr.roadly.core.data.zfe.ZfeVerdict? = null, incidents: Int = 0) {
     val c = LocalRoadlyColors.current
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.RadioButton, onClick = onClick).padding(horizontal = 18.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(Formatters.duration(o.route.durationSeconds), style = MaterialTheme.typography.headlineMedium, color = c.textPrimary)
-        durationDeltaMinutes(o, active)?.let { d ->
-            Spacer(Modifier.width(10.dp))
-            val slower = d > 0
-            val col = if (slower) c.danger else c.success
-            Text(
-                if (slower) "+$d min" else "−${-d} min",
-                style = ButtonLabel.copy(fontSize = 14.sp), color = col,
-                modifier = Modifier.clip(RoadlyShapes.Pill).background(col.copy(alpha = 0.18f)).padding(horizontal = 10.dp, vertical = 4.dp),
-            )
+    Column(Modifier.fillMaxWidth().clickable(role = Role.RadioButton, onClick = onClick).padding(horizontal = 18.dp, vertical = 8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 40.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(Formatters.duration(o.route.durationSeconds), style = MaterialTheme.typography.headlineMedium, color = c.textPrimary)
+            durationDeltaMinutes(o, active)?.let { d ->
+                Spacer(Modifier.width(10.dp))
+                val slower = d > 0
+                val col = if (slower) c.danger else c.success
+                Text(
+                    if (slower) "+$d min" else "−${-d} min",
+                    style = ButtonLabel.copy(fontSize = 14.sp), color = col,
+                    modifier = Modifier.clip(RoadlyShapes.Pill).background(col.copy(alpha = 0.18f)).padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            // Place réduite : au plus deux icônes (les plus importantes d'abord), pour ne jamais rogner la ligne.
+            val maxIcons = if (fr.roadly.core.designsystem.theme.isCompactSpace()) 2 else 4
+            var shown = 0
+            fun room(): Boolean = (shown < maxIcons).also { if (it) shown++ }
+            val showEco = o.ecoSavingPct != null && room()
+            val showIncidents = incidents > 0 && room()
+            val showZfe = zfe != null && zfe != fr.roadly.core.data.zfe.ZfeVerdict.NO_RESTRICTION && room()
+            val showToll = o.route.hasToll && room()
+            val showZones = dangerZones > 0 && room()
+            Text(Formatters.distance(o.route.distanceMeters), style = StatValue.copy(fontSize = 17.sp * LocalUiScale.current, fontWeight = FontWeight.ExtraBold), color = c.textPrimary)
+            if (showEco) { Spacer(Modifier.width(8.dp)); Icon(Icons.Default.Savings, contentDescription = stringResource(R.string.route_eco_short), tint = c.success, modifier = Modifier.size(20.dp)) }
+            if (showToll) { Spacer(Modifier.width(8.dp)); Icon(Icons.Default.Euro, contentDescription = stringResource(R.string.route_toll_yes), tint = c.accentTint, modifier = Modifier.size(20.dp)) }
+            if (showIncidents) {
+                Spacer(Modifier.width(8.dp))
+                Icon(Icons.Default.CarCrash, contentDescription = pluralStringResource(R.plurals.route_incidents, incidents, incidents), tint = c.accentTint, modifier = Modifier.size(20.dp))
+            }
+            if (showZfe) {
+                Spacer(Modifier.width(8.dp))
+                Icon(Icons.Default.Eco, contentDescription = stringResource(R.string.route_zfe_short), tint = zfeColor(zfe), modifier = Modifier.size(20.dp))
+            }
+            if (showZones) { Spacer(Modifier.width(8.dp)); Icon(Icons.Default.Warning, contentDescription = pluralStringResource(R.plurals.route_danger_zones, dangerZones, dangerZones), tint = c.warning, modifier = Modifier.size(20.dp)) }
         }
-        Spacer(Modifier.weight(1f))
-        // Place réduite : au plus deux icônes (les plus importantes d'abord), pour ne jamais rogner la ligne.
-        val maxIcons = if (fr.roadly.core.designsystem.theme.isCompactSpace()) 2 else 4
-        var shown = 0
-        fun room(): Boolean = (shown < maxIcons).also { if (it) shown++ }
-        val showEco = o.ecoSavingPct != null && room()
-        val showIncidents = incidents > 0 && room()
-        val showZfe = zfe != null && zfe != fr.roadly.core.data.zfe.ZfeVerdict.NO_RESTRICTION && room()
-        val showToll = o.route.hasToll && room()
-        val showZones = dangerZones > 0 && room()
-        Text(Formatters.distance(o.route.distanceMeters), style = StatValue.copy(fontSize = 17.sp * LocalUiScale.current, fontWeight = FontWeight.ExtraBold), color = c.textPrimary)
-        if (showEco) { Spacer(Modifier.width(8.dp)); Icon(Icons.Default.Savings, contentDescription = stringResource(R.string.route_eco_short), tint = c.success, modifier = Modifier.size(20.dp)) }
-        if (showToll) { Spacer(Modifier.width(8.dp)); Icon(Icons.Default.Euro, contentDescription = stringResource(R.string.route_toll_yes), tint = c.accentTint, modifier = Modifier.size(20.dp)) }
-        if (showIncidents) {
-            Spacer(Modifier.width(8.dp))
-            Icon(Icons.Default.CarCrash, contentDescription = pluralStringResource(R.plurals.route_incidents, incidents, incidents), tint = c.accentTint, modifier = Modifier.size(20.dp))
+        val cost = o.cost
+        if (cost != null || o.route.hasToll || active.route.hasToll) {
+            val toll = stringResource(if (o.route.hasToll) R.string.route_toll_yes else R.string.route_toll_no)
+            val fuel = cost?.let { stringResource(R.string.route_cost_chip, Formatters.euros(it.fuelEur)) }
+            Text(listOfNotNull(toll, fuel).joinToString("  ·  "), color = c.textSecondary, style = MaterialTheme.typography.bodyMedium)
         }
-        if (showZfe) {
-            Spacer(Modifier.width(8.dp))
-            Icon(Icons.Default.Eco, contentDescription = stringResource(R.string.route_zfe_short), tint = zfeColor(zfe), modifier = Modifier.size(20.dp))
-        }
-        if (showZones) { Spacer(Modifier.width(8.dp)); Icon(Icons.Default.Warning, contentDescription = pluralStringResource(R.plurals.route_danger_zones, dangerZones, dangerZones), tint = c.warning, modifier = Modifier.size(20.dp)) }
     }
 }
 

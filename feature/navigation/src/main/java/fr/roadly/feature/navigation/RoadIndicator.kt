@@ -16,7 +16,7 @@ internal val LocalImmersion = staticCompositionLocalOf { false }
 
 /** Le curseur suit la position interpolée par la carte, même lors d’un recentrage. */
 @Composable
-internal fun RoadIndicator(map: MapController, night: Boolean, tip: List<fr.roadly.core.model.GeoPoint>) {
+internal fun RoadIndicator(map: MapController, night: Boolean, tip: List<fr.roadly.core.model.GeoPoint>, lights: List<fr.roadly.core.model.GeoPoint>) {
     val tick = map.cameraTick.collectAsStateWithLifecycle()
     Canvas(Modifier.fillMaxSize()) {
         tick.value
@@ -26,6 +26,22 @@ internal fun RoadIndicator(map: MapController, night: Boolean, tip: List<fr.road
         val p = Offset(pose.x, pose.y)
         val ice = Color(0xFF61F9EA)
         val ink = Color(0xFF031C3E)
+        // Les trois lentilles identiques indiquent un feu cartographié, jamais son état en direct.
+        var last: Offset? = null
+        for (light in lights) {
+            val anchor = map.toScreen(light) ?: continue
+            val q = Offset(anchor.x, anchor.y)
+            if ((p - q).getDistance() < r * 1.65f || (last?.minus(q)?.getDistance() ?: Float.MAX_VALUE) < 2 * r) continue
+            last = q
+            val w = 17.dp.toPx()
+            val origin = q - Offset(w * 1.6f, w * 2.2f)
+            val rect = androidx.compose.ui.geometry.Size(w, w * 1.9f)
+            val corner = androidx.compose.ui.geometry.CornerRadius(w * 0.35f)
+            drawLine(ink, q, origin + Offset(w * 0.5f, w * 1.45f), 2.dp.toPx())
+            drawRoundRect(ink, origin, rect, corner)
+            drawRoundRect(Color.White, origin, rect, corner, style = Stroke(1.dp.toPx()))
+            for (i in 0..2) drawCircle(Color.White, w * 0.19f, origin + Offset(w / 2, w * (0.4f + 0.55f * i)))
+        }
         // Les deux derniers points projetés donnent le sens apparent du virage, y compris en perspective.
         if (tip.size == 2) {
             val a = map.toScreen(tip.first())

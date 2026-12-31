@@ -286,7 +286,16 @@ private fun NavigationContent(
                 if (route != null && approach != null) ManeuverArrowBuilder.path(route.geometry, approach.maneuverShapeIndex).takeLast(2)
                 else emptyList()
             }
-            RoadIndicator(map, isDark, tip)
+            val progress = state.progress
+            val lights = remember(route?.id, progress, state.hazards) {
+                if (progress == null || route == null) emptyList() else state.hazards.asSequence()
+                    .filter { it.kind == HazardKind.TRAFFIC_LIGHT && it.distanceM in 15.0..350.0 }
+                    .take(3).mapNotNull { hazard ->
+                        val path = fr.roadly.core.map.RoadAhead.slice(route.geometry, progress.segmentIndex, progress.snapped, hazard.distanceM)
+                        path.lastOrNull()?.takeIf { path.zipWithNext().sumOf { (a,b) -> a.distanceTo(b) } >= hazard.distanceM - 1 }
+                    }.toList()
+            }
+            RoadIndicator(map, isDark, tip, lights)
         }
         androidx.compose.runtime.CompositionLocalProvider(LocalImmersion provides immersive) {
             if (landscape) {
@@ -575,9 +584,19 @@ private fun BottomBlock(state: NavigationUiState, vm: NavigationViewModel, onCha
                 // Compteur et Horizon sur la même ligne (portrait), comme la référence.
                 Row(Modifier.fillMaxWidth().padding(bottom = RoadlySpacing.s), verticalAlignment = Alignment.Bottom) {
                     speed?.let { it(); Spacer(Modifier.width(RoadlySpacing.s)) }
-                    AnimatedVisibility(horizonVisible(state, landscape, expanded), modifier = Modifier.weight(1f)) {
+                    val scan by vm.stationScan.collectAsStateWithLifecycle()
+                    val station = scan?.let { result ->
+                        result.nearest(state.route?.id, state.progress?.distanceAlongM ?: -1.0, System.currentTimeMillis())?.let { (st, meters) ->
+                            val distance = fr.roadly.core.common.Formatters.distance(meters)
+                            val price = String.format(java.util.Locale.FRANCE, "%.3f €/L", st.priceEur)
+                            val fuel = fuelName(result.fuel)
+                            HorizonItem(HorizonKind.SERVICE, meters, "$distance · $fuel $price", "${st.station.name} dans $distance, près du trajet, $fuel $price")
+                        }
+                    }
+                    AnimatedVisibility(horizonVisible(state, landscape, expanded, station != null), modifier = Modifier.weight(1f)) {
                         HorizonStrip(
-                            items = horizonItems(state), title = stringResource(R.string.nav_horizon_title),
+                            // Les dangers gardent la priorité dans le titre. Les icônes sont positionnées par distance.
+                            items = horizonItems(state) + listOfNotNull(station), title = stringResource(R.string.nav_horizon_title),
                             // Zone de danger en cours de traversée (Radar Intelligence) : le ruban le dit en tête, en rouge.
                             alert = if (state.radar?.inside == true) stringResource(R.string.nav_vigilance_active) else null,
                         )
@@ -615,8 +634,8 @@ private fun BottomBlock(state: NavigationUiState, vm: NavigationViewModel, onCha
  * Passe appareil : masqué aussi en paysage quand le panneau du bas est déplié ([panelExpanded]) ; masqué dans les deux orientations
  * pendant le panneau de direction, pour raccourcir le bloc du bas et laisser la flèche de manœuvre visible entre les blocs.
  */
-internal fun horizonVisible(state: NavigationUiState, landscape: Boolean, panelExpanded: Boolean = false): Boolean {
-    val hasItems = state.upcoming.isNotEmpty() || state.hazards.isNotEmpty() || state.communityAhead.isNotEmpty()
+internal fun horizonVisible(state: NavigationUiState, landscape: Boolean, panelExpanded: Boolean = false, station: Boolean = false): Boolean {
+    val hasItems = station || state.upcoming.isNotEmpty() || state.hazards.isNotEmpty() || state.communityAhead.isNotEmpty()
     // Position inconnue ou en recalcul : le ruban afficherait des distances exactes que l'on ne connaît plus.
     return hasItems && !positionUncertain(state) && secondaryInfoVisible(state) && bannerSign(state) == null && !(landscape && (state.showLanes || panelExpanded))
 }

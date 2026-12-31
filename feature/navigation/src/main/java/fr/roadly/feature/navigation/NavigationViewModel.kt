@@ -105,6 +105,8 @@ class NavigationViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     private val _fuelAhead = MutableStateFlow<FuelAheadUi>(FuelAheadUi.Hidden)
     val fuelAheadUi: StateFlow<FuelAheadUi> = _fuelAhead
+    private val _stationScan = MutableStateFlow<StationScan?>(null)
+    internal val stationScan: StateFlow<StationScan?> = _stationScan
     private var fuelJob: kotlinx.coroutines.Job? = null
     val fuelAheadAvailable: Boolean get() = fuelAlong != null || chargersAlong != null
 
@@ -113,6 +115,7 @@ class NavigationViewModel @Inject constructor(
         if (!fuelAheadAvailable) return
         val g = session.state.value as? NavigationState.Guiding ?: return
         fuelJob?.cancel()
+        _stationScan.value = null
         _fuelAhead.value = FuelAheadUi.Loading
         fuelJob = viewModelScope.launch {
             val profileFuel = vehicles?.profile?.first()?.fuel
@@ -127,7 +130,10 @@ class NavigationViewModel @Inject constructor(
             val finder = fuelAlong ?: run { _fuelAhead.value = FuelAheadUi.Hidden; return@launch }
             val fuel = profileFuel ?: fr.roadly.core.model.FuelType.DIESEL
             _fuelAhead.value = when (val r = finder.ahead(g.route.geometry, g.progress.distanceAlongM, fuel)) {
-                is Outcome.Success -> FuelAheadUi.Content(r.value, fuel)
+                is Outcome.Success -> {
+                    _stationScan.value = StationScan(g.route.id, g.progress.distanceAlongM, fuel, r.value, System.currentTimeMillis())
+                    FuelAheadUi.Content(r.value, fuel)
+                }
                 is Outcome.Failure -> FuelAheadUi.Error(r.error)
             }
         }
