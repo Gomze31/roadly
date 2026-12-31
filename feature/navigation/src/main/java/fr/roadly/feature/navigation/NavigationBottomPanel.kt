@@ -8,6 +8,10 @@ import androidx.compose.material.icons.filled.Search
 import android.content.Intent
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.Icon
 import androidx.compose.ui.draw.clip
@@ -168,7 +172,10 @@ fun NavigationBottomPanel(
                 CompactExpandedRow(destinationName, onTripDetails, shareEta, onCall)
             }
             AnimatedVisibility(expanded && !compact) {
-                Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm)) {
+                // Seules les actions défilent. La poignée, le résumé et le bouton arrêter restent fixes.
+                val actionsHeight = (LocalConfiguration.current.screenHeightDp * 0.21f).dp.coerceAtLeast(116.dp)
+                Column(Modifier.fillMaxWidth().heightIn(max = actionsHeight).verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm)) {
                     RowDivider(inset = 0.dp)
                     destinationName?.let { name ->
                         Row(verticalAlignment = Alignment.CenterVertically) {

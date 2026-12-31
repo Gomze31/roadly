@@ -1,6 +1,8 @@
 package fr.roadly.feature.navigation
 
 import androidx.compose.ui.draw.rotate
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 
 import androidx.compose.animation.core.animateFloatAsState
 
@@ -391,7 +393,8 @@ internal fun PortraitOverlay(
         val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val available = portraitActionColumnAvailableDp(maxHeight.value.toInt(), statusTop.value.toInt(), blockDp)
         val buttons = portraitActionButtons(available, guiding, panelExpanded, voiceInPanel = guiding && state.following)
-        Column(
+        val inlineActions = panelExpanded && state.scooter == null && guiding
+        if (!inlineActions) Column(
             Modifier.align(Alignment.BottomEnd).padding(end = RoadlySpacing.screenEdge, bottom = blockDp.dp + RoadlySpacing.s),
             verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm),
             horizontalAlignment = Alignment.End,
@@ -430,9 +433,15 @@ internal fun PortraitOverlay(
                 verticalArrangement = Arrangement.spacedBy(RoadlySpacing.xs), horizontalAlignment = Alignment.Start,
             ) {
                 if (state.gpsLost) GpsLostPill() else if (gpsUncertainVisible(state)) GpsUncertainPill()
-                StatusPills(state, onZoneClick = vm::askHideZone, zoneAheadInHorizon = horizonVisible(state, landscape = false, panelExpanded = panelExpanded))
+                StatusPills(state, onZoneClick = vm::askHideZone, zoneAheadInHorizon = !inlineActions && horizonVisible(state, landscape = false, panelExpanded = panelExpanded))
             }
-            BottomBlock(state, vm, onChangeDestination, speed = { SpeedBadge(state.speedKmh, state.speedLimitKmh, toleranceKmh = state.toleranceKmh) })
+            BottomBlock(state, vm, onChangeDestination, speed = {
+                SpeedBadge(state.speedKmh, state.speedLimitKmh, toleranceKmh = state.toleranceKmh)
+            }, controls = if (inlineActions) ({
+                ReportButton(onReport)
+                CameraModeButtons(vm)
+                assistantButton()
+            }) else null)
         }
     }
 }
@@ -558,7 +567,7 @@ internal fun LandscapeOverlay(
 
 /** Horizon + barre d'information (guidage), ou panneau d'arrivée / d'échec / de chargement. */
 @Composable
-private fun BottomBlock(state: NavigationUiState, vm: NavigationViewModel, onChangeDestination: () -> Unit, speed: (@Composable () -> Unit)? = null) {
+private fun BottomBlock(state: NavigationUiState, vm: NavigationViewModel, onChangeDestination: () -> Unit, speed: (@Composable () -> Unit)? = null, controls: (@Composable () -> Unit)? = null) {
     val c = LocalRoadlyColors.current
     val density = LocalDensity.current
     // D5 : haut du bloc (Horizon + panneau, ou panneau d'arrivée / d'échec / de chargement) mesuré → marge basse de la caméra
@@ -584,22 +593,29 @@ private fun BottomBlock(state: NavigationUiState, vm: NavigationViewModel, onCha
                 // Compteur et Horizon sur la même ligne (portrait), comme la référence.
                 Row(Modifier.fillMaxWidth().padding(bottom = RoadlySpacing.s), verticalAlignment = Alignment.Bottom) {
                     speed?.let { it(); Spacer(Modifier.width(RoadlySpacing.s)) }
-                    val scan by vm.stationScan.collectAsStateWithLifecycle()
-                    val station = scan?.let { result ->
-                        result.nearest(state.route?.id, state.progress?.distanceAlongM ?: -1.0, System.currentTimeMillis())?.let { (st, meters) ->
-                            val distance = fr.roadly.core.common.Formatters.distance(meters)
-                            val price = String.format(java.util.Locale.FRANCE, "%.3f €/L", st.priceEur)
-                            val fuel = fuelName(result.fuel)
-                            HorizonItem(HorizonKind.SERVICE, meters, "$distance · $fuel $price", "${st.station.name} dans $distance, près du trajet, $fuel $price")
+                    if (controls != null) {
+                        // Le panneau ouvert conserve une rangée mesurée, à côté du compteur.
+                        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                            verticalAlignment = Alignment.CenterVertically) { controls() }
+                    } else {
+                        val scan by vm.stationScan.collectAsStateWithLifecycle()
+                        val station = scan?.let { result ->
+                            result.nearest(state.route?.id, state.progress?.distanceAlongM ?: -1.0, System.currentTimeMillis())?.let { (st, meters) ->
+                                val distance = fr.roadly.core.common.Formatters.distance(meters)
+                                val price = String.format(java.util.Locale.FRANCE, "%.3f €/L", st.priceEur)
+                                val fuel = fuelName(result.fuel)
+                                HorizonItem(HorizonKind.SERVICE, meters, "$distance · $fuel $price", "${st.station.name} dans $distance, près du trajet, $fuel $price")
+                            }
                         }
-                    }
-                    AnimatedVisibility(horizonVisible(state, landscape, expanded, station != null), modifier = Modifier.weight(1f)) {
-                        HorizonStrip(
-                            // Les dangers gardent la priorité dans le titre. Les icônes sont positionnées par distance.
-                            items = horizonItems(state) + listOfNotNull(station), title = stringResource(R.string.nav_horizon_title),
-                            // Zone de danger en cours de traversée (Radar Intelligence) : le ruban le dit en tête, en rouge.
-                            alert = if (state.radar?.inside == true) stringResource(R.string.nav_vigilance_active) else null,
-                        )
+                        AnimatedVisibility(horizonVisible(state, landscape, expanded, station != null), modifier = Modifier.weight(1f)) {
+                            HorizonStrip(
+                                // Les dangers gardent la priorité dans le titre. Les icônes sont positionnées par distance.
+                                items = horizonItems(state) + listOfNotNull(station), title = stringResource(R.string.nav_horizon_title),
+                                // Zone de danger en cours de traversée (Radar Intelligence) : le ruban le dit en tête, en rouge.
+                                alert = if (state.radar?.inside == true) stringResource(R.string.nav_vigilance_active) else null,
+                            )
+                        }
                     }
                 }
                 if (!vm.scooterMode && !vm.bicycleMode) TrafficPanel(vm, landscape, expanded)
