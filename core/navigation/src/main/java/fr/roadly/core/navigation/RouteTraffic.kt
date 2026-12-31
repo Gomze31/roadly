@@ -25,6 +25,7 @@ data class RouteTraffic(
     val offer: DetourOffer? = null,
     val automatic: Boolean = false,
     val usual: UsualJourney? = null,
+    val usualDeltaS: Long? = null,
 ) {
     val headline: String get() = notices.firstOrNull()?.text ?: when {
         routeId == null -> "Recherche du trafic…"
@@ -93,7 +94,7 @@ fun routeTraffic(states: StateFlow<NavigationState>, source: TrafficSource): Flo
             if (g == null || g.route != route || g.rerouting || g.gpsLost) RouteTraffic()
             else trafficAhead(route.id, g.progress.distanceAlongM, spans, feed.second, feed.first, System.currentTimeMillis())
                 .copy(positionM = g.progress.distanceAlongM, remainingM = g.progress.remainingDistanceM,
-                    delay = g.trafficDelay, deltaS = g.scheduleDeltaS, offer = g.detour, automatic = g.automaticDetours, usual = g.usual)
+                    delay = g.trafficDelay, deltaS = g.scheduleDeltaS, offer = g.detour, automatic = g.automaticDetours, usual = g.usual, usualDeltaS = g.usualDeltaS)
         }
     }.flowOn(Dispatchers.Default)
 

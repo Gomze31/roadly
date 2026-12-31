@@ -24,8 +24,10 @@ class CarScreenPresence @Inject constructor() {
     // Un seul destinataire au premier plan. Pas de file d'attente ni de rejeu après déconnexion.
     private var phoneReceiver: ((String) -> Unit)? = null
     fun bindNavigation(receiver: (String) -> Unit) { phoneReceiver = receiver }
-    fun unbindNavigation(receiver: (String) -> Unit) {
-        if (phoneReceiver === receiver) phoneReceiver = null
+    fun unbindNavigation(receiver: (String) -> Unit): Boolean {
+        if (phoneReceiver !== receiver) return false
+        phoneReceiver = null
+        return true
     }
 
     fun handOff(action: String?, data: String?): Boolean {

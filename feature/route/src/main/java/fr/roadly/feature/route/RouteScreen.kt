@@ -1,5 +1,6 @@
 package fr.roadly.feature.route
 
+import kotlinx.coroutines.launch
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.offset
@@ -158,7 +159,26 @@ fun RouteScreen(
     fr.roadly.core.designsystem.component.SystemBarIcons(darkIcons = !isDark)
     LaunchedEffect(isDark) { vm.setDarkTheme(isDark) }
     LaunchedEffect(c.routeActive, c.routeInactive, c.routeCasing) { map.setRouteColors(c.routeActive.toHex(), c.routeInactive.toHex(), c.routeCasing.toHex()) }
+    var prepareId by remember { mutableStateOf<String?>(null) }
+    val saveScope = androidx.compose.runtime.rememberCoroutineScope()
+    prepareId?.let { id ->
+        AlertDialog(onDismissRequest = { prepareId = null },
+            title = { Text("Enregistrer aussi le guidage ?") },
+            text = { Text("Le dernier tracé préparé sera remplacé. Pendant 48 h, choisissez à nouveau cette destination depuis le tracé pour retrouver les indications si le réseau manque. Sans mise à jour des fermetures.") },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = {
+                prepareId = null
+                saveScope.launch {
+                    val ok = vm.prepareOffline(id)
+                    android.widget.Toast.makeText(context, if (ok) "Guidage enregistré" else "Enregistrement impossible", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }) { Text("Enregistrer") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { prepareId = null }) { Text("Carte seule") } })
+    }
     val phase = state.phase
+    LaunchedEffect((phase as? RouteUiState.Content)?.activeId) {
+        if ((phase as? RouteUiState.Content)?.activeId?.startsWith("offline-") == true)
+            android.widget.Toast.makeText(context, "Tracé enregistré · fermetures et recalcul indisponibles hors ligne", android.widget.Toast.LENGTH_LONG).show()
+    }
 
     // Premier contact avec l'écran : l'utilisateur choisit lui-même, le départ immédiat est abandonné (le geste n'est pas consommé).
     val cancelImmediate = Modifier.pointerInput(Unit) {
@@ -344,6 +364,7 @@ fun RouteScreen(
                             offline = offline,
                             onDownload = {
                                 val active = s.options.firstOrNull { it.route.id == s.activeId } ?: s.options.first()
+                                if (s.stops.isEmpty() && !active.route.id.startsWith("offline-")) prepareId = active.route.id
                                 offlineDownloader.download(state.styleUrl, active.route.geometry, "Roadly · ${s.destinationName}")
                             },
                         )

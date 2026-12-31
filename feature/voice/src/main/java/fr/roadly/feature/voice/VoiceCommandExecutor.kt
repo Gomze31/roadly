@@ -47,9 +47,16 @@ class VoiceCommandExecutor @Inject constructor(
     private val location: LocationRepository,
     private val navigator: AppNavigator,
     private val speech: SpeechService,
+    private val nearby: fr.roadly.core.geocoding.NearbyPoiProvider,
 ) {
+    private data class Proposal(val route: java.lang.ref.WeakReference<fr.roadly.core.model.Route>,
+        val place: Place, val deadline: Long, val along: Double)
+    private var proposal: Proposal? = null
+
     suspend fun handle(text: String): VoiceReply {
-        val reply = try { run(VoiceCommandParser.parse(text)) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+        val intent = VoiceCommandParser.parse(text)
+        if (intent != VoiceIntent.ConfirmStop) proposal = null
+        val reply = try { run(intent) } catch (e: CancellationException) { throw e } catch (e: Exception) {
             VoiceReply(VoiceReplies.failure(), ok = false)
         }
         speech.speak(reply.text, flush = false, priority = SpeechPriority.NORMAL, channel = VoiceChannel.ASSISTANT)
@@ -62,11 +69,42 @@ class VoiceCommandExecutor @Inject constructor(
         is VoiceIntent.Navigate -> navigate(intent.target)
         VoiceIntent.StopGuidance -> if (guiding == null) VoiceReply(VoiceReplies.NOT_GUIDING, ok = false) else { guidance.stop(); VoiceReply(VoiceReplies.STOPPED) }
         is VoiceIntent.Avoid -> avoid(intent)
+        is VoiceIntent.FindStop -> proposeStop(intent)
+        VoiceIntent.CancelStop -> { proposal = null; VoiceReply("Proposition annulée.") }
+        VoiceIntent.ConfirmStop -> confirmStop()
+        VoiceIntent.Lanes -> guiding?.let { g ->
+            val advised = g.lanes.withIndex().filter { it.value.active }.map { it.index + 1 }
+            if (g.gpsLost || g.rerouting || g.progress.distanceToNextManeuverM > 500 ||
+                advised.isEmpty() || g.lanes.any { it.directions.isEmpty() }) VoiceReply("Voies conseillées indisponibles.", ok = false)
+            else VoiceReply("Depuis la gauche, " + (if (advised.size == 1) "voie " else "voies ") +
+                advised.joinToString(" et ") + " sur " + g.lanes.size + ".")
+        } ?: VoiceReply(VoiceReplies.NOT_GUIDING, ok = false)
+        VoiceIntent.Comparison -> guiding?.let { g ->
+            val typical = g.usual?.let { " Durée habituelle du trajet complet, ${(it.medianS + 30) / 60} minutes." }.orEmpty()
+            val delta = g.scheduleDeltaS
+            val change = when {
+                delta == null -> "Écart indisponible."
+                delta >= 60 -> "${delta / 60} minutes de retard sur le dernier calcul."
+                delta <= -60 -> "${-delta / 60} minutes d’avance sur le dernier calcul."
+                else -> "Moins d’une minute d’écart sur le dernier calcul."
+            }
+            val comparison = g.usualDeltaS?.let {
+                when {
+                    it >= 60 -> " Environ ${it / 60} minutes de plus que d’habitude."
+                    it <= -60 -> " Environ ${-it / 60} minutes de moins que d’habitude."
+                    else -> " Durée proche de vos habitudes."
+                }
+            }.orEmpty()
+            VoiceReply(change + typical + comparison)
+        } ?: VoiceReply(VoiceReplies.NOT_GUIDING, ok = false)
         VoiceIntent.Traffic -> guiding?.let { g ->
             val gap = (g.scheduleDeltaS ?: 0) / 60
             val elapsed = if (gap > 0) " Vous avez déjà $gap minutes de retard sur le dernier calcul, pauses comprises." else ""
             val alternative = g.detour?.let { " Un détour pourrait gagner ${it.gainMinutes} minutes." }.orEmpty()
-            VoiceReply("${g.trafficDelay.label.replace("+", "de ")} sur le trajet restant.$elapsed$alternative")
+            val first = g.trafficDelay.sections.firstOrNull()?.let {
+                " Premier ralentissement à ${it.distanceM.toInt()} mètres, vitesse mesurée ${it.speedKmh} kilomètres heure."
+            }.orEmpty()
+            VoiceReply("${g.trafficDelay.label.replace("+", "de ")} sur le trajet restant.$elapsed$first$alternative")
         } ?: VoiceReply(VoiceReplies.NOT_GUIDING, ok = false)
         is VoiceIntent.Detour -> if (guiding?.detour == null) VoiceReply("Aucun détour proposé.", ok = false) else {
             session.answerDetour(intent.accept)
@@ -99,6 +137,51 @@ class VoiceCommandExecutor @Inject constructor(
     private fun ahead(reply: (RouteOutlook, NavigationState.Guiding) -> VoiceReply): VoiceReply {
         val g = guiding ?: return VoiceReply(VoiceReplies.NOT_GUIDING, ok = false)
         return reply(RouteOutlook.of(g.profile, g.hazards, g.progress.distanceAlongM), g)
+    }
+
+    private suspend fun proposeStop(intent: VoiceIntent.FindStop): VoiceReply {
+        proposal = null
+        val g = guiding ?: return VoiceReply(VoiceReplies.NOT_GUIDING, ok = false)
+        val unavailable = VoiceReply("Aucune étape disponible sur ce trajet.", ok = false)
+        if (g.gpsLost || g.rerouting) return unavailable
+        val geo = fr.roadly.core.navigation.RouteGeometry(g.route.geometry)
+        val from = g.progress.distanceAlongM
+        val point = if (intent.arrival) geo.points.last() else geo.pointAt(from + 1800)
+        val result = nearby.nearby(intent.category, point)
+        if (result !is Outcome.Success) return VoiceReply("Recherche indisponible.", ok = false)
+        val match = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            result.value.mapNotNull { place ->
+                val p = geo.project(place.point) ?: return@mapNotNull null
+                val distance = place.point.distanceTo(point)
+                if (intent.arrival) {
+                    if (distance > 800) return@mapNotNull null
+                    Triple(place, geo.totalM, distance)
+                } else {
+                    if (p.offsetM > 400 || p.alongM - from !in 250.0..7000.0) return@mapNotNull null
+                    Triple(place, p.alongM, p.alongM - from + p.offsetM * 3)
+                }
+            }.minByOrNull { it.third }
+        } ?: return unavailable
+        val current = guiding ?: return unavailable
+        if (current.route !== g.route || current.gpsLost || current.rerouting ||
+            current.progress.distanceAlongM >= match.second) return unavailable
+        proposal = Proposal(java.lang.ref.WeakReference(g.route), match.first,
+            android.os.SystemClock.elapsedRealtime() + 45000, match.second)
+        val where = if (intent.arrival) "près de l’arrivée" else "près du trajet"
+        return VoiceReply("${match.first.name.take(80)}, $where. Pour ajouter cet arrêt, dites confirme l’étape.")
+    }
+
+    private suspend fun confirmStop(): VoiceReply {
+        val p = proposal
+        proposal = null
+        val g = guiding
+        if (p == null || g == null || g.route !== p.route.get() || g.gpsLost || g.rerouting ||
+            g.progress.distanceAlongM >= p.along || android.os.SystemClock.elapsedRealtime() > p.deadline)
+            return VoiceReply("Aucune étape à confirmer.", ok = false)
+        return when (val result = guidance.addStop(p.place)) {
+            is Outcome.Success -> VoiceReply("Étape ajoutée.")
+            is Outcome.Failure -> VoiceReply(VoiceReplies.routeFailed(result.error), ok = false)
+        }
     }
 
     private suspend fun navigate(target: VoiceIntent.Target): VoiceReply {

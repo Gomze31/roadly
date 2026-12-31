@@ -108,8 +108,23 @@ internal fun TrafficCard(
             delay.oldestMs?.let {
                 Text("Vitesses moyennes sur ${Formatters.distance(delay.measuredM)} · mesure la plus ancienne il y a ${age(data, it)}. Retard déjà inclus dans l’arrivée.")
             }
+            if (delay.sections.isNotEmpty()) {
+                Text("Ralentissements à venir", style = MaterialTheme.typography.titleMedium)
+                delay.sections.take(5).forEach { s ->
+                    val where = if (s.distanceM < 30) "Ici" else "Dans " + Formatters.distance(s.distanceM)
+                    val projection = s.projectedKmh?.let { " · tendance au passage ≈ $it km/h" }.orEmpty()
+                    Text("$where sur ${Formatters.distance(s.lengthM)} · +${delayText(s.seconds)}\n${s.speedKmh} km/h mesurés$projection")
+                }
+                if (delay.sections.take(5).any { it.projectedKmh != null })
+                    Text("Projection indicative sur deux relevés récents. Le guidage utilise les vitesses mesurées.", style = MaterialTheme.typography.bodySmall)
+            }
             data.usual?.let {
                 Text("Durée habituelle · ${Formatters.duration(it.medianS.toDouble())}", style = MaterialTheme.typography.titleMedium)
+                data.usualDeltaS?.let { delta ->
+                    val sign = if (delta > 0) "de plus" else "de moins"
+                    Text(if (kotlin.math.abs(delta) < 60) "Arrivée prévue dans vos temps habituels"
+                        else "Estimation avec trafic · ${kotlin.math.abs(delta) / 60} min $sign que d’habitude")
+                }
                 Text("Médiane de ${it.count} trajets similaires à cette heure, enregistrés sur ce téléphone. Hors calcul du trafic actuel.")
             }
             data.deltaS?.let { delta ->
@@ -171,6 +186,52 @@ private fun TrafficStrip(data: RouteTraffic) {
             val left = x(span.startM)
             val width = x(span.endM) - left
             if (width > 0) drawRect(Color(android.graphics.Color.parseColor(span.level.color)), Offset(left, 0f), Size(width, size.height))
+        }
+    }
+}
+
+private fun delayText(seconds: Int) = if (seconds < 60) "$seconds s" else Formatters.duration(seconds.toDouble())
+
+@Composable
+internal fun JourneySheet(vm: NavigationViewModel, state: NavigationUiState,
+    events: List<fr.roadly.core.designsystem.component.HorizonItem>, close: () -> Unit) {
+    val data by vm.routeTraffic.collectAsStateWithLifecycle()
+    val c = LocalRoadlyColors.current
+    var trafficOnly by remember { mutableStateOf(false) }
+    GlassBottomSheet(onDismiss = close) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp)) {
+            Text("Sur mon trajet", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+            if (state.gpsLost || state.rerouting) {
+                Text("En attente du guidage")
+                return@Column
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Ma position", Modifier.weight(1f), color = c.brandBright)
+                FilterChip(trafficOnly, { trafficOnly = !trafficOnly }, { Text("Trafic seul") })
+            }
+            val upcoming = buildList {
+                if (!trafficOnly) events.filter { it.kind != fr.roadly.core.designsystem.component.HorizonKind.ARRIVAL }
+                    .forEach { add(it.distanceM to it.label) }
+                if (data.routeId == state.route?.id) {
+                    data.notices.filter { it.level != TrafficLevel.FREE }.forEach { add(it.distanceM to it.text) }
+                    data.delay.sections.forEach {
+                        add(it.distanceM to (Formatters.distance(it.distanceM) + " · retard estimé +" + delayText(it.seconds)))
+                    }
+                }
+            }.sortedBy { it.first }.take(30)
+            if (upcoming.isEmpty()) Text("Aucun événement renseigné")
+            upcoming.forEach { (_, label) ->
+                Row(Modifier.heightIn(min = 48.dp).height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+                    Canvas(Modifier.width(24.dp).fillMaxHeight()) {
+                        drawLine(c.brandBright, Offset(center.x, 0f), Offset(center.x, size.height), 2.dp.toPx())
+                        drawCircle(c.brandBright, 6.dp.toPx())
+                        drawCircle(c.textPrimary, 2.dp.toPx())
+                    }
+                    Text(label, Modifier.padding(8.dp), color = c.textPrimary)
+                }
+            }
+            Text("Arrivée · " + state.etaClock + " · " + state.remainingDistance, style = MaterialTheme.typography.titleLarge)
+            TextButton(onClick = close) { Text("Retour à la carte") }
         }
     }
 }

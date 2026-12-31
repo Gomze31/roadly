@@ -18,6 +18,11 @@ sealed interface VoiceIntent {
     data class Navigate(val target: Target) : VoiceIntent
     data object StopGuidance : VoiceIntent
     data class Avoid(val option: AvoidOption, val enabled: Boolean) : VoiceIntent
+    data class FindStop(val category: PoiCategory, val arrival: Boolean = false) : VoiceIntent
+    data object ConfirmStop : VoiceIntent
+    data object CancelStop : VoiceIntent
+    data object Lanes : VoiceIntent
+    data object Comparison : VoiceIntent
     data object Traffic : VoiceIntent
     data class Detour(val accept: Boolean) : VoiceIntent
     data object ArrivalTime : VoiceIntent
@@ -52,7 +57,19 @@ object VoiceCommandParser {
         // Avant « éviter » et « signaler » : « y a-t-il un péage ? » n'est pas un ordre, « y a-t-il des zones de danger ? » n'est pas un signalement.
         if (t in setOf("accepte le detour", "accepter le detour", "prends le detour", "prendre le detour")) return VoiceIntent.Detour(true)
         if (t in setOf("refuse le detour", "garde mon trajet", "garde cet itineraire")) return VoiceIntent.Detour(false)
-        if (t in setOf("trafic", "info trafic", "etat du trafic", "quel est le trafic", "combien de retard", "quel retard", "quel est mon retard", "y a t il des bouchons")) return VoiceIntent.Traffic
+        when (t) {
+            "confirme l etape", "ajoute cette etape", "confirmer l etape" -> return VoiceIntent.ConfirmStop
+            "annule l etape", "refuse l etape" -> return VoiceIntent.CancelStop
+            "trouve moi un parking pres de ma destination", "parking a l arrivee", "trouve un parking a l arrivee" ->
+                return VoiceIntent.FindStop(PoiCategory.PARKING, arrival = true)
+            "ajoute une boulangerie sur ma route", "ajoute une boulangerie", "trouve une boulangerie sur mon trajet" ->
+                return VoiceIntent.FindStop(PoiCategory.BAKERY)
+            "trouve moi une station service sur mon trajet", "ajoute une station service", "station service sur ma route" ->
+                return VoiceIntent.FindStop(PoiCategory.FUEL)
+        }
+        if (t in setOf("quelle voie", "quelle voie prendre", "sur quelle voie me placer", "quelles voies prendre", "quelle file prendre")) return VoiceIntent.Lanes
+        if (t in setOf("compare mon trajet", "suis je en avance", "suis je en retard", "temps habituel", "quelle est ma duree habituelle")) return VoiceIntent.Comparison
+        if (t in setOf("combien de temps je vais perdre dans les bouchons", "combien de temps vais je perdre dans les bouchons", "trafic", "info trafic", "etat du trafic", "quel est le trafic", "combien de retard", "quel retard", "quel est mon retard", "y a t il des bouchons")) return VoiceIntent.Traffic
         routeQuestion(t)?.let { return it }
         avoid(t)?.let { return it }
         report(t)?.let { return it }

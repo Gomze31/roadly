@@ -1,5 +1,6 @@
 package fr.roadly.feature.settings
 
+import fr.roadly.core.data.repository.DrivePalette
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -429,8 +430,23 @@ private fun SettingsPageContent(page: SettingsPage, state: SettingsUiState, vm: 
             val tint by vm.tint.collectAsStateWithLifecycle()
             AppearanceGroup(state.themeMode, onSelect = vm::setTheme)
             TintGroup(tint, onSelect = vm::setTint)
+            SettingsGroup("Repère de navigation") {
+                ToggleRow("SUV bleu", checked = vm.suvMarker.collectAsStateWithLifecycle(false).value,
+                    onCheckedChange = vm::suv, icon = Icons.Default.ColorLens, divider = false,
+                    subtitle = "Remplace la flèche en guidage immersif sur téléphone et Android Auto.")
+            }
+            PalettePicker(vm, false)
         }
-        SettingsPage.ANDROID_AUTO -> AndroidAutoGroup(vm.carScreen)
+        SettingsPage.ANDROID_AUTO -> {
+            AndroidAutoGroup(vm.carScreen)
+            SettingsGroup("Ford EcoSport · SYNC") {
+                ToggleRow("Indications simplifiées", checked = vm.fordCompact.collectAsStateWithLifecycle(false).value,
+                    onCheckedChange = vm::ford, icon = Icons.Default.Speed, divider = false,
+                    subtitle = "Pour essayer le combiné à l’arrêt. Envoie une seule manœuvre sans image ni voies, avec la distance et la rue. L’écran central conserve sa carte.")
+            }
+            PalettePicker(vm, true)
+            ObdPanel()
+        }
         SettingsPage.UPDATES -> UpdatesGroup(updatesVm)
         SettingsPage.DATA -> {
             BackupGroup()
@@ -804,6 +820,30 @@ private fun PrivacyGroup() {
 // ── Personnalisation : teinte du cockpit ────────────────────────────────────
 
 @OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PalettePicker(vm: SettingsViewModel, car: Boolean) {
+    val current by (if (car) vm.carPalette else vm.phonePalette).collectAsStateWithLifecycle(DrivePalette.DEFAULT)
+    val dark = LocalRoadlyColors.current.isDark
+    SettingsGroup(if (car) "Tracé Android Auto" else "Tracé du téléphone") {
+        FlowRow(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DrivePalette.entries.forEach { p ->
+                val selected = current == p
+                Row(Modifier.clip(RoadlyShapes.Pill).selectable(selected, role = Role.RadioButton) {
+                    vm.setPalette(car, p)
+                }.padding(horizontal = 10.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val swatch = androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(if (dark) p.night else p.day))
+                    Box(Modifier.size(24.dp).background(swatch, RoadlyShapes.Pill), contentAlignment = Alignment.Center) {
+                        if (selected) Icon(Icons.Default.Check, null, tint = if (swatch.luminance() > 0.18f)
+                            androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(18.dp))
+                    }
+                    Text(p.label, Modifier.padding(start = 8.dp), color = LocalRoadlyColors.current.textPrimary)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun TintGroup(current: String?, onSelect: (String?) -> Unit) {
     val c = LocalRoadlyColors.current

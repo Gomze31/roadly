@@ -61,6 +61,10 @@ class CarRoadViewTest {
         hud.setArea(SurfaceArea(176, 0, 800, 480))
         hud.update(CarHudModel(44, 50, false, null, traffic = "1,8 km · Bouchon · A620"))
         hud.draw(canvas)
+        view.suv = true
+        view.drawRoad(canvas, MapController.Indicator(484f, 332f, 0f),
+            RoadRibbon(emptyList(), 0f, emptyList(), emptyList(), 0.68f)) { null }
+        assertEquals(0xff54c5ff.toInt(), bmp.getPixel(484, 332))
         System.getProperty("roadly.screenshots.dir")?.let {
             File(it).mkdirs()
             File(it, "roadly-auto-test.png").outputStream().use { out -> bmp.compress(Bitmap.CompressFormat.PNG, 100, out) }

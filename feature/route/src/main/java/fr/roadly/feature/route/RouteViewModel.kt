@@ -88,7 +88,14 @@ class RouteViewModel @Inject constructor(
     private val routeWeather: fr.roadly.core.navigation.RouteWeatherProvider? = null,
     /** Lieux à proximité (parkings autour de la destination) ; null (tests existants) = action absente. */
     private val nearbyPoi: fr.roadly.core.geocoding.NearbyPoiProvider? = null,
+    private val prepared: fr.roadly.core.navigation.PreparedRoute? = null,
 ) : ViewModel() {
+    suspend fun prepareOffline(id: String): Boolean {
+        val content = computed.value as? RouteUiState.Content ?: return false
+        if (content.stops.isNotEmpty() || id.startsWith("offline-") || computedScooter != null) return false
+        val route = content.options.firstOrNull { it.route.id == id }?.route ?: return false
+        return prepared?.store(route, computedWith, computedVehicle, destination) == true
+    }
     val previewBuildings = prefs.map3dEnabled
 
     // Arguments lus par nom de champ de RouteRoute : c'est ce que fait toRoute(), mais sans
@@ -188,7 +195,20 @@ class RouteViewModel @Inject constructor(
                         val co2 = options.mapNotNull { opt -> fr.roadly.core.routing.TripCo2.kg(opt.route, v)?.let { opt.route.id to it } }.toMap()
                         computed.value = RouteUiState.Content(o, destName, options, activeId.value!!, saved != null, effectiveDepart, a, p, s, co2Kg = co2)
                     }
-                    is Outcome.Failure -> computed.value = RouteUiState.Error(r.error)
+                    is Outcome.Failure -> {
+                        val down = r.error == AppError.Network || r.error == AppError.Timeout || r.error is AppError.ProviderUnavailable
+                        val savedRoute = if (down && s.isEmpty() && a == null && plannedAtOpen == null)
+                            prepared?.find(o, destination, p, v) else null
+                        if (savedRoute == null) computed.value = RouteUiState.Error(r.error)
+                        else {
+                            cancelImmediateStart()
+                            computedWith = p
+                            computedVehicle = v
+                            activeId.value = savedRoute.route.id
+                            computed.value = RouteUiState.Content(o, destName, listOf(savedRoute), savedRoute.route.id,
+                                saved != null, System.currentTimeMillis(), preferences = p)
+                        }
+                    }
                 }
             }
         }

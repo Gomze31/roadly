@@ -46,6 +46,7 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
     private val phoneReceiver: (String) -> Unit = { uri ->
         handleIntent(Intent(CarContext.ACTION_NAVIGATE, android.net.Uri.parse(uri)), fromPhone = true)
     }
+    private var simple = false
     private var publisher: CarTripPublisher? = null
     private var lastNav: NavigationState? = null
     private var lastFree: FreeDriveState? = null
@@ -69,7 +70,7 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
             // position et la carte de la voiture reste figée (constaté sur le HONOR, demande « inactive »).
             override fun onStart(owner: LifecycleOwner) {
                 // Après un changement d’écran, renvoyer aussi une manœuvre inchangée.
-                if (returning) (deps.navigation.state.value as? NavigationState.Guiding)?.let { publisher?.update(it, force = true) }
+                if (returning) (deps.navigation.state.value as? NavigationState.Guiding)?.let { publish(it, force = true) }
                 returning = false
                 deps.carScreen.bindNavigation(phoneReceiver)
                 deps.carScreen.set(true)
@@ -81,14 +82,16 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
             private var returning = false
             override fun onStop(owner: LifecycleOwner) {
                 returning = true
-                deps.carScreen.unbindNavigation(phoneReceiver)
-                deps.carScreen.set(false)
-                deps.location.setCarDisplayActive(false)
+                if (deps.carScreen.unbindNavigation(phoneReceiver)) {
+                    deps.carScreen.set(false)
+                    deps.location.setCarDisplayActive(false)
+                }
             }
             override fun onDestroy(owner: LifecycleOwner) {
-                deps.carScreen.unbindNavigation(phoneReceiver)
-                deps.carScreen.set(false)
-                deps.location.setCarDisplayActive(false)
+                if (deps.carScreen.unbindNavigation(phoneReceiver)) {
+                    deps.carScreen.set(false)
+                    deps.location.setCarDisplayActive(false)
+                }
                 endNavigation()
                 renderer.release()
             }
@@ -119,6 +122,18 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
         lifecycleScope.launch(Dispatchers.Main) {
             deps.prefs.map3dEnabled.collect(renderer::setBuildings)
         }
+        lifecycleScope.launch(Dispatchers.Main) {
+            deps.prefs.drivePalette(true).distinctUntilChanged().collect(renderer::setPalette)
+        }
+        lifecycleScope.launch(Dispatchers.Main) {
+            deps.prefs.fordCompact.distinctUntilChanged().collect { value ->
+                if (simple != value) {
+                    simple = value
+                    (deps.navigation.state.value as? NavigationState.Guiding)?.let { publish(it, force = true) }
+                }
+            }
+        }
+        lifecycleScope.launch(Dispatchers.Main) { deps.prefs.suvMarker.collect(renderer::setSuv) }
         val home = CarHomeScreen(carContext, deps, renderer)
         handleIntent(intent)
         return home
@@ -160,13 +175,13 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
         }
     }
 
-    private fun publish(state: NavigationState.Guiding) {
+    private fun publish(state: NavigationState.Guiding, force: Boolean = false) {
         try {
             if (publisher == null) {
                 navigationManager.navigationStarted()
                 publisher = CarTripPublisher(carContext, deps, navigationManager)
             }
-            publisher?.update(state)
+            publisher?.update(state, force, simple)
         } catch (_: androidx.car.app.HostException) {
             deps.carScreen.report(fr.roadly.core.navigation.CarDirections.INTERRUPTED)
         } catch (_: IllegalStateException) {

@@ -11,6 +11,7 @@ import android.location.LocationListener
 import com.google.android.gms.common.GoogleApiAvailabilityLight
 import com.google.android.gms.common.ConnectionResult
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.emitAll
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.FusedLocationProviderClient
@@ -83,7 +84,11 @@ class FusedLocationRepository internal constructor(
         private set
 
     override val fixes: Flow<LocationFix> = combine(mode, guidance, car, _permission, replay.active) { m, g, c, p, replaying -> if (replaying) null else effectiveMode(m, g, p, c) }
-        .flatMapLatest { m -> if (m == null) replay.fixes else if (m == LocationMode.OFF) emptyFlow() else updates(m) }
+        .flatMapLatest { m -> if (m == null) replay.fixes else if (m == LocationMode.OFF) emptyFlow() else updates(m).filter { fix ->
+            // Le cache Fused peut arriver après le premier point direct, y compris au retour USB.
+            val stamp = fix.elapsedRealtimeMs
+            stamp == null || (!guidance.value && !car.value) || freshLocation(stamp, android.os.SystemClock.elapsedRealtime(), lastKnown?.elapsedRealtimeMs)
+        } }
         .onEach { lastKnown = it }
         .shareIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000), replay = 1)
 
@@ -205,3 +210,6 @@ internal fun nextPermissionState(current: LocationPermissionState, fresh: Locati
     current == LocationPermissionState.DENIED_FOREVER -> current
     else -> fresh
 }
+
+internal fun freshLocation(stamp: Long, now: Long, previous: Long?): Boolean =
+    stamp > 0 && stamp <= now && now - stamp <= 15_000 && (previous == null || stamp > previous || previous > now)

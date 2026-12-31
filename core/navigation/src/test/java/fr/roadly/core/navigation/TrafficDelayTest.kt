@@ -22,6 +22,17 @@ class TrafficDelayTest {
         assertEquals(TrafficDelay(), estimateTraffic(tracker, listOf(s.copy(kmh = 0.0)), 0.0, 0))
     }
 
+    @Test fun trendUsesMatchingSectionsOnlyAndNeverChangesDelay() {
+        val s = SpeedSection(200.0, tracker.totalGeometryM, 8.0, 120000)
+        val old = mapOf((s.fromM to s.toM) to s.copy(atMs = 0, kmh = 70.0))
+        val current = estimateTraffic(tracker, listOf(s), 0.0, 120000)
+        val trend = estimateTraffic(tracker, listOf(s), 0.0, 120000, old)
+        assertEquals(current.seconds, trend.seconds)
+        assertNull(current.sections.single().projectedKmh)
+        assertEquals(6, trend.sections.single().projectedKmh)
+        assertNull(estimateTraffic(tracker, listOf(s), 0.0, 360000, old).sections.single().projectedKmh)
+    }
+
     @Test fun `minimum benefit and toll guard`() {
         assertNull(detourGain(500.0, 321.0, false))
         assertNull(detourGain(7200.0, 6990.0, false))

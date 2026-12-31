@@ -38,6 +38,17 @@ class DataStoreUserPreferencesRepositoryTest {
     private val store = InMemoryPreferencesDataStore()
     private val repo = DataStoreUserPreferencesRepository(store)
 
+    @Test fun separateCarAndPhoneSettings() = runTest {
+        repo.setDrivePalette(true, DrivePalette.CARBON)
+        repo.setDrivePalette(false, DrivePalette.ARCTIC)
+        repo.setFordCompact(true)
+        repo.setSuvMarker(true)
+        val reopened = DataStoreUserPreferencesRepository(store)
+        assertEquals(DrivePalette.CARBON, reopened.drivePalette(true).first())
+        assertEquals(DrivePalette.ARCTIC, reopened.drivePalette(false).first())
+        check(reopened.fordCompact.first() && reopened.suvMarker.first())
+    }
+
     @Test fun `guidance defaults`() = runTest {
         assertEquals(RoutePreferences(), repo.routePreferences.first())
         assertEquals(GuidanceDefaults.VOICE_ENABLED, repo.voiceEnabled.first())

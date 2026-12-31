@@ -44,6 +44,38 @@ class CarSessionTest {
 
     private fun world(permission: LocationPermissionState = LocationPermissionState.GRANTED) = CarTestWorld(permission).also { world = it }
 
+    @Test fun fordCompactResendsOneLightweightStep() {
+        val w = world()
+        w.session()
+        w.startGuidance()
+        val normal = w.nav.tripsSent.last()
+        w.prefs.fordCompact.value = true
+        w.idle()
+        val simple = w.nav.tripsSent.last()
+        assertEquals(1, simple.steps.size)
+        assertNull(simple.steps.single().maneuver?.icon)
+        assertEquals(normal.steps.first().maneuver?.type, simple.steps.single().maneuver?.type)
+        assertEquals(normal.stepTravelEstimates.first().remainingDistance, simple.stepTravelEstimates.first().remainingDistance)
+        w.prefs.fordCompact.value = false
+        w.idle()
+        assertEquals(normal.steps, w.nav.tripsSent.last().steps)
+        assertEquals(1, w.nav.navigationStartedCount)
+    }
+
+    @Test fun delayedDisconnectDoesNotUnbindTheNewCar() {
+        val link = fr.roadly.core.navigation.CarScreenPresence()
+        val old: (String) -> Unit = { error("ancienne session") }
+        var deliveries = 0
+        val current: (String) -> Unit = { deliveries++ }
+        link.bindNavigation(old)
+        link.set(true)
+        link.bindNavigation(current)
+        assertFalse(link.unbindNavigation(old))
+        assertTrue(link.handOff(CarContext.ACTION_NAVIGATE, "geo:43,1"))
+        assertEquals(1, deliveries)
+        assertTrue(link.unbindNavigation(current))
+    }
+
     @After fun tearDown() { world?.close() }
 
     private fun CarTestWorld.session(

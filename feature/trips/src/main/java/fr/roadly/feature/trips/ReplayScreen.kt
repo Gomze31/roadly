@@ -92,19 +92,33 @@ fun ReplayScreen(isDark: Boolean, onBack: () -> Unit, onNavigateTo: (Place) -> U
     }
     val missing by vm.missing.collectAsStateWithLifecycle()
     val trip = state.trip
-    LaunchedEffect(trip?.id) {
+    var cinema by remember(trip?.id) { mutableStateOf(false) }
+    LaunchedEffect(cinema, isDark) {
+        map.setBuildings3d(cinema, if (isDark) "#203552" else "#D9DCE1")
+        map.setUserVehicleIcon(cinema)
+    }
+    LaunchedEffect(trip?.id, cinema) {
         if (trip != null && trip.points.size >= 2) {
             // Le tracé enregistré est présenté comme un itinéraire (couche existante), sans manœuvres.
             val geometry = trip.points.map { it.point }
             val route = Route("replay-${trip.id}", RouteCosting.FASTEST, trip.distanceM, trip.durationS.toDouble(), geometry, listOf(Maneuver(ManeuverType.DEPART, "", null, trip.distanceM, trip.durationS.toDouble(), 0, null)), false, "local")
             map.setRoutes(listOf(route), route.id)
             map.setMarkers(listOf(Place("replay-end", trip.destinationName, null, geometry.last(), PlaceKind.POI, "local")))
-            with(density) { map.fitBounds(geometry, 40.dp.roundToPx(), 140.dp.roundToPx(), 40.dp.roundToPx(), 300.dp.roundToPx()) }
+            if (!cinema) with(density) { map.fitBounds(geometry, 40.dp.roundToPx(), 140.dp.roundToPx(), 40.dp.roundToPx(), 300.dp.roundToPx()) }
         }
     }
     val frame = state.frame
     // Relecture : positions rapprochées, le marqueur suit chaque image sans glisser.
-    LaunchedEffect(frame) { if (frame != null) map.setUserLocation(LocationFix(frame.point, frame.bearingDeg, null, 5f, 0L), animateMs = 0L) }
+    LaunchedEffect(frame, cinema) {
+        if (frame == null) return@LaunchedEffect
+        val fix = LocationFix(frame.point, frame.bearingDeg, null, 5f, 0L)
+        map.setUserLocation(fix, animateMs = 0L)
+        if (cinema) {
+            val speed = (frame.speedKmh ?: 0.0).coerceIn(0.0, 130.0)
+            map.moveTo(frame.point, zoom = 17.4 - speed / 70, bearing = frame.bearingDeg?.toDouble() ?: 0.0,
+                animate = false, tilt = 48.0 + speed / 13)
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         if (state.styleUrl.isNotEmpty()) RoadlyMap(styleUrl = state.styleUrl, controller = map, modifier = Modifier.fillMaxSize())
@@ -130,6 +144,8 @@ fun ReplayScreen(isDark: Boolean, onBack: () -> Unit, onNavigateTo: (Place) -> U
                         StatTile(Formatters.distance(trip.distanceM), stringResource(R.string.replay_distance), align = Alignment.End)
                     }
                     if (total > 0 && trip.points.size >= 2) {
+                        GlassChip(if (cinema) "Suivi 3D" else "Vue d’ensemble · Activer la 3D",
+                            onClick = { cinema = !cinema }, selected = cinema, compact = false)
                         Slider(
                             modifier = Modifier.semantics { stateDescription = clock(state.elapsedMs) + " / " + clock(total) },
                             value = state.elapsedMs.toFloat(), onValueChange = { vm.seek(it.toLong()) }, valueRange = 0f..total.coerceAtLeast(1L).toFloat(),

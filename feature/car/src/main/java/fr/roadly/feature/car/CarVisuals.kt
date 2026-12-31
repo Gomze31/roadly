@@ -107,6 +107,10 @@ internal object CarVisuals {
                 else -> DIM
             }
             // Aucune flèche inventée : une voie sans direction reste vide (l'appelant n'envoie pas un tel bloc, voir CarLanes.displayable).
+            if (CarLanes.recommended(lane, anyActive)) {
+                val stripe = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = 0xff62f6d8.toInt() }
+                c.drawRoundRect(left + 5f, LANE_H - 8f, left + LANE_W - 5f, LANE_H - 2f, 3f, 3f, stripe)
+            }
             for (d in lane.directions) drawLaneArrow(c, left + LANE_W / 2f, d, color)
         }
         icon(bmp)

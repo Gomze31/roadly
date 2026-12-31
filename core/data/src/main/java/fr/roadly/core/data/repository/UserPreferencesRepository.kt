@@ -19,6 +19,14 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
+enum class DrivePalette(val label: String, val day: String, val night: String, val shadow: String, val buildings: String) {
+    DEFAULT("Roadly", "#0058CA", "#55F2CE", "#073654", "#203552"),
+    MIDNIGHT("Midnight", "#0744CD", "#41CFFF", "#031840", "#101E38"),
+    ARCTIC("Arctic", "#006E96", "#CBF4FF", "#123554", "#334963"),
+    AURORA("Aurora", "#007354", "#66FFC2", "#073F40", "#173842"),
+    CARBON("Carbon", "#B53F00", "#FFAA57", "#382317", "#31333B"),
+}
+
 enum class ThemeMode { SYSTEM, LIGHT, DARK, AUTO_SOLAR, AMOLED }
 
 /** Valeurs par défaut et bornes des réglages de guidage (spec Phase 2 §2 et §6). */
@@ -130,6 +138,12 @@ interface UserPreferencesRepository {
     val probationaryLicence: Flow<Boolean> get() = kotlinx.coroutines.flow.flowOf(false)
     suspend fun setProbationaryLicence(value: Boolean) = Unit
     /** E2 « Bâtiments 3D » (ex-« Carte 3D en guidage ») : bâtiments extrudés en vue 3D. */
+    val fordCompact: Flow<Boolean>
+    suspend fun setFordCompact(value: Boolean)
+    val suvMarker: Flow<Boolean>
+    suspend fun setSuvMarker(value: Boolean)
+    fun drivePalette(car: Boolean): Flow<DrivePalette>
+    suspend fun setDrivePalette(car: Boolean, value: DrivePalette)
     val map3dEnabled: Flow<Boolean>
     suspend fun setMap3dEnabled(value: Boolean)
     /** Vue 3D des carrefours (sorties, bifurcations, ronds-points) pendant le guidage. */
@@ -207,6 +221,19 @@ class DataStoreUserPreferencesRepository @Inject constructor(private val store: 
     private val kProbationary = booleanPreferencesKey("licence.probationary")
     private val kImmediateDeparture = booleanPreferencesKey("route.immediate.departure")
     private val kPreferShortest = booleanPreferencesKey("route.prefer.shortest")
+    private val kFord = booleanPreferencesKey("car.fordCompact")
+    private val kSuv = booleanPreferencesKey("map.suvMarker")
+    override val fordCompact = store.data.map { it[kFord] == true }
+    override suspend fun setFordCompact(value: Boolean) { store.edit { it[kFord] = value } }
+    override val suvMarker = store.data.map { it[kSuv] == true }
+    override suspend fun setSuvMarker(value: Boolean) { store.edit { it[kSuv] = value } }
+    private fun paletteKey(car: Boolean) = stringPreferencesKey(if (car) "map.car.palette" else "map.phone.palette")
+    override fun drivePalette(car: Boolean) = store.data.map { p ->
+        DrivePalette.entries.find { it.name == p[paletteKey(car)] } ?: DrivePalette.DEFAULT
+    }
+    override suspend fun setDrivePalette(car: Boolean, value: DrivePalette) {
+        store.edit { it[paletteKey(car)] = value.name }
+    }
     private val kMap3d = booleanPreferencesKey("map.3d")
     private val kJunction3d = booleanPreferencesKey("map.junction3d")
     private val kSimulateDrive = booleanPreferencesKey("test.simulateDrive")

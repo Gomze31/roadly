@@ -25,7 +25,7 @@ internal class CarTripPublisher(
     private var lastSentAt: Long? = null
 
     /** Résumé pour le combiné et les notifications de l’hôte. */
-    fun update(g: NavigationState.Guiding, force: Boolean = false) {
+    fun update(g: NavigationState.Guiding, force: Boolean = false, simple: Boolean = false) {
         val model = CarGuidanceMapper.map(g)
         // Même étape, mêmes textes, même minute d'arrivée : l'hôte a déjà ce résumé (l'état est émis à chaque position).
         val key = CarGuidanceMapper.tripKey(g.route.id, g.progress.nextManeuverIndex, model, deps.guidance.destinationName)
@@ -74,10 +74,10 @@ internal class CarTripPublisher(
                 needsStart = false
             }
             val trip = try {
-                buildTrip(compact).also(navigationManager::updateTrip)
+                buildTrip(compact || simple).also(navigationManager::updateTrip)
             } catch (e: IllegalArgumentException) {
                 // Refus de sérialisation des images ou des voies. Conserver le type, la rue et la distance.
-                if (compact) throw e
+                if (compact || simple) throw e
                 compact = true
                 buildTrip(true).also(navigationManager::updateTrip)
             }

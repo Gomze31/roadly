@@ -189,7 +189,12 @@ private fun NavigationContent(
     BackHandler { vm.stop() }
 
     LaunchedEffect(isDark) { vm.setDarkTheme(isDark) }
-    LaunchedEffect(c.routeActive, c.routeInactive, c.routeCasing) { map.setRouteColors(c.routeActive.toHex(), c.routeInactive.toHex(), c.routeCasing.toHex()) }
+    val palette by vm.palette.collectAsStateWithLifecycle()
+    LaunchedEffect(map, palette, c.routeActive, c.routeInactive, c.routeCasing, c.isDark) {
+        if (palette == fr.roadly.core.data.repository.DrivePalette.DEFAULT)
+            map.setRouteColors(c.routeActive.toHex(), c.routeInactive.toHex(), c.routeCasing.toHex())
+        else map.setRouteColors(if (c.isDark) palette.night else palette.day, c.routeInactive.toHex(), if (c.isDark) palette.shadow else "#FFFFFF")
+    }
     LaunchedEffect(state.phase) { if (state.phase == NavigationPhase.IDLE) onExit() }
     val route = state.route
     TrafficOverlay(vm, map, route)
@@ -297,7 +302,8 @@ private fun NavigationContent(
                         path.lastOrNull()?.takeIf { path.zipWithNext().sumOf { (a,b) -> a.distanceTo(b) } >= hazard.distanceM - 1 }
                     }.toList()
             }
-            RoadIndicator(map, isDark, tip, lights)
+            val suv by vm.suvMarker.collectAsStateWithLifecycle()
+            RoadIndicator(map, isDark, tip, lights, suv, progress?.snapped)
         }
         androidx.compose.runtime.CompositionLocalProvider(LocalImmersion provides immersive) {
             if (landscape) {
@@ -599,6 +605,7 @@ private fun BottomBlock(state: NavigationUiState, vm: NavigationViewModel, onCha
                             horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
                             verticalAlignment = Alignment.CenterVertically) { controls() }
                     } else {
+                        var journeyOpen by remember(state.route?.id) { mutableStateOf(false) }
                         val scan by vm.stationScan.collectAsStateWithLifecycle()
                         val station = scan?.let { result ->
                             result.nearest(state.route?.id, state.progress?.distanceAlongM ?: -1.0, System.currentTimeMillis())?.let { (st, meters) ->
@@ -609,9 +616,12 @@ private fun BottomBlock(state: NavigationUiState, vm: NavigationViewModel, onCha
                             }
                         }
                         AnimatedVisibility(horizonVisible(state, landscape, expanded, station != null), modifier = Modifier.weight(1f)) {
+                            val events = horizonItems(state) + listOfNotNull(station)
+                            if (journeyOpen) JourneySheet(vm, state, events) { journeyOpen = false }
                             HorizonStrip(
+                                modifier = Modifier.clickable(onClickLabel = "Voir les étapes du trajet") { journeyOpen = true },
                                 // Les dangers gardent la priorité dans le titre. Les icônes sont positionnées par distance.
-                                items = horizonItems(state) + listOfNotNull(station), title = stringResource(R.string.nav_horizon_title),
+                                items = events, title = stringResource(R.string.nav_horizon_title),
                                 // Zone de danger en cours de traversée (Radar Intelligence) : le ruban le dit en tête, en rouge.
                                 alert = if (state.radar?.inside == true) stringResource(R.string.nav_vigilance_active) else null,
                             )

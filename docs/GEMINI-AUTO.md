@@ -70,3 +70,13 @@ Le résultat attendu est MainActivity dans les deux cas. En essai local, le guid
 À l’arrêt dans la Ford, comparer un départ manuel et un départ demandé au volant vers la même adresse. Garder la même connexion et le même écran du combiné que pour Sillaxe. Dans Réglages → Android Auto, relever le résultat de la commande et les compteurs d’envois et d’interruptions. Ils restent en mémoire jusqu’à la prochaine session ou la fermeture du processus, sans adresse. Un envoi compte un appel revenu sans exception, pas une confirmation de rendu par SYNC. Le micro du système, le bouton du volant et l’afficheur Ford restent à tester sur le véhicule.
 
 Références Google [déclaration des commandes](https://developer.android.com/develop/devices/assistant/intents-assistant-nav-app) et [guidage Android Auto](https://developer.android.com/training/cars/apps/navigation).
+
+## Essai comparatif sur EcoSport 2018
+
+À l’arrêt, lancer le guidage vers une adresse publique et regarder les envois dans Réglages → Android Auto. Si des envois sont comptabilisés sans flèche au combiné, essayer **Ford EcoSport · SYNC → Indications simplifiées**. Le guidage actif est réémis immédiatement avec la manœuvre principale, sa distance, sa rue et son heure estimée. Les images et les voies sont retirées du résumé du combiné. La carte et les instructions de l’écran central restent disponibles. Désactiver l’option pour revenir au format complet.
+
+Comparer sur le même trajet les deux réglages, puis débrancher et rebrancher à l’arrêt. Relever les compteurs avant chaque déconnexion. Une surface secondaire absente ne permet pas de conclure à l’absence de flèches. L’hôte reste responsable de l’affichage. Ce profil est expérimental et ne reprogramme aucun module Ford.
+
+Les commandes « Quelle voie prendre ? », « Suis-je en avance ? », « Ajoute une boulangerie sur ma route », « Trouve-moi une station-service sur mon trajet » et « Parking à l’arrivée » utilisent le micro interne de Roadly. La recherche suggère un lieu près du trajet ou de la destination. Dire « Confirme l’étape » dans les 45 secondes pour l’ajouter. Une nouvelle commande, un changement de trajet ou le dépassement du lieu invalide la proposition. Les services de recherche ne garantissent ni le côté de chaussée ni l’ouverture. Gemini choisit les instructions qu’il transmet aux applications de navigation.
+
+L’option OBD2 se teste moteur à l’arrêt ou véhicule immobilisé selon les consignes du fabricant de l’adaptateur. Sélectionner uniquement un adaptateur ELM327 Bluetooth classique déjà associé. Deux demandes de lecture sont émises, régime et température, puis la connexion est fermée. Les adaptateurs BLE et les commandes de maintenance ne sont pas pris en charge.
