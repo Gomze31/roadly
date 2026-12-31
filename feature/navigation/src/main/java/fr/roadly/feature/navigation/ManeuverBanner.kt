@@ -14,6 +14,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.background
@@ -80,86 +83,101 @@ fun ManeuverBanner(
     /** Position inconnue ou en recalcul : la distance est le dernier chiffre connu, elle est montrée estompée plutôt qu'affirmée. */
     distanceUncertain: Boolean = false,
 ) {
-    val c = LocalRoadlyColors.current
-    val street = bannerStreet(banner, roundabout)
-    // La barre glisse entre deux positions (1 Hz) ; lue au dessin seulement.
-    val fill by animateFloatAsState(urgency.coerceIn(0f, 1f), tween(900, easing = LinearEasing), label = "bannerUrgency")
-    val track = c.textSecondary.copy(alpha = 0.22f)
-    val bar = c.routeActive
-    GlassPanel(
-        modifier.testTag(BANNER_TAG).defaultMinSize(minHeight = RoadlySpacing.touchTargetDriving)
-            .drawWithContent {
-                drawContent()
-                if (fill > 0.001f) {
-                    val h = 4.dp.toPx()
-                    val inset = 14.dp.toPx()
-                    val y = size.height - h - 5.dp.toPx()
-                    val w = size.width - 2 * inset
-                    drawRoundRect(track, Offset(inset, y), Size(w, h), CornerRadius(h / 2))
-                    drawRoundRect(bar, Offset(inset, y), Size(w * fill, h), CornerRadius(h / 2))
-                }
-            },
-        contentPadding = 12.dp, onClick = onClick,
-        onClickLabel = stringResource(R.string.nav_preview_title), role = Role.Button,
-    ) {
-        val s = LocalUiScale.current
-        // Barre d'urgence dessinée au bas du panneau : le contenu lui laisse sa place.
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp).padding(bottom = if (urgency > 0f) 8.dp else 0.dp)) {
-            // Pictogramme posé sur le panneau, en couleur de marque (référence visuelle), sans tuile.
-            Box(Modifier.size(58.dp * s), contentAlignment = Alignment.Center) {
-                if (roundabout != null) {
-                    RoundaboutManeuverView(roundabout, banner.roundaboutExit ?: roundabout.exitNumber, compact = true)
-                } else {
-                    Icon(banner.type.icon(), contentDescription = null, tint = c.brand, modifier = Modifier.size(50.dp * s))
-                }
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(banner.distanceText, style = NavDigits.copy(fontSize = 34.sp * s, lineHeight = 38.sp * s, textAlign = TextAlign.Start), color = if (distanceUncertain) c.textSecondary.copy(alpha = 0.6f) else c.brand, maxLines = 1)
-                    // Numéro de sortie en pastille de panneau, à côté de la distance (référence visuelle) ; lu « Sortie 7 » par TalkBack.
-                    val exitBadge = banner.exitNumber?.takeUnless { signShownBelow }
-                    if (exitBadge != null) {
-                        val exitDescription = stringResource(R.string.nav_exit_number, exitBadge)
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            exitBadge, style = NavDigits.copy(fontSize = 20.sp * s, lineHeight = 24.sp * s), color = if (c.isDark) EXIT_BADGE_INK else Color.White, maxLines = 1,
-                            // Blanche sur les panneaux de nuit ; de jour le panneau est déjà blanc, la pastille s'inverse.
-                            modifier = Modifier.background(if (c.isDark) Color.White else EXIT_BADGE_INK, RoundedCornerShape(8.dp)).padding(horizontal = 9.dp, vertical = 2.dp)
-                                .semantics { contentDescription = exitDescription },
-                        )
+    val immersive = LocalImmersion.current
+    val c = if (immersive) fr.roadly.core.designsystem.theme.RoadlyColors.Night.copy(
+        glass = Color(0xF40A1C33), brand = Color(0xFF67F5DA), glassBorder = Color(0x685CA3B9)
+    ) else LocalRoadlyColors.current
+    androidx.compose.runtime.CompositionLocalProvider(LocalRoadlyColors provides c) {
+        val street = bannerStreet(banner, roundabout)
+        // La barre glisse entre deux positions (1 Hz) ; lue au dessin seulement.
+        val fill by animateFloatAsState(urgency.coerceIn(0f, 1f), tween(900, easing = LinearEasing), label = "bannerUrgency")
+        val track = c.textSecondary.copy(alpha = 0.22f)
+        val bar = c.routeActive
+        GlassPanel(
+            modifier.testTag(BANNER_TAG).defaultMinSize(minHeight = RoadlySpacing.touchTargetDriving)
+                .drawWithContent {
+                    drawContent()
+                    if (!immersive && fill > 0.001f) {
+                        val h = 4.dp.toPx()
+                        val inset = 14.dp.toPx()
+                        val y = size.height - h - 5.dp.toPx()
+                        val w = size.width - 2 * inset
+                        drawRoundRect(track, Offset(inset, y), Size(w, h), CornerRadius(h / 2))
+                        drawRoundRect(bar, Offset(inset, y), Size(w * fill, h), CornerRadius(h / 2))
                     }
-                    // Repère « au feu » (feu OSM au point de manœuvre), comme les directions par repère de Google Maps.
-                    if (banner.atTrafficLight) {
-                        Spacer(Modifier.width(10.dp))
-                        Row(
-                            Modifier.background(c.success.copy(alpha = 0.16f), RoadlyShapes.Pill).padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(Icons.Default.Traffic, contentDescription = null, tint = c.success, modifier = Modifier.size(18.dp * s))
-                            Spacer(Modifier.width(4.dp))
-                            Text(stringResource(R.string.nav_at_light), style = MaterialTheme.typography.labelLarge, color = c.success, maxLines = 1)
+                },
+            contentPadding = 12.dp, onClick = onClick,
+            onClickLabel = stringResource(R.string.nav_preview_title), role = Role.Button,
+        ) {
+            val s = LocalUiScale.current
+            // Barre d'urgence dessinée au bas du panneau : le contenu lui laisse sa place.
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp).padding(bottom = if (!immersive && urgency > 0f) 8.dp else 0.dp)) {
+                // Pictogramme posé sur le panneau, en couleur de marque (référence visuelle), sans tuile.
+                Box(Modifier.size(58.dp * s).drawWithContent {
+                    if (immersive && roundabout == null) {
+                        val r = size.minDimension / 2
+                        drawCircle(Brush.radialGradient(listOf(Color(0xFF144962), Color(0xFF102E4C)), radius = r))
+                        val edge = 2.dp.toPx()
+                        drawCircle(Color(0xFF356074), r - edge, style = Stroke(edge))
+                        if (fill > 0f) drawArc(c.brand, -90f, fill * 360f, false, Offset(edge, edge),
+                            Size(size.width - 2 * edge, size.height - 2 * edge), style = Stroke(edge * 1.65f, cap = StrokeCap.Round))
+                    }
+                    drawContent()
+                }, contentAlignment = Alignment.Center) {
+                    if (roundabout != null) {
+                        RoundaboutManeuverView(roundabout, banner.roundaboutExit ?: roundabout.exitNumber, compact = true)
+                    } else {
+                        Icon(banner.type.icon(), contentDescription = null, tint = c.brand, modifier = Modifier.size((if (immersive) 40.dp else 50.dp) * s))
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(banner.distanceText, style = NavDigits.copy(fontSize = 34.sp * s, lineHeight = 38.sp * s, textAlign = TextAlign.Start), color = if (distanceUncertain) c.textSecondary.copy(alpha = 0.6f) else if (immersive) Color.White else c.brand, maxLines = 1)
+                        // Numéro de sortie en pastille de panneau, à côté de la distance (référence visuelle) ; lu « Sortie 7 » par TalkBack.
+                        val exitBadge = banner.exitNumber?.takeUnless { signShownBelow }
+                        if (exitBadge != null) {
+                            val exitDescription = stringResource(R.string.nav_exit_number, exitBadge)
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                exitBadge, style = NavDigits.copy(fontSize = 20.sp * s, lineHeight = 24.sp * s), color = if (c.isDark) EXIT_BADGE_INK else Color.White, maxLines = 1,
+                                // Blanche sur les panneaux de nuit ; de jour le panneau est déjà blanc, la pastille s'inverse.
+                                modifier = Modifier.background(if (c.isDark) Color.White else EXIT_BADGE_INK, RoundedCornerShape(8.dp)).padding(horizontal = 9.dp, vertical = 2.dp)
+                                    .semantics { contentDescription = exitDescription },
+                            )
+                        }
+                        // Repère « au feu » (feu OSM au point de manœuvre), comme les directions par repère de Google Maps.
+                        if (banner.atTrafficLight) {
+                            Spacer(Modifier.width(10.dp))
+                            Row(
+                                Modifier.background(c.success.copy(alpha = 0.16f), RoadlyShapes.Pill).padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(Icons.Default.Traffic, contentDescription = null, tint = c.success, modifier = Modifier.size(18.dp * s))
+                                Spacer(Modifier.width(4.dp))
+                                Text(stringResource(R.string.nav_at_light), style = MaterialTheme.typography.labelLarge, color = c.success, maxLines = 1)
+                            }
                         }
                     }
-                }
-                // Ligne principale : « 2e sortie · rue » (la sortie numérotée est en pastille près de la distance), en gras ;
-                // l'instruction complète si rien d'autre.
-                val exit = if (signShownBelow) null else exitLabel(banner)
-                val mainLine = listOfNotNull(exit, street).joinToString(" · ").ifEmpty { null }
-                if (mainLine != null) {
-                    Text(
-                        mainLine, style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp * s, lineHeight = 23.sp * s), color = c.textPrimary,
-                        maxLines = if (expanded) 2 else 1, overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                // Direction de sortie visible, bandeau replié ou non (spec §3) ; à l'approche, le panneau D3 la reprend.
-                if (!signShownBelow) {
-                    banner.exitToward?.let {
-                        Text(stringResource(R.string.nav_exit_toward, it), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // Ligne principale : « 2e sortie · rue » (la sortie numérotée est en pastille près de la distance), en gras ;
+                    // l'instruction complète si rien d'autre.
+                    val exit = if (signShownBelow) null else exitLabel(banner)
+                    val mainLine = listOfNotNull(exit, street).joinToString(" · ").ifEmpty { null }
+                    if (mainLine != null) {
+                        Text(
+                            mainLine, style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp * s, lineHeight = 23.sp * s), color = c.textPrimary,
+                            maxLines = if (expanded) 2 else 1, overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                }
-                AnimatedVisibility(expanded && mainLine == null && !signShownBelow) {
-                    Text(banner.instruction, style = MaterialTheme.typography.titleMedium, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    // Direction de sortie visible, bandeau replié ou non (spec §3) ; à l'approche, le panneau D3 la reprend.
+                    if (!signShownBelow) {
+                        banner.exitToward?.let {
+                            Text(stringResource(R.string.nav_exit_toward, it), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    AnimatedVisibility(expanded && mainLine == null && !signShownBelow) {
+                        Text(banner.instruction, style = MaterialTheme.typography.titleMedium, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }

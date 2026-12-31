@@ -78,7 +78,7 @@ enum class CameraMode { FREE, CENTERED, FOLLOW }
  * Pont entre l'état Compose et la MapLibreMap. Toutes les commandes reçues avant que le style soit prêt
  * sont mémorisées et rejouées (`replayState`), y compris après un changement de style clair/sombre.
  */
-class MapController(internal val context: Context, private val routePreview: Boolean = false) {
+class MapController(internal val context: Context, private val routePreview: Boolean = false, private val guidance: Boolean = false) {
     private val sweep = if (routePreview) RouteSweep() else null
     private var sweepPending = false
 
@@ -129,6 +129,8 @@ class MapController(internal val context: Context, private val routePreview: Boo
 
     /** C1 : animation en cours du marqueur, et pose affichée (point de départ de la prochaine animation). */
     private var markerAnimator: ValueAnimator? = null
+    private var aheadJson = """{ "type":"FeatureCollection","features":[] }"""
+    private var customMarker = false
     private var shownPose: MarkerPose? = null
     /** C3 : écritures du marqueur animé calées sur le plafond de rendu de la carte (voir [setMaximumFps]). */
     private val markerGate = FrameGate(FrameGate.intervalFor(MapRendering.MAX_FPS))
@@ -291,6 +293,18 @@ class MapController(internal val context: Context, private val routePreview: Boo
         if (routePreview) style.addLayer(LineLayer(MapIds.LYR_PREVIEW, MapIds.SRC_ROUTES).withProperties(
             lineWidth(3.2f * s), lineOpacity(0f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
         ).withFilter(eq(get("active"), literal(true))))
+        if (guidance) {
+            style.addSource(GeoJsonSource("roadly-ahead", org.maplibre.android.style.sources.GeoJsonOptions().withLineMetrics(true)))
+            style.addLayer(LineLayer("roadly-beam", "roadly-ahead").withProperties(
+                lineWidth(3.2f * s), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
+                org.maplibre.android.style.layers.PropertyFactory.lineGradient(Expression.interpolate(
+                    Expression.linear(), Expression.lineProgress(),
+                    stop(0, Expression.rgba(255, 255, 255, 1)),
+                    stop(0.38, Expression.rgba(82, 245, 255, 0.94)),
+                    stop(1, Expression.rgba(82, 245, 255, 0)),
+                )),
+            ))
+        }
         style.addLayer(LineLayer(MapIds.LYR_FLOW, MapIds.SRC_FLOW).withProperties(
             lineColor(toColor(get("color"))), lineWidth(6f * s), lineCap(Property.LINE_CAP_BUTT), lineJoin(Property.LINE_JOIN_ROUND),
         ))
@@ -376,6 +390,7 @@ class MapController(internal val context: Context, private val routePreview: Boo
             style.getSourceAs<GeoJsonSource>(MapIds.SRC_USER)?.setGeoJson(PointFeatureBuilder.user(pose, fix.accuracyM))
         }
         style.getSourceAs<GeoJsonSource>(MapIds.SRC_ROUTES)?.setGeoJson(RouteFeatureBuilder.build(lastRoutes, lastActiveRouteId))
+        if (guidance) applyAhead(style)
         style.getSourceAs<GeoJsonSource>(MapIds.SRC_TRAVERSED)?.setGeoJson(lastTraversed)
         style.getSourceAs<GeoJsonSource>(MapIds.SRC_SCOOTER)?.setGeoJson(lastScooter)
         style.getSourceAs<GeoJsonSource>(MapIds.SRC_TRAVERSED_TAIL)?.setGeoJson(lastTraversedTail)
@@ -455,6 +470,33 @@ class MapController(internal val context: Context, private val routePreview: Boo
         }
     }
 
+    /** La ligne lumineuse reste sous les couleurs de trafic et la flèche de manœuvre. */
+    fun setAhead(points: List<GeoPoint>, marker: Boolean) {
+        if (!guidance) return
+        val json = if (points.size < 2) """{"type":"FeatureCollection","features":[]}""" else
+            points.joinToString(",", """{"type":"LineString","coordinates":[""", "]}") { "[${it.lon},${it.lat}]" }
+        if (json == aheadJson && marker == customMarker) return
+        aheadJson = json
+        customMarker = marker
+        if (styleReady) map?.style?.let(::applyAhead)
+    }
+
+    private fun applyAhead(style: Style) {
+        style.getSourceAs<GeoJsonSource>("roadly-ahead")?.setGeoJson(aheadJson)
+        val native = if (customMarker) Property.NONE else Property.VISIBLE
+        style.getLayer(MapIds.LYR_USER)?.setProperties(visibility(native))
+        style.getLayer(MapIds.LYR_ARROW_HEAD)?.setProperties(visibility(native))
+    }
+
+    data class Indicator(val x: Float, val y: Float, val degrees: Float)
+
+    fun indicator(): Indicator? {
+        val pose = shownPose ?: return null
+        val m = map ?: return null
+        val p = toScreen(GeoPoint(pose.lat, pose.lon)) ?: return null
+        return Indicator(p.x, p.y, (pose.bearingDeg - m.cameraPosition.bearing).toFloat())
+    }
+
     /**
      * Position de l'utilisateur. C1 : le marqueur glisse de la pose affichée vers [fix] en [animateMs] (linéaire, comme `easeCamera`)
      * pour avancer avec la caméra ; 0 = pose immédiate ; un saut de plus de 200 m est posé directement.
@@ -476,6 +518,7 @@ class MapController(internal val context: Context, private val routePreview: Boo
         if (from != null && MarkerInterpolation.isStandstillJitter(from, target, fix.speedMps, fix.accuracyM)) return
         if (from == null || !MarkerInterpolation.shouldAnimate(from, target, animateMs)) {
             shownPose = target
+            if (customMarker) _cameraTick.value++
             src.setGeoJson(PointFeatureBuilder.user(target, fix.accuracyM))
             return
         }
@@ -488,6 +531,7 @@ class MapController(internal val context: Context, private val routePreview: Boo
                 if (!markerGate.pass(a.currentPlayTime, last = a.animatedFraction >= 1f)) return@addUpdateListener
                 val pose = MarkerInterpolation.lerp(from, target, (a.animatedValue as Float).toDouble())
                 shownPose = pose
+                if (customMarker) _cameraTick.value++
                 map?.style?.getSourceAs<GeoJsonSource>(MapIds.SRC_USER)?.setGeoJson(PointFeatureBuilder.user(pose, fix.accuracyM))
             }
             start()

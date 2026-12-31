@@ -177,7 +177,7 @@ private fun NavigationContent(
     val uiState = vm.uiState.collectAsStateWithLifecycle()
     val state by uiState
     val c = LocalRoadlyColors.current
-    val map = rememberMapController()
+    val map = rememberMapController(guidance = true)
     var bannerExpanded by rememberSaveable { mutableStateOf(true) }
     var showReport by rememberSaveable { mutableStateOf(false) }
     // OpenGL ES 3 indisponible sur l'appareil : la vue 3D de carrefour est retirée pour la session (le guidage 2D reste complet).
@@ -254,7 +254,10 @@ private fun NavigationContent(
         } else {
             AttributionPlacement.guidancePortrait(statusTop, RoadlySpacing.screenEdge, BANNER_TOGGLE_SIZE, RoadlySpacing.s, RoadlySpacing.sm)
         }
-        GuidanceMapEffects(uiState, cameraMode, powerSave, landscape, map, camera, bottomPanel, topStack, zoomOffset, pitchPreset, buildings3d)
+        val immersive = !vm.scooterMode && !vm.bicycleMode && cameraMode.value == CameraMode3D.FOLLOW_3D &&
+            !powerSave.value && state.following && state.route != null && state.progress != null &&
+            !positionUncertain(state) && !junctionWide(state.junction) && !fr.roadly.core.designsystem.theme.LocalPictureInPicture.current
+        GuidanceMapEffects(immersive, uiState, cameraMode, powerSave, landscape, map, camera, bottomPanel, topStack, zoomOffset, pitchPreset, buildings3d)
         // Signalements communautaires devant soi (projetés sur le tracé) et retour du dernier envoi.
         val reportsAhead by vm.reportsAhead.collectAsStateWithLifecycle()
         val reportMessage by vm.reportMessage.collectAsStateWithLifecycle()
@@ -278,10 +281,19 @@ private fun NavigationContent(
                 attribution = attribution,
             )
         }
-        if (landscape) {
-            LandscapeOverlay(full, bannerExpanded, { bannerExpanded = !bannerExpanded }, { showReport = true }, onChangeDestination, vm, assistantButton, assistantPanel, junctionSlot)
-        } else {
-            PortraitOverlay(full, bannerExpanded, { bannerExpanded = !bannerExpanded }, { showReport = true }, onChangeDestination, vm, assistantButton, assistantPanel, junctionSlot)
+        if (immersive) {
+            val tip = remember(route?.id, approach?.maneuverShapeIndex) {
+                if (route != null && approach != null) ManeuverArrowBuilder.path(route.geometry, approach.maneuverShapeIndex).takeLast(2)
+                else emptyList()
+            }
+            RoadIndicator(map, isDark, tip)
+        }
+        androidx.compose.runtime.CompositionLocalProvider(LocalImmersion provides immersive) {
+            if (landscape) {
+                LandscapeOverlay(full, bannerExpanded, { bannerExpanded = !bannerExpanded }, { showReport = true }, onChangeDestination, vm, assistantButton, assistantPanel, junctionSlot)
+            } else {
+                PortraitOverlay(full, bannerExpanded, { bannerExpanded = !bannerExpanded }, { showReport = true }, onChangeDestination, vm, assistantButton, assistantPanel, junctionSlot)
+            }
         }
         ReportResultPillNav(reportMessage, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 120.dp))
         // « Toujours là ? » à l'approche d'un signalement d'un autre conducteur ; disparaît seule sans réponse.
@@ -861,6 +873,7 @@ private fun ReportResultPillNav(message: String?, modifier: Modifier = Modifier)
 
 /** Ce que la carte du guidage reflète ; comparé pour n'agir que sur un vrai changement (position, suivi, mode, économie, orientation). */
 private data class MapTick(
+    val immersive: Boolean,
     val route: Route?,
     val progress: RouteProgress?,
     val speedKmh: Double?,
@@ -886,6 +899,7 @@ private data class MapTick(
  */
 @Composable
 private fun GuidanceMapEffects(
+    immersive: Boolean,
     ui: State<NavigationUiState>,
     mode: State<CameraMode3D>,
     powerSave: State<Boolean>,
@@ -899,6 +913,7 @@ private fun GuidanceMapEffects(
     buildings3d: State<Boolean>,
 ) {
     // Rotation (l'activité gère `orientation|screenSize`) : pas de relance de l'effet, juste une image de recadrage ordinaire.
+    val isImmersive = rememberUpdatedState(immersive)
     val isLandscape = rememberUpdatedState(landscape)
     LaunchedEffect(map, camera) {
         var lastProgress: RouteProgress? = null
@@ -907,12 +922,14 @@ private fun GuidanceMapEffects(
         snapshotFlow {
             ui.value.let { s ->
                 MapTick(
+                    isImmersive.value,
                     s.route, s.progress, s.speedKmh, s.approach != null, s.following, mode.value, powerSave.value, isLandscape.value, bottomPanel.value, topPanel.value,
                     zoomOffset.value, pitchPreset.value, buildings3d.value, junctionWide(s.junction),
                 )
             }
         }
             .collect { t ->
+                if (!t.immersive) map.setAhead(emptyList(), false)
                 val route = t.route ?: return@collect
                 val progress = t.progress ?: return@collect
                 // Premier tracé : image immédiate ; recalcul ou alternative : transition douce, cap et zoom gardés (règle du contrôleur).
@@ -925,9 +942,16 @@ private fun GuidanceMapEffects(
                 if (!t.following) { wasFollowing = false; return@collect }
                 if (!wasFollowing) { wasFollowing = true; camera.requestTransition() }
                 val next = route.maneuvers.getOrNull(progress.nextManeuverIndex) ?: return@collect
+                val aim = if (t.immersive) {
+                    val speed = t.speedKmh?.takeIf { it.isFinite() } ?: 0.0
+                    val road = fr.roadly.core.map.RoadAhead
+                    map.setAhead(road.slice(route.geometry, progress.segmentIndex, progress.snapped, (speed * 2.4).coerceIn(65.0, 260.0)), true)
+                    val curve = road.slice(route.geometry, progress.segmentIndex, progress.snapped, (speed * 0.65).coerceIn(14.0, 70.0))
+                    road.look(progress.bearingDeg, speed, curve)
+                } else progress.bearingDeg
                 val frame = camera.update(
                     NavigationCameraInput(
-                        point = progress.snapped, bearingDeg = progress.bearingDeg, speedKmh = t.speedKmh,
+                        point = progress.snapped, bearingDeg = aim, speedKmh = t.speedKmh,
                         distanceToManeuverM = progress.distanceToNextManeuverM, maneuverType = next.type, approaching = t.approaching,
                         mode = t.mode, powerSave = t.powerSave, landscape = t.landscape, nowMs = SystemClock.elapsedRealtime(),
                         bottomPanelFraction = t.bottomPanel, topPanelFraction = t.topPanel,
