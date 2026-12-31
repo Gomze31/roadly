@@ -1065,7 +1065,16 @@ internal fun GuidanceSheets(state: NavigationUiState, vm: NavigationViewModel) {
     }
     when (visibleSheet(state.phase, sheet)) {
         GuidanceSheet.MANEUVER_PREVIEW -> ManeuverPreviewSheet(state, onDismiss = vm::closeSheet)
-        GuidanceSheet.TRIP_DETAILS -> TripDetailsSheet(state, destination, onDismiss = vm::closeSheet)
+        GuidanceSheet.TRIP_DETAILS -> {
+            var showTrip by remember(state.route?.id) { mutableStateOf(false) }
+            if (showTrip) PassengerSheet(vm, state) { showTrip = false }
+            else TripDetailsSheet(state, destination, onDismiss = vm::closeSheet, companion = {
+                val connected by vm.carVisible.collectAsStateWithLifecycle()
+                androidx.compose.material3.TextButton(onClick = { showTrip = true }) {
+                    Text(if (connected) "Écran passager · Android Auto" else "Vue du trajet et position GPS")
+                }
+            })
+        }
         GuidanceSheet.NONE -> Unit
     }
 }

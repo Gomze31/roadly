@@ -6,6 +6,13 @@ class EngineReadingTest {
     @Test fun readOnlyElmFrames() {
         check(engineReading("010C\r41 0C 0F A0\r", "0C") == 1000)
         check(engineReading("41057D", "05") == 85)
+        check(engineReading("414230D4", "42") == 12500)
+        check(engineReading("412FFF", "2F") == 255)
+        check(engineReading("415E0014", "5E") == 20)
+        check(storedCodes("03\r43 02 01 33 C1 21") == listOf("P0133", "U0121"))
+        check(storedCodes("43000000000000") == emptyList<String>())
+        check(storedCodes("43030133") == null)
+        check(storedCodes("NO DATA") == null)
         check(engineReading("NO DATA", "05") == null)
         check(engineReading("410C00", "0C") == null)
         check(engineReading("410C0000", "05") == null)

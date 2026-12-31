@@ -99,8 +99,19 @@ class NavigationViewModel @Inject constructor(
     private val vehicles: fr.roadly.core.data.repository.VehicleProfileRepository? = null,
     /** Bornes rapides IRVE le long du tracé (véhicule électrique) ; null (tests existants) = message seulement. */
     private val chargersAlong: fr.roadly.core.navigation.ChargersAlongRoute? = null,
+    private val display: fr.roadly.core.navigation.CarScreenPresence? = null,
+    private val positions: fr.roadly.core.location.LocationRepository? = null,
+    private val forecasts: fr.roadly.core.navigation.RouteWeatherProvider? = null,
 ) : ViewModel() {
     /** Véhicule électrique : le bouton du panneau propose les bornes rapides plutôt que les stations-service. */
+    val carVisible = display?.active ?: MutableStateFlow(false)
+    fun positionNow() = positions?.lastKnown?.takeIf { fix ->
+        fix.elapsedRealtimeMs?.let { android.os.SystemClock.elapsedRealtime() - it in 0L..15000L } == true &&
+            fix.accuracyM in 0f..75f
+    }
+    suspend fun forecastForTrip(route: fr.roadly.core.model.Route, start: Long) =
+        try { forecasts?.along(route, start) }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
     val isElectric: StateFlow<Boolean> = (vehicles?.profile ?: kotlinx.coroutines.flow.flowOf(null))
         .map { it?.fuel == fr.roadly.core.model.FuelType.ELECTRIC }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)

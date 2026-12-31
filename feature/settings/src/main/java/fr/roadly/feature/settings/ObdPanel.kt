@@ -66,12 +66,12 @@ internal fun ObdPanel() {
 private suspend fun readEngine(device: BluetoothDevice) = withContext(Dispatchers.IO) {
     val socket = device.createRfcommSocketToServiceRecord(UUID.fromString("00001101-0000-1000-8000-00805F9B34FB"))
     val watchdog = launch(start = CoroutineStart.UNDISPATCHED) {
-        try { delay(15000) } finally { runCatching { socket.close() } }
+        try { delay(25000) } finally { runCatching { socket.close() } }
     }
     try {
         socket.connect()
-        fun request(pid: String): String {
-            socket.outputStream.write(("01" + pid + "\r").toByteArray(Charsets.US_ASCII))
+        fun request(command: String): String {
+            socket.outputStream.write((command + "\r").toByteArray(Charsets.US_ASCII))
             socket.outputStream.flush()
             val response = StringBuilder()
             val input = socket.inputStream
@@ -82,10 +82,29 @@ private suspend fun readEngine(device: BluetoothDevice) = withContext(Dispatcher
             }
             error("Réponse trop longue")
         }
-        val rpm = engineReading(request("0C"), "0C")
-        val coolant = engineReading(request("05"), "05")
-        if (rpm == null && coolant == null) "Aucune mesure moteur disponible."
-        else listOfNotNull(rpm?.let { "$it tr/min" }, coolant?.let { "Liquide de refroidissement · $it °C" }).joinToString("\n")
+        val values = listOf("0C", "05", "42", "2F", "5E", "0D").associateWith { pid ->
+            engineReading(request("01$pid"), pid)
+        }
+        val faults = storedCodes(request("03"))
+        buildList {
+            fun number(v: Double) = String.format(java.util.Locale.FRANCE, "%.2f", v)
+            values["0C"]?.let { add("Moteur · $it tr/min") }
+            values["05"]?.let { add("Refroidissement · $it °C") }
+            values["42"]?.let { add("Calculateur · " + number(it / 1000.0) + " V") }
+            values["2F"]?.let { add("Carburant · " + (100 * it / 255) + " %") }
+            values["5E"]?.let {
+                val rate = it / 20.0
+                add("Débit · " + number(rate) + " L/h")
+                val speed = values["0D"]
+                if (speed != null && speed > 5) add("Instantané · " + number(100 * rate / speed) + " L/100 km")
+            }
+            if (isEmpty()) add("Aucune mesure moteur disponible.")
+            add(when {
+                faults == null -> "Codes défauts indisponibles"
+                faults.isEmpty() -> "Aucun code reçu"
+                else -> "Codes mémorisés · " + faults.joinToString()
+            })
+        }.joinToString("\n")
     } finally {
         watchdog.cancel()
         runCatching { socket.close() }
@@ -93,11 +112,29 @@ private suspend fun readEngine(device: BluetoothDevice) = withContext(Dispatcher
 }
 
 internal fun engineReading(reply: String, pid: String): Int? {
-    if (pid != "0C" && pid != "05") return null
-    val length = if (pid == "0C") 8 else 6
+    if (pid !in setOf("0C", "05", "42", "2F", "5E", "0D")) return null
+    val length = if (pid in setOf("0C", "42", "5E")) 8 else 6
     val line = reply.lineSequence().map { it.replace(" ", "").uppercase() }.firstOrNull {
         it.length == length && it.startsWith("41$pid") && it.all { c -> c in "0123456789ABCDEF" }
     } ?: return null
     val raw = line.substring(4).toInt(16)
-    return if (pid == "0C") raw / 4 else raw - 40
+    return when (pid) { "0C" -> raw / 4; "05" -> raw - 40; else -> raw }
+}
+
+/** Réponse simple à la demande 03, sans en-tête ni trame ISO-TP fragmentée. */
+internal fun storedCodes(reply: String): List<String>? {
+    val frames = reply.lineSequence().map { it.replace(" ", "").uppercase() }.filter { it.startsWith("43") }.toList()
+    var data = frames.singleOrNull()?.drop(2) ?: return null
+    if (data.length !in 2..26 || data.any { it !in "0123456789ABCDEF" }) return null
+    if (data.length % 4 == 2) {
+        val count = data.take(2).toInt(16)
+        data = data.drop(2)
+        if (count * 4 > data.length || data.drop(count * 4).any { it != '0' }) return null
+        data = data.take(count * 4)
+    }
+    if (data.length % 4 != 0) return null
+    return data.chunked(4).filter { it != "0000" }.map {
+        val nibble = it.take(1).toInt(16)
+        "${"PCBU"[nibble / 4]}${nibble % 4}${it.drop(1)}"
+    }
 }
