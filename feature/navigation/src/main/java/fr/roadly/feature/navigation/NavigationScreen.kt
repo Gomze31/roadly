@@ -272,7 +272,9 @@ private fun NavigationContent(
         // E2 : la ligne « puis … » suit le réglage, pour les deux overlays (un seul point, `BannerStack` inchangé).
         val full = state.copy(communityAhead = reportsAhead).withNextManeuverPreview(showThen)
         // Vue 3D de carrefour : scène préparée dès l'étape PREPARE, panneau montré à partir de REVEAL (sous le bandeau en portrait).
-        val junctionPalette = rememberJunctionPalette(isDark)
+        val suv by vm.suvMarker.collectAsStateWithLifecycle()
+        val junctionPalette = rememberJunctionPalette(isDark).copy(
+            vehiclePaint = if (suv) palette.vehicleColor else null, wet = state.raining == true)
         val junctionDetail = if (powerSave.value) JunctionDetail.REDUCED else JunctionDetail.FULL
         val junction = state.junction?.takeUnless { junctionUnsupported }
         val junctionScene = rememberJunctionScene(route, junction, map, junctionPalette, junctionDetail)
@@ -302,8 +304,9 @@ private fun NavigationContent(
                         path.lastOrNull()?.takeIf { path.zipWithNext().sumOf { (a,b) -> a.distanceTo(b) } >= hazard.distanceM - 1 }
                     }.toList()
             }
-            val suv by vm.suvMarker.collectAsStateWithLifecycle()
-            RoadIndicator(map, isDark, tip, lights, suv, progress?.snapped)
+            RoadIndicator(map, isDark, tip, lights, suv, progress?.snapped, palette.vehicleColor,
+                progress?.distanceAlongM ?: 0.0, fr.roadly.core.map.approachSide(approach?.type,
+                    progress?.distanceToNextManeuverM ?: Double.MAX_VALUE), state.raining == true)
         }
         androidx.compose.runtime.CompositionLocalProvider(LocalImmersion provides immersive) {
             if (landscape) {

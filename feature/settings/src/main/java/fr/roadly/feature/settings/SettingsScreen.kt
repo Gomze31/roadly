@@ -431,9 +431,9 @@ private fun SettingsPageContent(page: SettingsPage, state: SettingsUiState, vm: 
             AppearanceGroup(state.themeMode, onSelect = vm::setTheme)
             TintGroup(tint, onSelect = vm::setTint)
             SettingsGroup("Repère de navigation") {
-                ToggleRow("SUV bleu", checked = vm.suvMarker.collectAsStateWithLifecycle(false).value,
+                ToggleRow("SUV en perspective", checked = vm.suvMarker.collectAsStateWithLifecycle(false).value,
                     onCheckedChange = vm::suv, icon = Icons.Default.ColorLens, divider = false,
-                    subtitle = "Remplace la flèche en guidage immersif sur téléphone et Android Auto.")
+                    subtitle = "La couleur suit la palette du tracé. Le feu orange indique le côté de la prochaine manœuvre.")
             }
             PalettePicker(vm, false)
         }
