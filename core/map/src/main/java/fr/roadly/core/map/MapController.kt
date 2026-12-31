@@ -78,7 +78,18 @@ enum class CameraMode { FREE, CENTERED, FOLLOW }
  * Pont entre l'état Compose et la MapLibreMap. Toutes les commandes reçues avant que le style soit prêt
  * sont mémorisées et rejouées (`replayState`), y compris après un changement de style clair/sombre.
  */
-class MapController(internal val context: Context) {
+class MapController(internal val context: Context, private val routePreview: Boolean = false) {
+    private val sweep = if (routePreview) RouteSweep() else null
+    private var sweepPending = false
+
+    private fun playPreview(style: Style) {
+        if (!sweepPending) return
+        sweepPending = false
+        if (context.getSystemService(android.os.PowerManager::class.java).isPowerSaveMode) return
+        val layer = style.getLayer(MapIds.LYR_PREVIEW) as? LineLayer ?: return
+        sweep?.play(layer)
+    }
+
     private var map: MapLibreMap? = null
     private var styleReady = false
     private var currentStyleUrl: String? = null
@@ -147,6 +158,7 @@ class MapController(internal val context: Context) {
 
     /** Détache la carte (la vue est détruite) ; l'état mémorisé reste pour un futur `attach`. */
     internal fun detach() {
+        sweep?.cancel()
         markerAnimator?.cancel()
         markerAnimator = null
         map = null
@@ -227,6 +239,7 @@ class MapController(internal val context: Context) {
     }
 
     private fun loadStyle(url: String) {
+        sweep?.cancel()
         styleReady = false
         baseVisibility.clear()
         baseNameFilters.clear()
@@ -244,7 +257,9 @@ class MapController(internal val context: Context) {
         style.addSource(GeoJsonSource(MapIds.SRC_DANGER))
         style.addSource(GeoJsonSource(MapIds.SRC_ZFE))
         style.addSource(GeoJsonSource(MapIds.SRC_REPORTS))
-        style.addSource(GeoJsonSource(MapIds.SRC_ROUTES))
+        style.addSource(if (routePreview) GeoJsonSource(MapIds.SRC_ROUTES,
+            org.maplibre.android.style.sources.GeoJsonOptions().withLineMetrics(true))
+            else GeoJsonSource(MapIds.SRC_ROUTES))
         style.addSource(GeoJsonSource(MapIds.SRC_TRAVERSED))
         style.addSource(GeoJsonSource(MapIds.SRC_SCOOTER))
         style.addSource(GeoJsonSource(MapIds.SRC_TRAVERSED_TAIL))
@@ -271,6 +286,10 @@ class MapController(internal val context: Context) {
         ).withFilter(eq(get("active"), literal(false))))
         style.addLayer(LineLayer(MapIds.LYR_ROUTE_ACTIVE, MapIds.SRC_ROUTES).withProperties(
             lineColor(routeColorActive), lineWidth(6f * s), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
+        ).withFilter(eq(get("active"), literal(true))))
+        // Le reflet ne recouvre ni les indications de trafic ni les zones de vigilance.
+        if (routePreview) style.addLayer(LineLayer(MapIds.LYR_PREVIEW, MapIds.SRC_ROUTES).withProperties(
+            lineWidth(3.2f * s), lineOpacity(0f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
         ).withFilter(eq(get("active"), literal(true))))
         style.addLayer(LineLayer(MapIds.LYR_FLOW, MapIds.SRC_FLOW).withProperties(
             lineColor(toColor(get("color"))), lineWidth(6f * s), lineCap(Property.LINE_CAP_BUTT), lineJoin(Property.LINE_JOIN_ROUND),
@@ -372,6 +391,7 @@ class MapController(internal val context: Context) {
         applyDetailTo(style)
         applyAerial(style)
         map?.let { m -> pendingCamera?.let { it(m); pendingCamera = null } }
+        playPreview(style)
     }
 
     private fun applyRouteColors(style: Style) {
@@ -476,8 +496,13 @@ class MapController(internal val context: Context) {
 
     fun setRoutes(routes: List<Route>, activeId: String?) {
         if (lastRoutes == routes && lastActiveRouteId == activeId) return
+        sweep?.cancel()
+        sweepPending = routePreview && routes.any { it.id == activeId && it.geometry.size > 1 }
         lastRoutes = routes; lastActiveRouteId = activeId
-        if (styleReady) map?.style?.getSourceAs<GeoJsonSource>(MapIds.SRC_ROUTES)?.setGeoJson(RouteFeatureBuilder.build(routes, activeId))
+        if (styleReady) map?.style?.let { style ->
+            style.getSourceAs<GeoJsonSource>(MapIds.SRC_ROUTES)?.setGeoJson(RouteFeatureBuilder.build(routes, activeId))
+            playPreview(style)
+        }
     }
 
     /** Signalements communautaires actifs autour de la position (couche dédiée, icône ambre). */
@@ -699,7 +724,14 @@ class MapController(internal val context: Context) {
         if (bbox.north == bbox.south && bbox.east == bbox.west) { moveTo(points.first(), 15.0); return }
         val action: (MapLibreMap) -> Unit = { m ->
             val bounds = LatLngBounds.Builder().include(LatLng(bbox.south, bbox.west)).include(LatLng(bbox.north, bbox.east)).build()
-            m.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, left, top, right, bottom), 600)
+            val overview = if (routePreview) {
+                m.getCameraForLatLngBounds(bounds, intArrayOf(left, top, right, bottom), 0.0, 0.0)
+            } else null
+            val update = if (overview != null) CameraUpdateFactory.newCameraPosition(overview)
+                else CameraUpdateFactory.newLatLngBounds(bounds, left, top, right, bottom)
+            if (!ValueAnimator.areAnimatorsEnabled()) m.moveCamera(update)
+            else if (routePreview) m.easeCamera(update, 680, true)
+            else m.animateCamera(update, 600)
         }
         val m = map
         if (m == null || !styleReady) { pendingCamera = action; return }

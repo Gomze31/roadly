@@ -32,6 +32,7 @@ internal object MapIds {
     const val LYR_ROUTE_GLOW = "roadly-route-glow"
     const val LYR_ROUTE_CASING = "roadly-route-casing"
     const val LYR_ROUTE_INACTIVE = "roadly-route-inactive"
+    const val LYR_PREVIEW = "roadly-route-preview"
     const val LYR_ROUTE_ACTIVE = "roadly-route-active"
     const val LYR_ROUTE_TRAVERSED = "roadly-route-traversed"
     const val LYR_MARKERS = "roadly-markers"

@@ -463,18 +463,19 @@ internal fun RollButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/** Étiquette « ✓ CHOISIR » posée sur un tracé alternatif. */
+/** Durée estimée posée sur un tracé alternatif. */
 @Composable
-internal fun ChooseLabel(onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ChooseLabel(onClick: () -> Unit, modifier: Modifier = Modifier, duration: String? = null) {
     val c = LocalRoadlyColors.current
+    val choose = stringResource(R.string.route_choose)
     Row(
         modifier.softShadow(RoadlyShapes.Chip, c.background, 8.dp).clip(RoadlyShapes.Chip).background(c.glass).border(1.dp, c.glassBorder, RoadlyShapes.Chip)
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+            .clickable(role = Role.Button, onClickLabel = choose, onClick = onClick).padding(horizontal = 14.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Default.CheckCircle, contentDescription = null, tint = c.brand, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
-        Text(stringResource(R.string.route_choose).uppercase(), style = ButtonLabel.copy(letterSpacing = 1.5.sp), color = c.textPrimary)
+        Text(duration ?: choose, style = ButtonLabel, color = c.textPrimary)
     }
 }
 

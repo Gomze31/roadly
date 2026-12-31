@@ -21,9 +21,9 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 
 @Composable
-fun rememberMapController(): MapController {
+fun rememberMapController(routePreview: Boolean = false): MapController {
     val ctx = LocalContext.current
-    return remember { MapController(ctx) }
+    return remember(routePreview) { MapController(ctx, routePreview) }
 }
 
 @Composable

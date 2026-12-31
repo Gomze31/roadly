@@ -89,6 +89,7 @@ class RouteViewModel @Inject constructor(
     /** Lieux à proximité (parkings autour de la destination) ; null (tests existants) = action absente. */
     private val nearbyPoi: fr.roadly.core.geocoding.NearbyPoiProvider? = null,
 ) : ViewModel() {
+    val previewBuildings = prefs.map3dEnabled
 
     // Arguments lus par nom de champ de RouteRoute : c'est ce que fait toRoute(), mais sans
     // passer par Bundle (indisponible en test unitaire JVM sans Robolectric).

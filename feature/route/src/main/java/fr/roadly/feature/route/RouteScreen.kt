@@ -125,7 +125,7 @@ fun RouteScreen(
     val state by vm.uiState.collectAsStateWithLifecycle()
     val favorite by vm.isFavorite.collectAsStateWithLifecycle()
     val c = LocalRoadlyColors.current
-    val map = rememberMapController()
+    val map = rememberMapController(routePreview = true)
     val density = LocalDensity.current
     var showTimePicker by remember { mutableStateOf(false) }
     var detailsOpen by rememberSaveable { mutableStateOf(false) }
@@ -177,7 +177,25 @@ fun RouteScreen(
         LaunchedEffect((phase as? RouteUiState.Content)?.zfe) {
             map.setZfeZones(fr.roadly.core.map.ZfeFeatures.build(zfeShapes((phase as? RouteUiState.Content)?.zfe.orEmpty())))
         }
-        LaunchedEffect(phase, landscape, panelCollapsed) {
+        // Garder le cadrage manuel quand seul le trajet sélectionné ou son trafic change.
+        val content = phase as? RouteUiState.Content
+        val selected = content?.options?.firstOrNull { it.route.id == content.activeId }?.route
+        var flight by remember(selected?.id) { mutableStateOf(false) }
+        val paths = content?.options?.map { it.route.geometry }
+        LaunchedEffect(paths, landscape, panelCollapsed, maxWidth, panelLimit, flight) {
+            if (!flight && paths != null) {
+                // Marges : en-tête en haut, panneau « Votre choix » en bas (portrait) ou à gauche (paysage).
+                with(density) {
+                    if (landscape) map.fitBounds(paths.flatten(), (maxWidth * 0.5f).roundToPx(), 48.dp.roundToPx(), 48.dp.roundToPx(), 48.dp.roundToPx())
+                    else {
+                        val bottom = if (panelCollapsed) 140.dp else panelLimit
+                        val top = minOf(320.dp, (maxHeight - bottom) * 0.8f)
+                        map.fitBounds(paths.flatten(), 60.dp.roundToPx(), top.roundToPx(), 60.dp.roundToPx(), bottom.roundToPx())
+                    }
+                }
+            }
+        }
+        LaunchedEffect(phase) {
             when (phase) {
                 is RouteUiState.Content -> {
                     map.setRoutes(phase.options.map { it.route }, phase.activeId)
@@ -186,11 +204,6 @@ fun RouteScreen(
                     map.setScooterRoute(if (active?.scooter != null) ScooterRouteFeatures.build(active.route.geometry, active.scooter?.analysis) else ScooterRouteFeatures.EMPTY)
                     // Parking choisi comme arrivée : la destination demandée reste repérée sur la carte.
                     map.setMarkers(listOfNotNull(Place("dest", phase.destinationName, null, vm.destinationPoint, PlaceKind.ADDRESS, "local"), vm.parkedFor))
-                    // Marges : en-tête en haut, panneau « Votre choix » en bas (portrait) ou à gauche (paysage).
-                    with(density) {
-                        if (landscape) map.fitBounds(phase.options.flatMap { it.route.geometry }, (maxWidth * 0.5f).roundToPx(), 48.dp.roundToPx(), 48.dp.roundToPx(), 48.dp.roundToPx())
-                        else map.fitBounds(phase.options.flatMap { it.route.geometry }, 80.dp.roundToPx(), 190.dp.roundToPx(), 80.dp.roundToPx(), (if (panelCollapsed) 140.dp else panelLimit).roundToPx())
-                    }
                 }
                 // Position inconnue : on montre la destination pour que l'utilisateur sache où appuyer longuement.
                 is RouteUiState.NoOrigin -> {
@@ -203,11 +216,27 @@ fun RouteScreen(
 
         // La carte reste affichée dans tous les états (appui long = choix de l'origine).
         if (state.styleUrl.isNotEmpty()) {
-            RoadlyMap(styleUrl = state.styleUrl, controller = map, modifier = Modifier.fillMaxSize(), onRouteClick = vm::selectRoute, onMapLongClick = { vm.setOrigin(it) })
+            RoadlyMap(styleUrl = state.styleUrl, controller = map, modifier = Modifier.fillMaxSize(), onRouteClick = if (flight) null else vm::selectRoute, onMapLongClick = if (flight) null else ({ vm.setOrigin(it) }))
         }
 
-        // Étiquettes « CHOISIR » sur les tracés alternatifs (au point où chacun s'écarte le plus des autres).
-        val content = phase as? RouteUiState.Content
+        if (flight && selected != null) {
+            val buildings by vm.previewBuildings.collectAsStateWithLifecycle(initialValue = false)
+            // La caméra pilote la carte pendant le survol. Seuls les contrôles au-dessus répondent.
+            Box(Modifier.fillMaxSize().pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) awaitPointerEvent().changes.forEach { it.consume() }
+                }
+            })
+            RouteFlight(map, selected, content.destinationName, buildings, c.buildings3d.toHex()) {
+                if (!landscape && content.scooter == null) panelCollapsed = true
+                flight = false
+            }
+            return@BoxWithConstraints
+        }
+        val canFly = selected != null && selected.geometry.size > 1 && selected.distanceMeters > 0
+        if (landscape && canFly) GlassChip("Survol 3D", { flight = true },
+            modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp), selected = true)
+        // Durées sur les tracés alternatifs, au point de séparation.
         if (content != null && content.options.size > 1) {
             val labels = remember(content.options, content.activeId) {
                 content.options.filter { it.route.id != content.activeId }.mapNotNull { o ->
@@ -222,7 +251,9 @@ fun RouteScreen(
                 val pt = remember(tick, point) { map.toScreen(point) } ?: return@forEach
                 val at = Offset(pt.x.toFloat(), pt.y.toFloat())
                 if (headerBounds.inflate(labelMargin).contains(at) || panelBounds.inflate(labelMargin).contains(at)) return@forEach
+                val option = content.options.first { it.route.id == id }
                 ChooseLabel(
+                    duration = fr.roadly.core.common.Formatters.duration(option.route.durationSeconds),
                     onClick = { vm.selectRoute(id) },
                     modifier = Modifier.offset { IntOffset(pt.x.roundToInt(), pt.y.roundToInt()) }
                         .graphicsLayer { translationX = -size.width / 2f; translationY = -size.height / 2f },
@@ -254,6 +285,10 @@ fun RouteScreen(
                 Row(Modifier.fillMaxWidth().padding(top = RoadlySpacing.sm), verticalAlignment = Alignment.Top) {
                     SideRoundButton(Icons.Default.LocalGasStation, stringResource(R.string.route_fuel), tint = c.textPrimary, onClick = onSearchFuel)
                     Spacer(Modifier.weight(1f))
+                    if (canFly) {
+                        GlassChip("Survol 3D", { flight = true }, selected = true)
+                        Spacer(Modifier.weight(1f))
+                    }
                     if (content != null && content.scooter == null) {
                         val angle by animateFloatAsState(if (panelCollapsed) 180f else 0f, label = "chevron")
                         SideRoundButton(

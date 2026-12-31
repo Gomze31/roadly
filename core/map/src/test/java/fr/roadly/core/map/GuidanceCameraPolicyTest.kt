@@ -8,6 +8,27 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GuidanceCameraPolicyTest {
+    @Test fun gradualTurn() {
+        fun at(distance: Double) = GuidanceCameraPolicy.compute(input(speed = 60.0, distance = distance), null)
+        val start = at(250.0)
+        val mid = at(200.0)
+        val end = at(150.0)
+        assertEquals((start.zoom + end.zoom) / 2, mid.zoom, 1e-8)
+        assertEquals(54.0, mid.pitch, 1e-8)
+        assertEquals(end, at(149.0))
+        assertTrue(start.zoom < mid.zoom && mid.zoom < end.zoom)
+    }
+
+    @Test fun motorwayAndExceptions() {
+        val exit = input(speed = 108.0, distance = 490.0, type = ManeuverType.EXIT_RIGHT)
+        assertEquals(54.0, GuidanceCameraPolicy.compute(exit, null).pitch, 1e-8)
+        for (type in listOf(ManeuverType.CONTINUE, ManeuverType.ARRIVE, ManeuverType.DEPART)) {
+            assertEquals(58.0, GuidanceCameraPolicy.compute(exit.copy(maneuverType = type, distanceToManeuverM = 180.0), null).pitch, 1e-8)
+        }
+        assertEquals(45.0, GuidanceCameraPolicy.compute(exit.copy(powerSave = true), null).pitch, 1e-8)
+        assertEquals(0.0, GuidanceCameraPolicy.compute(exit.copy(threeD = false), null).pitch, 1e-8)
+    }
+
     @org.junit.Test fun `complex junction reduces tilt to reveal more road`() {
         val frame = GuidanceCameraPolicy.compute(GuidanceCameraInput(100.0, 0f, 300.0,
             fr.roadly.core.model.ManeuverType.EXIT_RIGHT, true, false, false, junctionWide = true), null)

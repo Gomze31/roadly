@@ -79,6 +79,20 @@ object GuidanceCameraPolicy {
         return distanceM < TURN_APPROACH_M
     }
 
+    /** Six secondes de transition avant le seuil de guidage, sans modifier les annonces. */
+    private fun anticipation(input: GuidanceCameraInput): Double {
+        val speed = input.speedKmh ?: return 0.0
+        if (!speed.isFinite() || speed < STOPPED_KMH || input.powerSave || input.junctionWide ||
+            input.maneuverType in neverApproach || !input.distanceToManeuverM.isFinite()) return 0.0
+        val threshold = if (input.maneuverType in exitLike && speed > EXIT_APPROACH_MIN_KMH) EXIT_APPROACH_M else TURN_APPROACH_M
+        val ahead = input.distanceToManeuverM - threshold
+        // Une décision explicite de ne pas resserrer dans la zone reste prioritaire.
+        if (ahead < 0) return 0.0
+        val window = (speed / 3.6 * 6).coerceIn(45.0, 220.0)
+        val t = (1 - ahead / window).coerceIn(0.0, 1.0)
+        return t * t * (3 - 2 * t)
+    }
+
     fun compute(input: GuidanceCameraInput, previous: GuidanceCamera?): GuidanceCamera {
         val bearing = when {
             input.bearingDeg == null -> previous?.bearing ?: 0.0
@@ -87,7 +101,8 @@ object GuidanceCameraPolicy {
         }
         if (!input.threeD) return GuidanceCamera(ZOOM_2D + input.zoomOffset, 0.0, bearing, CameraPadding.NONE)
         val approaching = input.approaching ?: isApproaching(input.distanceToManeuverM, input.maneuverType, input.speedKmh)
-        val pitch = when {
+        val blend = if (approaching) 0.0 else anticipation(input)
+        val basePitch = when {
             input.junctionWide -> minOf(40.0, input.pitchPreset.degrees)
             input.powerSave -> PITCH_POWER_SAVE
             approaching -> PITCH_APPROACH
@@ -95,11 +110,13 @@ object GuidanceCameraPolicy {
             else -> input.pitchPreset.degrees
         }
         // E2 : +1 ne resserre pas l'approche — ZOOM_APPROACH garde la flèche entière sous la pile du bandeau (3c02729).
-        val target = when {
+        val pitch = basePitch + (PITCH_APPROACH - basePitch) * blend
+        val baseZoom = when {
             input.junctionWide -> zoomForSpeed(input.speedKmh) - JUNCTION_WIDE_ZOOM_DELTA + minOf(input.zoomOffset, 0)
             approaching -> ZOOM_APPROACH + minOf(input.zoomOffset, 0)
             else -> zoomForSpeed(input.speedKmh) + input.zoomOffset
         }
+        val target = baseZoom + (ZOOM_APPROACH + minOf(input.zoomOffset, 0) - baseZoom) * blend
         // Vue large : on s'y rend et on en revient par paliers (pas de saut de zoom à l'échangeur).
         val zoom = if ((approaching && !input.junctionWide) || previous == null) target else previous.zoom + (target - previous.zoom).coerceIn(-MAX_ZOOM_STEP, MAX_ZOOM_STEP)
         return GuidanceCamera(zoom, pitch, bearing, if (input.landscape) PADDING_LANDSCAPE else PADDING_PORTRAIT)
