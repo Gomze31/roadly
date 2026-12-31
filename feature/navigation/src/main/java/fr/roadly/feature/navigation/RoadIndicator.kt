@@ -1,6 +1,8 @@
 package fr.roadly.feature.navigation
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.nativeCanvas
+import fr.roadly.core.map.DriveOverlay
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -16,12 +18,15 @@ internal val LocalImmersion = staticCompositionLocalOf { false }
 
 /** Le curseur suit la position interpolée par la carte, même lors d’un recentrage. */
 @Composable
-internal fun RoadIndicator(map: MapController, night: Boolean, tip: List<fr.roadly.core.model.GeoPoint>, lights: List<fr.roadly.core.model.GeoPoint>) {
+internal fun RoadIndicator(map: MapController, night: Boolean, tip: List<fr.roadly.core.model.GeoPoint>, lights: List<fr.roadly.core.model.GeoPoint>, suv: Boolean = false,
+    location: fr.roadly.core.model.GeoPoint? = null) {
+    val overlay = androidx.compose.runtime.remember { DriveOverlay() }
     val tick = map.cameraTick.collectAsStateWithLifecycle()
     Canvas(Modifier.fillMaxSize()) {
         tick.value
         val pose = map.indicator() ?: return@Canvas
         if (!pose.x.isFinite() || !pose.y.isFinite() || !pose.degrees.isFinite()) return@Canvas
+        overlay.sky(drawContext.canvas.nativeCanvas, size.width, size.height, location)
         val r = 24.dp.toPx()
         val p = Offset(pose.x, pose.y)
         val ice = Color(0xFF61F9EA)
@@ -70,6 +75,10 @@ internal fun RoadIndicator(map: MapController, night: Boolean, tip: List<fr.road
         drawCircle(Brush.radialGradient(listOf(ice.copy(alpha = if (night) 0.48f else 0.26f), Color.Transparent), p, r * 1.65f), r * 1.65f, p)
         drawCircle(ink.copy(alpha = 0.84f), r, p)
         drawCircle(ice, r, p, style = Stroke(1.5.dp.toPx()))
+        if (suv) {
+            overlay.suv(drawContext.canvas.nativeCanvas, p.x, p.y, pose.degrees, density)
+            return@Canvas
+        }
         rotate(pose.degrees, p) {
             val nose = p - Offset(0f, r * 0.86f)
             val left = p + Offset(-r * 0.67f, r * 0.56f)

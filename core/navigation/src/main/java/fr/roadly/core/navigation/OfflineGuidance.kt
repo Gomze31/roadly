@@ -70,3 +70,38 @@ internal fun remainingRoute(route: Route, origin: GeoPoint): Route? {
     return route.copy(id = "offline-" + route.id.removePrefix("offline-"), geometry = points, maneuvers = maneuvers,
         distanceMeters = progress.remainingDistanceM, durationSeconds = progress.remainingDurationS, elevationM = null, elevationIntervalM = null)
 }
+
+/** Un itinéraire choisi explicitement, distinct de la sauvegarde de la session en cours. */
+class PreparedRoute @Inject constructor(@ApplicationContext context: Context) {
+    private val file = AtomicFile(context.noBackupFilesDir.resolve("prepared-route.json"))
+    private companion object { val lock = Mutex() }
+
+    suspend fun forget() = withContext(Dispatchers.IO) { lock.withLock {
+        file.delete()
+        !file.baseFile.exists()
+    } }
+
+    suspend fun store(route: Route, preferences: RoutePreferences, vehicle: VehicleProfile?): Boolean =
+        withContext(Dispatchers.IO) { lock.withLock {
+            runCatching {
+                val bytes = Json.encodeToString(SavedDrive(route, preferences, vehicle, System.currentTimeMillis())).toByteArray()
+                require(bytes.size <= 12_000_000)
+                val out = file.startWrite()
+                try { out.write(bytes); file.finishWrite(out) }
+                catch (e: Exception) { file.failWrite(out); throw e }
+            }.isSuccess
+        } }
+
+    suspend fun find(origin: GeoPoint, destination: GeoPoint, preferences: RoutePreferences, vehicle: VehicleProfile?): RouteOption? =
+        withContext(Dispatchers.IO) { lock.withLock {
+            val now = System.currentTimeMillis()
+            runCatching {
+                val saved = Json.decodeFromString<SavedDrive>(file.readFully().decodeToString())
+                if (now - saved.stamp !in 0L..172_800_000L) { file.delete(); return@runCatching null }
+                if (preferences != saved.prefs || vehicle != saved.vehicle ||
+                    saved.route.geometry.last().distanceTo(destination) > 25) return@runCatching null
+                val route = remainingRoute(saved.route, origin) ?: return@runCatching null
+                RouteOption(route, "Hors connexion · tracé enregistré", now + (route.durationSeconds * 1000).toLong(), null, false)
+            }.getOrNull()
+        } }
+}

@@ -64,6 +64,13 @@ internal fun OfflineMapsGroup() {
             },
             icon = Icons.Default.CloudDownload,
         )
+        ListRow("Effacer le guidage préparé", subtitle = "Conserve les cartes et le trajet en cours.",
+            icon = Icons.Default.Delete, onClick = {
+                scope.launch {
+                    val ok = fr.roadly.core.navigation.PreparedRoute(context).forget()
+                    android.widget.Toast.makeText(context, if (ok) "Guidage préparé effacé" else "Suppression impossible", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            })
         (ui as? OfflineMapsUi.Known)?.summary?.entries?.forEach { entry ->
             val status = when (entry.complete) {
                 true -> "Téléchargée"

@@ -1,5 +1,6 @@
 package fr.roadly.feature.car
 
+import fr.roadly.core.data.repository.DrivePalette
 import android.graphics.Point
 import android.graphics.Rect
 import android.view.ViewGroup
@@ -44,6 +45,17 @@ internal class CarMapRenderer(
     private var host: SurfaceMapHost? = null
     private var road: CarRoadView? = null
     private var ribbon: RoadRibbon? = null
+    private var suv = false
+    fun setSuv(enabled: Boolean) {
+        suv = enabled
+        road?.suv = enabled
+        road?.invalidate()
+    }
+    private var palette = DrivePalette.DEFAULT
+    fun setPalette(value: DrivePalette) {
+        palette = value
+        host?.controller?.let(::applyPalette)
+    }
     private var buildings = true
     fun setBuildings(enabled: Boolean) {
         buildings = enabled
@@ -181,12 +193,12 @@ internal class CarMapRenderer(
         c.setUserVehicleIcon(car = true)
         if (night) {
             // Mêmes valeurs que RoadlyColors.Night : tracé volt cerné de noir.
-            c.setRouteColors(active = "#55F2CE", inactive = "#7994B3", casing = "#073654")
+            c.setRouteColors(active = palette.night, inactive = "#7994B3", casing = palette.shadow)
             c.setArrowColor(body = "#FFFFFF", casing = "#032331")
-            c.setBuildings3d(buildings && !cluster, "#203552")
+            c.setBuildings3d(buildings && !cluster, palette.buildings)
         } else {
             // Mêmes valeurs que RoadlyColors.Day : tracé à l'encre, liseré volt.
-            c.setRouteColors(active = "#0058CA", inactive = "#AEB3BB", casing = "#FFFFFF")
+            c.setRouteColors(active = palette.day, inactive = "#AEB3BB", casing = "#FFFFFF")
             c.setArrowColor(body = "#FFFFFF", casing = "#032331")
             c.setBuildings3d(buildings && !cluster, "#D9DCE1")
         }
@@ -245,6 +257,7 @@ internal class CarMapRenderer(
             visible?.let(h::setVisibleArea)
         } else {
             val indicator = CarRoadView(h.overlay.context, h.controller)
+            indicator.suv = suv
             road = indicator
             h.overlay.addView(indicator, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             setRibbon(ribbon)

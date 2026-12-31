@@ -48,6 +48,8 @@ internal data class RoadRibbon(
 /** Calque non interactif sous le compteur. Projection à chaque mouvement réel de la caméra ou du marqueur. */
 @SuppressLint("ViewConstructor")
 internal class CarRoadView(context: Context, private val map: MapController) : View(context) {
+    private val overlay = fr.roadly.core.map.DriveOverlay()
+    var suv = false
     private val dp = resources.displayMetrics.density
     private val ink = 0xff061e3e.toInt()
     private val mint = 0xff61f9ea.toInt()
@@ -79,6 +81,7 @@ internal class CarRoadView(context: Context, private val map: MapController) : V
     override fun onDraw(canvas: Canvas) {
         val road = frame ?: return
         val car = map.indicator() ?: return
+        overlay.sky(canvas, width.toFloat(), height.toFloat(), road.line.firstOrNull())
         drawRoad(canvas, car, road, map::toScreen)
     }
 
@@ -131,6 +134,11 @@ internal class CarRoadView(context: Context, private val map: MapController) : V
         paint.color = mint
         paint.strokeWidth = 3.5f
         canvas.drawArc(-23f,-23f,23f,23f,-90f,360f*road.approach,false,paint)
+        if (suv) {
+            canvas.restore()
+            overlay.suv(canvas, car.x, car.y, car.degrees, dp)
+            return
+        }
         canvas.rotate(car.degrees)
         paint.style = Paint.Style.FILL
         canvas.drawPath(arrow, paint)

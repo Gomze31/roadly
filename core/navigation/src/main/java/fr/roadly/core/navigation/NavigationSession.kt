@@ -964,6 +964,7 @@ class NavigationSession @Inject constructor(
         }
 
         private suspend fun installRoute(fresh: Route, freshTracker: RouteTracker, fix: LocationFix) {
+            priorSpeeds = emptyMap()
             samples = emptyList()
             offer = null
             routeStartedAt = clock.elapsedMs()
@@ -996,6 +997,7 @@ class NavigationSession @Inject constructor(
         }
 
         private var usual: UsualJourney? = null
+        private var priorSpeeds = emptyMap<Pair<Double, Double>, fr.roadly.core.data.traffic.SpeedSection>()
         private var samples = emptyList<fr.roadly.core.data.traffic.SpeedSection>()
         private var speedJob: Job? = null
         private var routeStartedAt = startedAtElapsedMs
@@ -1021,6 +1023,11 @@ class NavigationSession @Inject constructor(
                     try {
                         val fresh = source.speeds(original.geometry)
                         if (route !== original) return@launch
+                        val last = samples.associateBy { it.fromM to it.toM }
+                        priorSpeeds = fresh.mapNotNull { s ->
+                            val key = s.fromM to s.toM
+                            (last[key]?.takeIf { it.atMs < s.atMs } ?: priorSpeeds[key])?.let { key to it }
+                        }.toMap()
                         samples = fresh
                         val g = _state.value as? NavigationState.Guiding
                         if (g != null && g.route === original) {
@@ -1281,7 +1288,7 @@ class NavigationSession @Inject constructor(
             val ms = route.maneuvers
             val next = progress.nextManeuverIndex.coerceIn(0, ms.lastIndex)
             val (limit, lowered) = effectiveLimit()
-            val delay = if (rerouteShown || gpsLost) TrafficDelay() else estimateTraffic(tracker, samples, progress.distanceAlongM, now)
+            val delay = if (rerouteShown || gpsLost) TrafficDelay() else estimateTraffic(tracker, samples, progress.distanceAlongM, now, priorSpeeds)
             val duration = progress.remainingDurationS + delay.seconds
             return NavigationState.Guiding(
                 route = route,
@@ -1292,6 +1299,9 @@ class NavigationSession @Inject constructor(
                 detour = offer?.takeIf { !gpsLost && !rerouteShown && it.expiresMs > now && delay.seconds >= 180 },
                 automaticDetours = automatic,
                 usual = usual,
+                usualDeltaS = usual?.takeIf { hadFix && !gpsLost && !rerouteShown }?.let {
+                    (clock.elapsedMs() - routeStartedAt) / 1000 + duration.roundToInt() - it.medianS
+                },
                 speedKmh = rawSpeedKmh,
                 speedLimitKmh = limit,
                 hazards = if (profileHazards.isEmpty()) hazards else (hazards + profileHazards).sortedBy { it.startAlongM },

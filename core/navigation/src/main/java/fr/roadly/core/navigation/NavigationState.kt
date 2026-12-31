@@ -68,6 +68,7 @@ sealed interface NavigationState {
         val automaticDetours: Boolean = false,
         val scheduleDeltaS: Int? = null,
         val usual: UsualJourney? = null,
+        val usualDeltaS: Long? = null,
     ) : NavigationState
 
     data class Arrived(val route: Route, val freeFlowToll: FreeFlowTollTrip? = null) : NavigationState

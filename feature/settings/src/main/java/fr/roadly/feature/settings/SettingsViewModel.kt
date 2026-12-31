@@ -1,5 +1,6 @@
 package fr.roadly.feature.settings
 
+import fr.roadly.core.data.repository.DrivePalette
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -215,6 +216,13 @@ class SettingsViewModel @Inject constructor(
     val mapAerial: StateFlow<Boolean> = prefs.mapAerial.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     fun setMapAerial(value: Boolean) { viewModelScope.launch { prefs.setMapAerial(value) } }
 
+    val fordCompact = prefs.fordCompact
+    val suvMarker = prefs.suvMarker
+    fun ford(value: Boolean) { viewModelScope.launch { prefs.setFordCompact(value) } }
+    fun suv(value: Boolean) { viewModelScope.launch { prefs.setSuvMarker(value) } }
+    val phonePalette = prefs.drivePalette(false)
+    val carPalette = prefs.drivePalette(true)
+    fun setPalette(car: Boolean, value: DrivePalette) { viewModelScope.launch { prefs.setDrivePalette(car, value) } }
     fun setMap3d(value: Boolean) {
         viewModelScope.launch {
             prefs.setDefaultCameraMode(prefs.defaultCameraMode.first())

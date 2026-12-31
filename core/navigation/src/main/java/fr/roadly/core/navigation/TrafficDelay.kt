@@ -3,11 +3,15 @@ package fr.roadly.core.navigation
 import fr.roadly.core.data.traffic.SpeedSection
 import kotlin.math.roundToInt
 
+data class SectionDelay(val distanceM: Double, val lengthM: Double, val seconds: Int,
+    val arrivalS: Int, val speedKmh: Int, val projectedKmh: Int?)
+
 data class TrafficDelay(
     val seconds: Int = 0,
     val measuredM: Double = 0.0,
     val avoidAtM: Double? = null,
     val oldestMs: Long? = null,
+    val sections: List<SectionDelay> = emptyList(),
 ) {
     val minutes get() = (seconds / 60.0).roundToInt()
     val label get() = when {
@@ -17,15 +21,18 @@ data class TrafficDelay(
     }
 }
 
-internal fun estimateTraffic(tracker: RouteTracker, samples: List<SpeedSection>, along: Double, now: Long): TrafficDelay {
+internal fun estimateTraffic(tracker: RouteTracker, samples: List<SpeedSection>, along: Double, now: Long,
+    prior: Map<Pair<Double, Double>, SpeedSection> = emptyMap()): TrafficDelay {
+    val sections = mutableListOf<SectionDelay>()
     var end = along
     var extra = 0.0
     var measured = 0.0
     var worst = 0.0
     var avoid: Double? = null
     var oldest: Long? = null
-    for (s in samples.sortedBy { it.fromM }) {
+    for (s in samples.sortedWith(compareBy<SpeedSection> { it.fromM }.thenByDescending { it.atMs })) {
         if (now - s.atMs !in -60_000L..900_000L || s.kmh !in 2.0..160.0) continue
+        if (!s.fromM.isFinite() || !s.toM.isFinite()) continue
         val a = maxOf(end, s.fromM)
         val b = minOf(tracker.totalGeometryM, s.toM)
         if (b <= a) continue
@@ -38,10 +45,22 @@ internal fun estimateTraffic(tracker: RouteTracker, samples: List<SpeedSection>,
         }
         oldest = minOf(oldest ?: s.atMs, s.atMs)
         measured += b - a
+        if (loss >= 15 && sections.size < 12) {
+            val arrival = (tracker.plannedSeconds(along, a) + extra).roundToInt()
+            val old = prior[s.fromM to s.toM]
+            val forecast = if (old != null && old.kmh in 2.0..160.0 && s.atMs - old.atMs in 60_000..600_000 &&
+                now - s.atMs in 0..180_000 && arrival in 1..600) {
+                // Extrapolation locale bornée. Jamais utilisée pour décider un détour.
+                val horizon = (arrival * 1000L + now - s.atMs).coerceAtMost(300_000L)
+                val change = (s.kmh - old.kmh) * horizon / (s.atMs - old.atMs)
+                (s.kmh + change.coerceIn(-s.kmh * .2, s.kmh * .2)).coerceIn(2.0, 160.0).roundToInt()
+            } else null
+            sections += SectionDelay(a - along, b - a, loss.roundToInt(), arrival, s.kmh.roundToInt(), forecast)
+        }
         extra += loss
         end = b
     }
-    return TrafficDelay(extra.roundToInt(), measured, avoid, oldest)
+    return TrafficDelay(extra.roundToInt(), measured, avoid, oldest, sections)
 }
 
 data class DetourOffer(val gainMinutes: Int, val expiresMs: Long, val routeId: String)

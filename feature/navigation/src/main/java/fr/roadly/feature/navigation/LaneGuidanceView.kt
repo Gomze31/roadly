@@ -1,6 +1,8 @@
 package fr.roadly.feature.navigation
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -42,7 +44,7 @@ import fr.roadly.core.model.LaneDirection
  */
 @Composable
 fun LaneGuidanceView(lanes: List<Lane>, emphasized: Boolean, modifier: Modifier = Modifier) {
-    if (lanes.isEmpty()) return
+    if (lanes.isEmpty() || lanes.any { it.directions.isEmpty() }) return
     val c = LocalRoadlyColors.current
     val states = remember(lanes) { laneStates(lanes) }
     val maxCell = if (emphasized) LANE_MAX_CELL_DP else 36f
@@ -66,10 +68,20 @@ fun LaneGuidanceView(lanes: List<Lane>, emphasized: Boolean, modifier: Modifier 
                     }
                     Box(
                         Modifier.size(width = cell, height = cell + 8.dp)
-                            .then(if (state == LaneState.ACTIVE) Modifier.background(c.brandSoft, RoadlyShapes.Tile) else Modifier),
+                            .then(if (state == LaneState.ACTIVE) Modifier.drawBehind {
+                                val w = size.width
+                                val h = size.height
+                                val lane = androidx.compose.ui.graphics.Path().apply {
+                                    moveTo(w * .16f, 0f); lineTo(w * .84f, 0f)
+                                    lineTo(w, h); lineTo(0f, h); close()
+                                }
+                                drawPath(lane, androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(c.brandBright.copy(alpha = .06f), c.brandBright.copy(alpha = .28f))))
+                                drawLine(c.brandBright, Offset(0f, h - 2.dp.toPx()), Offset(w, h - 2.dp.toPx()), 3.dp.toPx())
+                            } else Modifier),
                         contentAlignment = Alignment.Center,
                     ) {
-                        lane.directions.sortedBy { it.ordinal }.ifEmpty { listOf(LaneDirection.STRAIGHT) }.forEach { d ->
+                        lane.directions.sortedBy { it.ordinal }.forEach { d ->
                             Icon(d.icon(), contentDescription = null, tint = tint, modifier = Modifier.size(if (state == LaneState.ACTIVE) icon + 4.dp * scale else icon))
                         }
                     }

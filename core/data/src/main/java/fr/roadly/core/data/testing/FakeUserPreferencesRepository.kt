@@ -1,5 +1,6 @@
 package fr.roadly.core.data.testing
 
+import fr.roadly.core.data.repository.DrivePalette
 import fr.roadly.core.data.repository.GuidanceDefaults
 import fr.roadly.core.data.repository.LastGuidance
 import fr.roadly.core.data.repository.ThemeMode
@@ -82,6 +83,13 @@ class FakeUserPreferencesRepository : UserPreferencesRepository {
     val stationsOnMap = kotlinx.coroutines.flow.MutableStateFlow(false)
     override val mapStations: kotlinx.coroutines.flow.Flow<Boolean> = stationsOnMap
     override suspend fun setMapStations(value: Boolean) { stationsOnMap.value = value }
+    override val fordCompact = MutableStateFlow(false)
+    override suspend fun setFordCompact(value: Boolean) { fordCompact.value = value }
+    override val suvMarker = MutableStateFlow(false)
+    override suspend fun setSuvMarker(value: Boolean) { suvMarker.value = value }
+    private val palettes = List(2) { MutableStateFlow(DrivePalette.DEFAULT) }
+    override fun drivePalette(car: Boolean) = palettes[if (car) 1 else 0]
+    override suspend fun setDrivePalette(car: Boolean, value: DrivePalette) { drivePalette(car).value = value }
     val map3d = MutableStateFlow(GuidanceDefaults.MAP_3D)
     override val map3dEnabled: Flow<Boolean> = map3d
     override suspend fun setMap3dEnabled(value: Boolean) { map3d.value = value }

@@ -18,6 +18,8 @@ tiers peut se comporter autrement.
 | Favoris, domicile, travail, recherches récentes | base locale | exportables (Réglages › Données › Sauvegarde) pour les favoris |
 | Trajets et leur tracé | base locale | exportables ; un trajet en cours est aussi sauvegardé dans un fichier local pour survivre à un arrêt de l'application |
 | Véhicule, fiches trottinette, réglages | base et préférences locales | |
+| Guidage préparé | fichier privé hors sauvegarde Android | Un seul tracé, ses instructions, le profil et les préférences sur demande. Utilisable 48 heures puis supprimé à la prochaine tentative de lecture, au remplacement ou dans Réglages → Données. |
+| OBD2 facultatif | mémoire temporaire | Liste des appareils Bluetooth associés sur demande, régime moteur et température du liquide de refroidissement. Ni enregistrement ni envoi. |
 | Reprise hors connexion | fichier privé hors sauvegarde Android | tracé, instructions, profil et préférences du guidage actif. Effacement demandé à l’arrêt, à l’arrivée ou à l’abandon. Reprise limitée à six heures. |
 | Durée habituelle | calcul en mémoire sur l’historique local des 90 derniers jours | aucune transmission ni nouveau fichier |
 | Dernière destination guidée | préférences locales | sert à proposer « Reprendre le guidage » |

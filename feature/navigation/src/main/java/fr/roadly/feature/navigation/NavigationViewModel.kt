@@ -1,5 +1,6 @@
 package fr.roadly.feature.navigation
 
+import fr.roadly.core.data.repository.DrivePalette
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -256,6 +257,8 @@ class NavigationViewModel @Inject constructor(
     val alternativesUi: StateFlow<AlternativesUi> = _alternatives
 
     /** E2 « Bâtiments 3D » (clé `map.3d`, ex-« Carte 3D en guidage ») : bâtiments extrudés en vue 3D ; lu sans attendre, d'où `Eagerly`. */
+    val suvMarker = prefs.suvMarker.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    val palette = prefs.drivePalette(false).stateIn(viewModelScope, SharingStarted.Eagerly, DrivePalette.DEFAULT)
     val map3d: StateFlow<Boolean> = prefs.map3dEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, GuidanceDefaults.MAP_3D)
 
     /** E2 : vue au départ (3D / 2D ; suit `map.3d` tant qu'elle n'a pas été choisie) et rotation automatique (non = nord en haut). */
