@@ -126,7 +126,7 @@ private fun StationRow(s: StationAhead, best: Boolean, extraVsBest: Double?, onC
 }
 
 @Composable
-private fun fuelName(f: FuelType): String = stringResource(
+internal fun fuelName(f: FuelType): String = stringResource(
     when (f) {
         FuelType.SP95 -> R.string.fuel_sp95
         FuelType.SP98 -> R.string.fuel_sp98
