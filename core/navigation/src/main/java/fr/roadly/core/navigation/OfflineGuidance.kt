@@ -86,9 +86,14 @@ class PreparedRoute @Inject constructor(@ApplicationContext context: Context) {
             runCatching {
                 val bytes = Json.encodeToString(SavedDrive(route, preferences, vehicle, System.currentTimeMillis(), requestedEnd)).toByteArray()
                 require(bytes.size <= 12_000_000)
-                val out = file.startWrite()
-                try { out.write(bytes); file.finishWrite(out) }
-                catch (e: Exception) { file.failWrite(out); throw e }
+                // AtomicFile.finishWrite peut échouer silencieusement lors du remplacement.
+                val target = file.baseFile.toPath()
+                val tmp = target.resolveSibling("prepared-route.tmp")
+                try {
+                    java.nio.file.Files.write(tmp, bytes)
+                    java.nio.file.Files.move(tmp, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+                } finally { java.nio.file.Files.deleteIfExists(tmp) }
             }.isSuccess
         } }
 
