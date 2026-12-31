@@ -22,6 +22,10 @@ class PreparedRouteTest {
         check(store.find(start, end, p, null)!!.route.distanceMeters < route.distanceMeters)
         check(store.find(start, end, p.copy(avoidTolls = !p.avoidTolls), null) == null)
         check(store.find(start, route.geometry.first(), p, null) == null)
+        val entrance = TestRoutes.north(end, 55.0)
+        check(store.store(route, p, null, entrance))
+        check(store.find(start, entrance, p, null) != null)
+        check(store.find(start, end, p, null) == null)
         check(store.forget())
         check(store.find(start, end, p, null) == null)
     }

@@ -94,7 +94,7 @@ class RouteViewModel @Inject constructor(
         val content = computed.value as? RouteUiState.Content ?: return false
         if (content.stops.isNotEmpty() || id.startsWith("offline-") || computedScooter != null) return false
         val route = content.options.firstOrNull { it.route.id == id }?.route ?: return false
-        return prepared?.store(route, computedWith, computedVehicle) == true
+        return prepared?.store(route, computedWith, computedVehicle, destination) == true
     }
     val previewBuildings = prefs.map3dEnabled
 

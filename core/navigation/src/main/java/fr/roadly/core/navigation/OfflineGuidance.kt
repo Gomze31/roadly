@@ -17,7 +17,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Serializable
-internal data class SavedDrive(val route: Route, val prefs: RoutePreferences, val vehicle: VehicleProfile?, val stamp: Long)
+internal data class SavedDrive(val route: Route, val prefs: RoutePreferences, val vehicle: VehicleProfile?, val stamp: Long, val requestedEnd: GeoPoint? = null)
 
 /** Une seule course privée, exclue des sauvegardes Android. */
 @Singleton
@@ -81,10 +81,10 @@ class PreparedRoute @Inject constructor(@ApplicationContext context: Context) {
         !file.baseFile.exists()
     } }
 
-    suspend fun store(route: Route, preferences: RoutePreferences, vehicle: VehicleProfile?): Boolean =
+    suspend fun store(route: Route, preferences: RoutePreferences, vehicle: VehicleProfile?, requestedEnd: GeoPoint = route.geometry.last()): Boolean =
         withContext(Dispatchers.IO) { lock.withLock {
             runCatching {
-                val bytes = Json.encodeToString(SavedDrive(route, preferences, vehicle, System.currentTimeMillis())).toByteArray()
+                val bytes = Json.encodeToString(SavedDrive(route, preferences, vehicle, System.currentTimeMillis(), requestedEnd)).toByteArray()
                 require(bytes.size <= 12_000_000)
                 val out = file.startWrite()
                 try { out.write(bytes); file.finishWrite(out) }
@@ -99,7 +99,7 @@ class PreparedRoute @Inject constructor(@ApplicationContext context: Context) {
                 val saved = Json.decodeFromString<SavedDrive>(file.readFully().decodeToString())
                 if (now - saved.stamp !in 0L..172_800_000L) { file.delete(); return@runCatching null }
                 if (preferences != saved.prefs || vehicle != saved.vehicle ||
-                    saved.route.geometry.last().distanceTo(destination) > 25) return@runCatching null
+                    (saved.requestedEnd ?: saved.route.geometry.last()).distanceTo(destination) > 25) return@runCatching null
                 val route = remainingRoute(saved.route, origin) ?: return@runCatching null
                 RouteOption(route, "Hors connexion · tracé enregistré", now + (route.durationSeconds * 1000).toLong(), null, false)
             }.getOrNull()
