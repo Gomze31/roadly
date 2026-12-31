@@ -1,0 +1,79 @@
+package fr.roadly.feature.navigation
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.*
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.roadly.core.map.MapController
+
+internal val LocalImmersion = staticCompositionLocalOf { false }
+
+/** Le curseur suit la position interpolée par la carte, même lors d’un recentrage. */
+@Composable
+internal fun RoadIndicator(map: MapController, night: Boolean, tip: List<fr.roadly.core.model.GeoPoint>) {
+    val tick = map.cameraTick.collectAsStateWithLifecycle()
+    Canvas(Modifier.fillMaxSize()) {
+        tick.value
+        val pose = map.indicator() ?: return@Canvas
+        if (!pose.x.isFinite() || !pose.y.isFinite() || !pose.degrees.isFinite()) return@Canvas
+        val r = 24.dp.toPx()
+        val p = Offset(pose.x, pose.y)
+        val ice = Color(0xFF61F9EA)
+        val ink = Color(0xFF031C3E)
+        // Les deux derniers points projetés donnent le sens apparent du virage, y compris en perspective.
+        if (tip.size == 2) {
+            val a = map.toScreen(tip.first())
+            val b = map.toScreen(tip.last())
+            if (a != null && b != null) {
+                val end = Offset(b.x, b.y)
+                val d = end - Offset(a.x, a.y)
+                if (d.getDistance() > 0.1f && (end - p).getDistance() > 1.7f * r) {
+                    val u = d / d.getDistance()
+                    val wing = Offset(-u.y, u.x) * (r * 0.48f)
+                    val point = end + u * (r * 0.55f)
+                    val base = end - u * (r * 0.38f)
+                    val head = Path().apply {
+                        moveTo(point.x, point.y)
+                        lineTo(base.x + wing.x, base.y + wing.y)
+                        lineTo(end.x, end.y)
+                        lineTo(base.x - wing.x, base.y - wing.y)
+                        close()
+                    }
+                    drawPath(head, ink, style = Stroke(5.dp.toPx(), join = StrokeJoin.Round))
+                    drawPath(head, Color.White, style = Stroke(1.4.dp.toPx(), join = StrokeJoin.Round))
+                    drawPath(head, ice)
+                }
+            }
+        }
+        drawCircle(Brush.radialGradient(listOf(ice.copy(alpha = if (night) 0.48f else 0.26f), Color.Transparent), p, r * 1.65f), r * 1.65f, p)
+        drawCircle(ink.copy(alpha = 0.84f), r, p)
+        drawCircle(ice, r, p, style = Stroke(1.5.dp.toPx()))
+        rotate(pose.degrees, p) {
+            val nose = p - Offset(0f, r * 0.86f)
+            val left = p + Offset(-r * 0.67f, r * 0.56f)
+            val right = p + Offset(r * 0.67f, r * 0.56f)
+            val tail = p + Offset(0f, r * 0.27f)
+            val shape = Path().apply {
+                moveTo(nose.x, nose.y)
+                lineTo(left.x, left.y)
+                lineTo(tail.x, tail.y)
+                lineTo(right.x, right.y)
+                close()
+            }
+            drawPath(shape, Brush.linearGradient(listOf(Color.White, ice), nose, left))
+            drawPath(Path().apply {
+                moveTo(nose.x, nose.y)
+                lineTo(right.x, right.y)
+                lineTo(tail.x, tail.y)
+                close()
+            }, Brush.linearGradient(listOf(ice, Color(0xFF1387F5)), nose, right))
+            drawPath(shape, Color.White, style = Stroke(1.6.dp.toPx(), join = StrokeJoin.Round))
+        }
+    }
+}

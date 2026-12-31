@@ -21,13 +21,18 @@ object ManeuverArrowBuilder {
     const val AFTER_M = 40.0
     const val EMPTY = """{"type":"FeatureCollection","features":[]}"""
 
-    fun build(geometry: List<GeoPoint>, maneuverShapeIndex: Int): String {
-        if (geometry.size < 2 || maneuverShapeIndex !in geometry.indices) return EMPTY
+    fun path(geometry: List<GeoPoint>, maneuverShapeIndex: Int): List<GeoPoint> {
+        if (geometry.size < 2 || maneuverShapeIndex !in geometry.indices) return emptyList()
         val before = walk(geometry, maneuverShapeIndex, -1, BEFORE_M).asReversed()
         val after = walk(geometry, maneuverShapeIndex, +1, AFTER_M)
         // Dédoublonnage des seuls points consécutifs : un demi-tour repasse par les mêmes points.
         val pts = (before + geometry[maneuverShapeIndex] + after)
             .fold(mutableListOf<GeoPoint>()) { acc, p -> if (acc.lastOrNull() != p) acc += p; acc }
+        return pts
+    }
+
+    fun build(geometry: List<GeoPoint>, maneuverShapeIndex: Int): String {
+        val pts = path(geometry, maneuverShapeIndex)
         if (pts.size < 2) return EMPTY
         val bearing = bearingDeg(pts[pts.size - 2], pts.last())
         return buildJsonObject {
