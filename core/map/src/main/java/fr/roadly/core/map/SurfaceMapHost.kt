@@ -41,7 +41,7 @@ class SurfaceMapHost(
 
     init {
         val ctx = presentation.context
-        controller = MapController(ctx)
+        controller = MapController(ctx, guidance = true)
         mapView = MapView(ctx, MapRendering.options(ctx))
         overlay = FrameLayout(ctx)
         val root = FrameLayout(ctx).apply {

@@ -315,7 +315,7 @@ object CarGuidanceMapper {
     fun tripKey(routeId: String, stepIndex: Int, model: CarGuidanceModel?, destinationName: String?): Any =
         if (model == null || model.rerouting || model.gpsLost) listOf(routeId, "loading")
         else listOf(
-            routeId, stepIndex, model.current, model.currentRoad, model.lanes, destinationName,
+            routeId, stepIndex, model.current, model.next, model.currentRoad, model.lanes, destinationName,
             CarDistances.maneuver(model.distanceToCurrentM), CarDistances.remaining(model.remainingDistanceM),
             model.etaEpochMs / 60_000, (model.remainingDurationS / 60).toLong(),
         )

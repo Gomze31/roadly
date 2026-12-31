@@ -85,6 +85,7 @@ internal object AndroidAutoProbe {
 @Composable
 internal fun AndroidAutoGroup(carScreen: CarScreenPresence) {
     val visible by carScreen.active.collectAsStateWithLifecycle()
+    val cluster by carScreen.cluster.collectAsStateWithLifecycle()
     val sent by carScreen.sent.collectAsStateWithLifecycle()
     val interruptions by carScreen.interruptions.collectAsStateWithLifecycle()
     val directions by carScreen.directions.collectAsStateWithLifecycle()
@@ -130,7 +131,9 @@ internal fun AndroidAutoGroup(carScreen: CarScreenPresence) {
         )
         if (sent > 0 || interruptions > 0) ListRow(
             "Dernière session Android Auto",
-            subtitle = "Envois de guidage · $sent\nInterruptions · $interruptions\nLe véhicule ne confirme pas l’affichage.",
+            subtitle = "Envois de guidage · $sent\nInterruptions · $interruptions\n" +
+                (if (cluster > 0) "Surface de carte du combiné connectée." else "Pas de surface secondaire. Les flèches restent possibles.") +
+                "\nLe véhicule ne confirme pas l’affichage.",
             subtitleLines = 5, chevron = false, divider = false,
         )
     }
@@ -145,7 +148,8 @@ internal fun AndroidAutoGroup(carScreen: CarScreenPresence) {
             },
         )
     }
-    SteeringWheelDiagnostic(request) { carScreen.received(CarRequest.NONE) }
+    val viaPhone by carScreen.phoneCommand.collectAsStateWithLifecycle()
+    SteeringWheelDiagnostic(request, viaPhone) { carScreen.received(CarRequest.NONE) }
     SettingsGroup("Android Auto") {
         AndroidAutoReadiness.checks(facts).forEach { check ->
             ListRow(
@@ -175,7 +179,7 @@ private fun openUrl(context: Context, url: String) {
 }
 
 @Composable
-internal fun SteeringWheelDiagnostic(request: CarRequest, onReset: () -> Unit) {
+internal fun SteeringWheelDiagnostic(request: CarRequest, viaPhone: Boolean = false, onReset: () -> Unit) {
     val c = LocalRoadlyColors.current
     SettingsGroup("Commandes au volant") {
         Column(Modifier.padding(RoadlySpacing.m), verticalArrangement = Arrangement.spacedBy(RoadlySpacing.s)) {
@@ -184,12 +188,16 @@ internal fun SteeringWheelDiagnostic(request: CarRequest, onReset: () -> Unit) {
             Text("À l’arrêt, ouvrez Roadly sur l’écran de la voiture en dernier. Maintenez le bouton vocal du volant jusqu’au signal, puis donnez le numéro, la rue et la ville.",
                 style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
             Text("« Navigue vers le 10 rue de la Paix à Paris. »", style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
+            if (request != CarRequest.NONE) Text(
+                if (viaPhone) "Transmise par le téléphone à la voiture." else "Reçue directement dans Android Auto.",
+                style = MaterialTheme.typography.bodyMedium, color = c.textSecondary,
+            )
             Text(when (request) {
                 CarRequest.NONE -> "Aucune commande reçue. Si un autre GPS répond, relancez Roadly depuis Android Auto."
                 CarRequest.RESOLVING -> "Commande reçue. Recherche de l’adresse…"
                 CarRequest.LOCATING -> "Commande reçue. En attente de la position GPS…"
                 CarRequest.ROUTING -> "Commande reçue. Calcul du trajet…"
-                CarRequest.CHOOSE -> "Plusieurs réponses possibles. Choisissez le lieu sur l’écran de la voiture."
+                CarRequest.CHOOSE -> "Confirmez le lieu sur l’écran de la voiture."
                 CarRequest.SEARCH -> "Recherche reçue. Pour démarrer le guidage, dites « Navigue vers »."
                 CarRequest.STARTED -> "Dernière commande reçue. Guidage lancé."
                 CarRequest.ADDED -> "Étape ajoutée au trajet."
