@@ -111,7 +111,7 @@ internal fun RouteTopBar(
             }
             HeaderAction(Icons.Default.Schedule, stringResource(R.string.route_pick_time), tint = c.textSecondary, onClick = onPickTime)
             Box(
-                Modifier.size(36.dp).clip(RoadlyShapes.Pill).background(c.textSecondary.copy(alpha = 0.35f)).clickable(role = Role.Button, onClick = onClose),
+                Modifier.size(48.dp).clip(RoadlyShapes.Pill).background(c.textSecondary.copy(alpha = 0.35f)).clickable(role = Role.Button, onClick = onClose),
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.route_back), tint = c.textPrimary, modifier = Modifier.size(20.dp)) }
         }
@@ -120,7 +120,7 @@ internal fun RouteTopBar(
 
 @Composable
 private fun HeaderAction(icon: ImageVector, description: String, tint: Color, onClick: () -> Unit) {
-    Box(Modifier.size(44.dp).clip(RoadlyShapes.Pill).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(48.dp).clip(RoadlyShapes.Pill).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(26.dp))
     }
 }
@@ -141,7 +141,7 @@ internal fun RouteFromBar(originLabel: String, onSwap: (() -> Unit)?, modifier: 
             }
             if (onSwap != null) {
                 Box(
-                    Modifier.size(44.dp).clip(RoadlyShapes.Pill).background(c.surfaceElevated).clickable(role = Role.Button, onClick = onSwap),
+                    Modifier.size(48.dp).clip(RoadlyShapes.Pill).background(c.surfaceElevated).clickable(role = Role.Button, onClick = onSwap),
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Default.SwapVert, contentDescription = stringResource(R.string.route_swap), tint = c.textPrimary, modifier = Modifier.size(26.dp)) }
             }

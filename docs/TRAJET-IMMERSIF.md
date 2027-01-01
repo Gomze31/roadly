@@ -15,3 +15,22 @@
 - La relecture des trajets enregistrés propose une vue 3D orientée selon la trace. La précision dépend des points GPS disponibles.
 
 [Commandes vocales et essais Ford](GEMINI-AUTO.md)
+
+## Roadly 1.0 en pratique
+
+### Avant le départ
+
+- Dans la fiche de trajet, appuyer sur **Comparer**. Le retard estimé porte sur les portions mesurées. Les incidents connus et les virages serrés aident à choisir. Le coût énergétique exclut les péages. Les durées habituelles reposent sur les trajets locaux comparables et exigent au moins trois observations par plage.
+- La météo, si activée, situe les précipitations prévues aux points échantillonnés. Le vent traversier dépend du cap. Une prévision ne décrit pas nécessairement les conditions au passage.
+- Pour un nouveau calcul local, installer [BRouter](https://github.com/abrensch/brouter), télécharger les régions traversées et configurer son profil voiture rapide. En cas d’échec du calcul en ligne, utiliser **Calculer avec BRouter** pour un trajet voiture direct sans restrictions. Vérifier le tracé avant le départ. Ce calcul ne vérifie ni les fermetures ni les péages. La carte et la recherche restent distinctes.
+
+### Pendant le trajet
+
+- Le SUV est une représentation graphique. Les indications lumineuses suivent les manœuvres prévues, indépendamment des clignotants du véhicule.
+- Essayer dans la commande vocale Roadly « Je veux arriver avant 18 h 35 », « Coût aller-retour » et « Préviens-moi dix minutes avant l’arrivée ». Le rappel concerne le guidage en cours. Voir [le protocole Android Auto](GEMINI-AUTO.md) pour distinguer la livraison des requêtes Gemini de leur interprétation.
+- L’écran passager du téléphone montre la progression et permet de partager ponctuellement la position. À moins de 200 m, sur la dernière manœuvre avec une position fiable, Roadly indique le côté de la rue si le fournisseur le précise.
+
+### Après le trajet
+
+- Ouvrir le véhicule garé sur la carte pour ajouter une photo du niveau ou de la place. La vignette reste liée à ce stationnement.
+- Dans la relecture d’un trajet voiture, la souplesse correspond au pourcentage du temps de roulage observé avec une variation de vitesse au plus égale à 1,5 m/s² en valeur absolue. Il faut une minute exploitable. Les intervalles hors de 0,75 à 6 secondes, les arrêts, les vitesses manquantes et les variations aberrantes sont ignorés. Cet indicateur ne mesure ni les émissions ni la sécurité du conducteur.

@@ -37,7 +37,7 @@ data class TollReminder(
 }
 
 /** Position mémorisée du véhicule ; [label] = destination de la course qui l'a enregistrée, ou null (« ici »). */
-data class ParkedVehicle(val point: GeoPoint, val savedAtEpochMs: Long, val label: String?)
+data class ParkedVehicle(val point: GeoPoint, val savedAtEpochMs: Long, val label: String?, val thumbnail: String? = null)
 
 /** Mémoire locale liée à la conduite : rappels de péage en flux libre et position du véhicule garé. */
 interface DriveMemoryRepository {
@@ -48,6 +48,7 @@ interface DriveMemoryRepository {
 
     val parkedVehicle: Flow<ParkedVehicle?>
     suspend fun setParkedVehicle(value: ParkedVehicle?)
+    suspend fun setParkingThumbnail(at: Long, thumbnail: String?) = Unit
 }
 
 /** Sans mémoire (tests, contextes sans stockage) : rien n'est retenu. */
@@ -80,6 +81,13 @@ class DataStoreDriveMemoryRepository @Inject constructor(private val store: Data
 
     override val parkedVehicle: Flow<ParkedVehicle?> = store.data.map { p -> DriveMemoryCodec.decodeParked(p[kParked]) }
 
+    override suspend fun setParkingThumbnail(at: Long, thumbnail: String?) {
+        store.edit { p ->
+            val current = DriveMemoryCodec.decodeParked(p[kParked]) ?: return@edit
+            if (current.savedAtEpochMs == at) p[kParked] = DriveMemoryCodec.encodeParked(current.copy(thumbnail = thumbnail))
+        }
+    }
+
     override suspend fun setParkedVehicle(value: ParkedVehicle?) {
         store.edit { p -> if (value == null) p.remove(kParked) else p[kParked] = DriveMemoryCodec.encodeParked(value) }
     }
@@ -92,7 +100,7 @@ object DriveMemoryCodec {
     private val json = Json { ignoreUnknownKeys = true }
 
     @Serializable private data class TollDto(val id: Long, val at: Long, val roads: List<String> = emptyList(), val cc: String? = null, val n: Int = 1)
-    @Serializable private data class ParkedDto(val lat: Double, val lon: Double, val at: Long, val label: String? = null)
+    @Serializable private data class ParkedDto(val lat: Double, val lon: Double, val at: Long, val label: String? = null, val thumbnail: String? = null)
 
     fun encodeTolls(list: List<TollReminder>): String =
         json.encodeToString(list.map { TollDto(it.id, it.passedAtEpochMs, it.roads, it.countryCode, it.gantries) })
@@ -103,12 +111,12 @@ object DriveMemoryCodec {
             .map { TollReminder(it.id, it.at, it.roads, it.cc, it.n) }
     }
 
-    fun encodeParked(v: ParkedVehicle): String = json.encodeToString(ParkedDto(v.point.lat, v.point.lon, v.savedAtEpochMs, v.label))
+    fun encodeParked(v: ParkedVehicle): String = json.encodeToString(ParkedDto(v.point.lat, v.point.lon, v.savedAtEpochMs, v.label, v.thumbnail))
 
     fun decodeParked(text: String?): ParkedVehicle? {
         if (text.isNullOrBlank()) return null
         val d = runCatching { json.decodeFromString<ParkedDto>(text) }.getOrNull() ?: return null
         if (d.lat !in -90.0..90.0 || d.lon !in -180.0..180.0) return null
-        return ParkedVehicle(GeoPoint(d.lat, d.lon), d.at, d.label)
+        return ParkedVehicle(GeoPoint(d.lat, d.lon), d.at, d.label, d.thumbnail)
     }
 }

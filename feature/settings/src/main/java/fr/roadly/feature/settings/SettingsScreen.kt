@@ -1037,6 +1037,7 @@ private fun VoiceCommandsGroup() {
         R.string.settings_voice_ex_home, R.string.settings_voice_ex_go, R.string.settings_voice_ex_avoid, R.string.settings_voice_ex_report,
         R.string.settings_voice_ex_arrival, R.string.settings_voice_ex_remaining, R.string.settings_voice_ex_limit, R.string.settings_voice_ex_fuel,
         R.string.settings_voice_ex_mute, R.string.settings_voice_ex_stop,
+        R.string.settings_voice_target, R.string.settings_voice_reminder, R.string.settings_voice_return,
     )
     SettingsGroup(stringResource(R.string.settings_voice_commands_group), footer = stringResource(R.string.settings_voice_commands_footer)) {
         examples.forEachIndexed { i, res -> ListRow(stringResource(res), icon = Icons.Default.Mic, divider = i < examples.lastIndex) }

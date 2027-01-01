@@ -136,8 +136,14 @@ fun ReplayScreen(isDark: Boolean, onBack: () -> Unit, onNavigateTo: (Place) -> U
             GlassPanel(Modifier.fillMaxWidth().heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.55f).verticalScroll(rememberScrollState())) {
                 if (missing) { Text(stringResource(R.string.replay_missing), color = c.textPrimary); return@GlassPanel }
                 if (trip == null) { LoadingRow(stringResource(R.string.replay_loading)); return@GlassPanel }
+                val smoothness = remember(trip) {
+                    if (trip.travelMode == fr.roadly.core.model.TravelMode.CAR) fr.roadly.core.model.drivingSmoothness(trip.points) else null
+                }
                 val total = trip.points.lastOrNull()?.tMs ?: 0L
                 Column(verticalArrangement = Arrangement.spacedBy(RoadlySpacing.sm)) {
+                    smoothness?.let {
+                        Text("Conduite souple · $it % du temps de roulage mesuré", style = MaterialTheme.typography.bodyMedium, color = c.textPrimary)
+                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         StatTile(clock(state.elapsedMs), stringResource(R.string.replay_elapsed))
                         StatTile(frame?.speedKmh?.let { String.format(Locale.FRANCE, "%.0f", it) } ?: "—", stringResource(R.string.replay_speed))
