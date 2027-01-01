@@ -95,6 +95,25 @@ internal fun PassengerSheet(vm: NavigationViewModel, state: NavigationUiState, c
                 failed = runCatching { context.startActivity(Intent.createChooser(share, "Partager une fois")) }.isFailure
             }, enabled = pos != null) { Text("Partager ma position et mon arrivée") }
             if (failed) Text("Partage indisponible. Vérifiez la position GPS.")
+            val host by vm.family.server.collectAsStateWithLifecycle()
+            val live by vm.family.status.collectAsStateWithLifecycle()
+            HorizontalDivider()
+            Text("Suivi familial", style = MaterialTheme.typography.titleMedium)
+            if (live.message.isNotEmpty()) Text(live.message)
+            if (live.active) {
+                Button(onClick = vm.family::stop) { Text("Arrêter le partage") }
+                live.code?.let { code ->
+                    OutlinedButton(onClick = {
+                        val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, code)
+                        failed = runCatching { context.startActivity(Intent.createChooser(intent, "Code privé Roadly")) }.isFailure
+                    }) { Text("Envoyer le code de suivi") }
+                }
+            } else if (host.isNotBlank()) {
+                Text("Pendant 30 minutes maximum, $host recevra ma position arrondie à 0,001° et mon heure d’arrivée. Toute personne disposant du code pourra me suivre sur ce serveur, même si je ferme ce panneau. Arrêt à la fin du guidage.")
+                OutlinedButton(onClick = vm.family::start, enabled = pos != null && !state.gpsLost) {
+                    Text("Partager pendant 30 min")
+                }
+            } else Text("Configurez un serveur commun dans Réglages → Communauté pour partager en direct.")
             TextButton(onClick = close) { Text("Retour aux indications") }
         }
     }

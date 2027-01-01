@@ -36,7 +36,12 @@ enum class ConvoySignal(val text: String) {
 }
 data class ConvoyMessage(val author: String, val signal: ConvoySignal, val time: Long)
 
+data class FamilyPoint(val point: GeoPoint, val etaMs: Long, val atMs: Long)
+
 interface CommunityRepository {
+    suspend fun family(code: String, writer: String? = null, fix: FamilyPoint? = null, server: String): Outcome<FamilyPoint?> =
+        Outcome.Failure(AppError.ProviderUnavailable("Suivi"))
+    val familyServer: Flow<String> get() = kotlinx.coroutines.flow.flowOf("")
     suspend fun convoy(room: String, member: String, signal: ConvoySignal?): Outcome<List<ConvoyMessage>> =
         Outcome.Failure(AppError.ProviderUnavailable("Convoi"))
     val isConfigured: Flow<Boolean>
@@ -58,9 +63,40 @@ class SupabaseCommunityRepository @Inject constructor(
 ) : CommunityRepository {
     override val isConfigured: Flow<Boolean> = configRepo.config.map { it.isConfigured }
 
-    private suspend fun rpc(name: String, body: JsonObject): Outcome<String> {
+    override val familyServer = configRepo.config.map { if (it.isConfigured) it.supabaseUrl else "" }
+
+    override suspend fun family(code: String, writer: String?, fix: FamilyPoint?, server: String): Outcome<FamilyPoint?> {
+        if (server.isBlank() || (writer == null && fix != null)) return Outcome.Failure(AppError.ProviderUnavailable("Suivi"))
+        val body = buildJsonObject {
+            put("p_room", code)
+            if (writer != null) {
+                put("p_owner", writer)
+                if (fix != null) {
+                    put("p_lat", kotlin.math.round(fix.point.lat * 1000) / 1000)
+                    put("p_lon", kotlin.math.round(fix.point.lon * 1000) / 1000)
+                    put("p_eta", fix.etaMs)
+                }
+            }
+        }
+        return when (val result = rpc("family_position", body, server)) {
+            is Outcome.Failure -> result
+            is Outcome.Success -> try {
+                val rows = json.parseToJsonElement(result.value).jsonArray
+                if (rows.isEmpty()) Outcome.Success(null) else {
+                    val o = rows.single().jsonObject
+                    val lat = o.getValue("latitude").jsonPrimitive.content.toDouble()
+                    val lon = o.getValue("longitude").jsonPrimitive.content.toDouble()
+                    require(lat in -90.0..90.0 && lon in -180.0..180.0)
+                    Outcome.Success(FamilyPoint(GeoPoint(lat, lon), o.getValue("eta_ms").jsonPrimitive.content.toLong(),
+                        OffsetDateTime.parse(o.getValue("sent_at").jsonPrimitive.content).toInstant().toEpochMilli()))
+                }
+            } catch (_: Exception) { Outcome.Failure(AppError.Parse("Suivi")) }
+        }
+    }
+
+    private suspend fun rpc(name: String, body: JsonObject, expected: String? = null): Outcome<String> {
         val cfg = configRepo.config.first()
-        if (!cfg.isConfigured) return Outcome.Failure(AppError.ProviderUnavailable(SERVICE))
+        if (!cfg.isConfigured || (expected != null && expected != cfg.supabaseUrl)) return Outcome.Failure(AppError.ProviderUnavailable(SERVICE))
         val url = "${cfg.supabaseUrl}/rest/v1/rpc/$name".toHttpUrlOrNull() ?: return Outcome.Failure(AppError.ProviderUnavailable(SERVICE))
         return api.postJson(url, body.toString(), mapOf("apikey" to cfg.anonKey, "Authorization" to "Bearer ${cfg.anonKey}"))
     }

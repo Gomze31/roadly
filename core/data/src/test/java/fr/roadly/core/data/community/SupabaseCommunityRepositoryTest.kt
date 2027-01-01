@@ -47,6 +47,23 @@ class SupabaseCommunityRepositoryTest {
     // MockWebServer publie parfois le nom de la machine : on force `localhost` (clair toléré en local).
     private fun configure() { cfg.value = CommunityConfig("http://localhost:${server.port}", "anon-key") }
 
+    @Test fun familyUsesRoundedCoordinatesAndSeparateReadAccess() = runTest {
+        configure()
+        val host = cfg.value.supabaseUrl
+        val fix = FamilyPoint(GeoPoint(43.61119, 1.45571), 123456L, 0)
+        val row = """[{"latitude":43.611,"longitude":1.456,"eta_ms":123456,"sent_at":"2026-10-31T01:00:00Z"}]"""
+        server.enqueue(MockResponse().setBody(row))
+        val response = repo.family("read", "write", fix, host) as Outcome.Success
+        assertEquals(1.456, response.value!!.point.lon, 0.00001)
+        val body = server.takeRequest().body.readUtf8()
+        assertTrue("43.611," in body && "43.61119" !in body)
+        server.enqueue(MockResponse().setBody("[]"))
+        assertEquals(null, (repo.family("read", server = host) as Outcome.Success).value)
+        assertFalse("p_owner" in server.takeRequest().body.readUtf8())
+        assertTrue(repo.family("read", "write", fix, "https://different.example") is Outcome.Failure)
+        assertEquals(2, server.requestCount)
+    }
+
     @Test fun `unconfigured or cleartext remote service never calls the network`() = runTest {
         val r = repo.report(ReportKind.JAM, GeoPoint(43.6, 1.44), 90f)
         assertTrue((r as Outcome.Failure).error is AppError.ProviderUnavailable)

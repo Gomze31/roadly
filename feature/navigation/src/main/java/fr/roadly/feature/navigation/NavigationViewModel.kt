@@ -182,9 +182,15 @@ class NavigationViewModel @Inject constructor(
     }
 
     fun cancelHideZone() { _zoneToHide.value = null }
+    internal val family = FamilyShare(community, viewModelScope) {
+        val g = session.state.value as? NavigationState.Guiding
+        val fix = positionNow()
+        if (g == null || g.gpsLost || fix == null) null else
+            fr.roadly.core.data.community.FamilyPoint(fix.point, g.etaEpochMs, fix.timestampMs)
+    }
     internal val convoy = Convoy(community, viewModelScope)
     init {
-        viewModelScope.launch { session.state.collect { if (it !is NavigationState.Guiding) convoy.leave() } }
+        viewModelScope.launch { session.state.collect { if (it !is NavigationState.Guiding) { convoy.leave(); family.stop() } } }
     }
     val communityEnabled: StateFlow<Boolean> = community.isConfigured.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     /** Signalements autour de la position projetée (toutes les 60 s), affichés sur la carte. */
