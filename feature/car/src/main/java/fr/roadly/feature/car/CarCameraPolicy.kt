@@ -80,7 +80,11 @@ internal object CarCameraPolicy {
             CarCamera(zoom, base.tilt + (approach.tilt - base.tilt) * t, (ANCHOR_CRUISE + (ANCHOR_APPROACH - ANCHOR_CRUISE) * t).toFloat())
         }
         val context = if (complex) target.copy(zoom = minOf(target.zoom, base.zoom), tilt = minOf(target.tilt, 36.0)) else target
-        return eased(context, previous)
+        val arrival = fr.roadly.core.map.GuidanceCameraPolicy.arrivalBlend(type, distanceToManeuverM)
+        return eased(if (complex || arrival == 0.0) context else context.copy(
+            tilt = context.tilt + (26 - context.tilt) * arrival,
+            zoom = context.zoom + (17.7 - context.zoom) * arrival,
+            anchorY = (context.anchorY + (.60 - context.anchorY) * arrival).toFloat()), previous)
     }
 
     /** Conduite libre : croisière seule. */

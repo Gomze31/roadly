@@ -16,8 +16,10 @@ import javax.inject.Singleton
 class CompositeGeocoder @Inject constructor(
     @param:BanGeocoder private val ban: GeocodingProvider,
     @param:PhotonGeocoder private val photon: GeocodingProvider,
+    private val local: fr.roadly.core.data.OfflineAddresses? = null,
 ) : GeocodingProvider {
     override val id = "composite"
+    override suspend fun offline(query: String, near: GeoPoint?, limit: Int) = local?.find(query, near, limit).orEmpty()
 
     override suspend fun search(query: String, near: GeoPoint?, limit: Int): Outcome<List<Place>> {
         // Une saisie de coordonnées court-circuite les fournisseurs réseau.
@@ -51,6 +53,7 @@ class CompositeGeocoder @Inject constructor(
             if (r is Outcome.Success) r.value.forEach { p -> if (merged.none { it.isSameAs(p) }) merged += p }
         }
         addAll(banR); addAll(photonR)
+        if (merged.isEmpty()) merged += offline(query, near, limit)
         var scope: CityScope? = null
         if (around != null) {
             note(around.found)

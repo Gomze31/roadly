@@ -19,9 +19,17 @@ import kotlinx.coroutines.*
 import java.util.UUID
 
 // Lecture ponctuelle uniquement. Pas de balayage, de commande constructeur ni de mémoire des appareils.
+internal fun estimatedRange(level: Int?, liters: Double?, per100: Double?): Int? {
+    if (level == null || level !in 0..255 || liters == null || liters !in 5.0..200.0 ||
+        per100 == null || per100 !in 1.0..60.0) return null
+    return (liters * level / 255.0 * 100 / per100).toInt()
+}
+
 @SuppressLint("MissingPermission")
 @Composable
-internal fun ObdPanel() {
+internal fun ObdPanel(profile: fr.roadly.core.model.VehicleProfile? = null) {
+    var capacity by remember { mutableStateOf("") }
+    var samples by remember { mutableStateOf(emptyList<Pair<String, Map<String, Int?>>>()) }
     val context = LocalContext.current
     var devices by remember { mutableStateOf(emptyList<BluetoothDevice>()) }
     var selected by remember { mutableStateOf<BluetoothDevice?>(null) }
@@ -39,12 +47,17 @@ internal fun ObdPanel() {
         val device = selected ?: return@LaunchedEffect
         message = "Lecture du moteur…"
         message = try {
-            readEngine(device)
+            val (text, data) = readEngine(device)
+            if (data.values.any { it != null }) {
+                val timestamp = java.time.LocalTime.now().withNano(0).toString()
+                samples = (listOf(timestamp to data) + samples).take(10)
+            }
+            text
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { "Lecture impossible. Vérifiez le contact et l’adaptateur." }
         selected = null
     }
-    SettingsGroup("OBD2 · Lecture à l’arrêt", footer = "Adaptateur ELM327 Bluetooth classique déjà associé. Mesure ponctuelle, sans enregistrement. Ne sélectionnez pas SYNC.") {
+    SettingsGroup("OBD2 · Lecture à l’arrêt", footer = "Adaptateur ELM327 Bluetooth classique déjà associé. Dix relevés maximum en mémoire jusqu’à la fermeture du panneau. Ne sélectionnez pas SYNC.") {
         Column(Modifier.padding(16.dp)) {
             Button(onClick = {
                 if (Build.VERSION.SDK_INT >= 31 && context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED)
@@ -52,6 +65,21 @@ internal fun ObdPanel() {
                 else paired()
             }, enabled = selected == null) { Text("Afficher les appareils associés") }
             if (message.isNotBlank()) Text(message)
+            if (samples.isNotEmpty()) {
+                samples.first().second["0D"]?.let { Text("Vitesse au relevé · $it km/h") }
+                if (profile != null && profile.fuel != fr.roadly.core.model.FuelType.ELECTRIC && samples.first().second["2F"] != null) {
+                    OutlinedTextField(capacity, { capacity = it.take(5) }, label = { Text("Capacité du réservoir en litres") }, singleLine = true)
+                    estimatedRange(samples.first().second["2F"], capacity.replace(',', '.').toDoubleOrNull(), profile.consumptionPer100)?.let {
+                        Text("Autonomie théorique · $it km selon le profil, sans marge de réserve.")
+                    }
+                }
+                samples.forEach { (at, data) ->
+                    val level = data["2F"]?.let { "${100 * it / 255} %" }
+                    val rate = data["5E"]?.let { "${it / 20.0} L/h" }
+                    if (level != null || rate != null) Text(listOfNotNull(at, level, rate).joinToString(" · "))
+                }
+                TextButton(onClick = { samples = emptyList(); capacity = ""; message = "" }) { Text("Effacer les relevés") }
+            }
             devices.forEach { device ->
                 TextButton(onClick = { selected = device; devices = emptyList() }) {
                     Text(runCatching { device.name }.getOrNull() ?: "Appareil sans nom")
@@ -104,7 +132,7 @@ private suspend fun readEngine(device: BluetoothDevice) = withContext(Dispatcher
                 faults.isEmpty() -> "Aucun code reçu"
                 else -> "Codes mémorisés · " + faults.joinToString()
             })
-        }.joinToString("\n")
+        }.joinToString("\n") to values
     } finally {
         watchdog.cancel()
         runCatching { socket.close() }

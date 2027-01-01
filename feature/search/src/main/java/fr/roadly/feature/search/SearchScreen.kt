@@ -135,6 +135,23 @@ fun SearchScreen(onBack: () -> Unit, onNavigateToRoute: (Place) -> Unit, onPick:
         }
         CategoryChips(selected = state.category, onSelect = vm::onCategory, alongRoute = if (state.routeActive) state.alongRoute else null, onAlongRoute = vm::onAlongRoute)
         Spacer(Modifier.height(RoadlySpacing.xs))
+        val scenic = state.results as? SearchResults.Content
+        if (go != null && !state.routeActive && scenic != null && scenic.places.isNotEmpty() &&
+            scenic.category == state.category && state.category in listOf(PoiCategory.VILLAGE, PoiCategory.VIEWPOINT)) {
+            var unavailable by remember(scenic) { mutableStateOf(false) }
+            Text(if (unavailable) "Pas de boucle proche de cette durée. Essayez une autre durée."
+                else "Boucle en voiture · durée visée, à vérifier sur le trajet",
+                Modifier.padding(horizontal = RoadlySpacing.m), style = MaterialTheme.typography.bodyMedium)
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = RoadlySpacing.m)) {
+                for (minutes in listOf(30, 60, 90, 120)) {
+                    androidx.compose.material3.TextButton(onClick = {
+                        val target = vm.scenicLoop(scenic.places, minutes)
+                        unavailable = target == null
+                        if (target != null) onNavigateToRoute(target)
+                    }) { Text("$minutes min") }
+                }
+            }
+        }
         // Ajout d'un arrêt au guidage en cours (recherche « sur mon trajet ») : attente du recalcul, ou échec.
         if (state.addingStopId != null) {
             LoadingRow(stringResource(R.string.search_adding_stop), Modifier.padding(horizontal = RoadlySpacing.m, vertical = RoadlySpacing.xs))
@@ -260,6 +277,8 @@ internal fun PoiCategory.labelRes(): Int = when (this) {
     PoiCategory.CAR_REPAIR -> R.string.search_cat_car_repair
     PoiCategory.CAR_WASH -> R.string.search_cat_car_wash
     PoiCategory.HOSPITAL -> R.string.search_cat_hospitals
+    PoiCategory.VIEWPOINT -> R.string.search_cat_sites
+    PoiCategory.VILLAGE -> R.string.search_cat_villages
     PoiCategory.CAFE -> R.string.search_cat_cafes
 }
 
@@ -278,6 +297,8 @@ internal fun PoiCategory.icon(): ImageVector = when (this) {
     PoiCategory.CAR_REPAIR -> Icons.Default.CarRepair
     PoiCategory.CAR_WASH -> Icons.Default.LocalCarWash
     PoiCategory.HOSPITAL -> Icons.Default.LocalHospital
+    PoiCategory.VIEWPOINT -> Icons.Default.Park
+    PoiCategory.VILLAGE -> Icons.Default.Hotel
     PoiCategory.CAFE -> Icons.Default.LocalCafe
 }
 

@@ -1,5 +1,6 @@
 package fr.roadly.feature.settings
 
+import fr.roadly.core.model.Garage
 import fr.roadly.core.data.repository.DrivePalette
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -96,6 +97,7 @@ class SettingsViewModel @Inject constructor(
     private val vigilanceRepo: VigilanceRepository,
     private val communityConfig: CommunityConfigRepository,
     val carScreen: fr.roadly.core.navigation.CarScreenPresence,
+    internal val addresses: fr.roadly.core.data.OfflineAddresses? = null,
     internal val familyRepo: fr.roadly.core.data.community.CommunityRepository? = null,
 ) : ViewModel() {
     /** Réglages → Communauté : URL et clé du projet Supabase de l'exploitant. */
@@ -154,6 +156,8 @@ class SettingsViewModel @Inject constructor(
     }
     fun setPitchPreset(value: PitchPreset) { viewModelScope.launch { prefs.setPitchPreset(value) } }
     fun setAutoRotate(value: Boolean) { viewModelScope.launch { prefs.setAutoRotate(value) } }
+    val junctionFocus = prefs.junctionFocus
+    fun setJunctionFocus(value: Boolean) { viewModelScope.launch { prefs.setJunctionFocus(value) } }
     fun setShowNextManeuverPreview(value: Boolean) { viewModelScope.launch { prefs.setShowNextManeuverPreview(value) } }
     fun setPowerSaveMode(value: PowerSaveMode) { viewModelScope.launch { prefs.setPowerSaveMode(value) } }
 
@@ -218,8 +222,11 @@ class SettingsViewModel @Inject constructor(
     fun setMapAerial(value: Boolean) { viewModelScope.launch { prefs.setMapAerial(value) } }
 
     val fordCompact = prefs.fordCompact
+    val garage = prefs.garage
+    fun saveGarage(value: Garage) { viewModelScope.launch { prefs.setGarage(value) } }
     val suvMarker = prefs.suvMarker
-    fun ford(value: Boolean) { viewModelScope.launch { prefs.setFordCompact(value) } }
+    val minimalCluster = prefs.minimalCluster
+    fun profile(index: Int) { viewModelScope.launch { prefs.setClusterProfile(index) } }
     fun suv(value: Boolean) { viewModelScope.launch { prefs.setSuvMarker(value) } }
     val phonePalette = prefs.drivePalette(false)
     val carPalette = prefs.drivePalette(true)

@@ -270,11 +270,18 @@ private fun NavigationContent(
         val reportMessage by vm.reportMessage.collectAsStateWithLifecycle()
         val showThen by vm.showNextManeuverPreview.collectAsStateWithLifecycle()
         // E2 : la ligne « puis … » suit le réglage, pour les deux overlays (un seul point, `BannerStack` inchangé).
-        val full = state.copy(communityAhead = reportsAhead).withNextManeuverPreview(showThen)
+        val focus by vm.junctionFocus.collectAsStateWithLifecycle()
+        val concentrate = focus && state.approach != null
+        val full = state.copy(
+            communityAhead = reportsAhead,
+            situation = if (concentrate) state.situation.copy(density = fr.roadly.core.navigation.GuidanceDensity.REINFORCED)
+                else state.situation,
+        ).withNextManeuverPreview(showThen && !concentrate)
         // Vue 3D de carrefour : scène préparée dès l'étape PREPARE, panneau montré à partir de REVEAL (sous le bandeau en portrait).
+        val garage by vm.garage.collectAsStateWithLifecycle(fr.roadly.core.model.Garage())
         val suv by vm.suvMarker.collectAsStateWithLifecycle()
         val junctionPalette = rememberJunctionPalette(isDark).copy(
-            vehiclePaint = if (suv) palette.vehicleColor else null, wet = state.raining == true)
+            vehiclePaint = if (suv) garage.paint.rgb ?: palette.vehicleColor else null, wet = state.raining == true)
         val junctionDetail = if (powerSave.value) JunctionDetail.REDUCED else JunctionDetail.FULL
         val junction = state.junction?.takeUnless { junctionUnsupported }
         val junctionScene = rememberJunctionScene(route, junction, map, junctionPalette, junctionDetail)
@@ -304,9 +311,13 @@ private fun NavigationContent(
                         path.lastOrNull()?.takeIf { path.zipWithNext().sumOf { (a,b) -> a.distanceTo(b) } >= hazard.distanceM - 1 }
                     }.toList()
             }
+            val line = remember(route?.id, progress, state.gpsLost, state.rerouting) {
+                if (route == null || progress == null || state.gpsLost || state.rerouting) emptyList()
+                else fr.roadly.core.map.RoadAhead.slice(route.geometry, progress.segmentIndex, progress.snapped, 180.0)
+            }
             RoadIndicator(map, isDark, tip, lights, suv, progress?.snapped, palette.vehicleColor,
                 progress?.distanceAlongM ?: 0.0, fr.roadly.core.map.approachSide(approach?.type,
-                    progress?.distanceToNextManeuverM ?: Double.MAX_VALUE), state.raining == true)
+                    progress?.distanceToNextManeuverM ?: Double.MAX_VALUE), state.raining == true, line, garage, state.speedKmh)
         }
         androidx.compose.runtime.CompositionLocalProvider(LocalImmersion provides immersive) {
             if (landscape) {

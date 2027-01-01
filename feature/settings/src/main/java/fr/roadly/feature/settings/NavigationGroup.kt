@@ -74,6 +74,12 @@ internal fun NavigationGroup(s: NavigationSettings, vm: SettingsViewModel) {
             stringResource(R.string.settings_nav_then), checked = s.showNextManeuverPreview, onCheckedChange = vm::setShowNextManeuverPreview,
             subtitle = stringResource(R.string.settings_nav_then_subtitle), icon = Icons.Default.TurnRight,
         )
+        val junctionFocus = vm.junctionFocus.collectAsStateWithLifecycle(false).value
+        ToggleRow(
+            "Focus aux intersections", checked = junctionFocus, onCheckedChange = vm::setJunctionFocus,
+            subtitle = "Sur le téléphone, masque les informations secondaires et la manœuvre suivante à l’approche du carrefour.",
+            icon = Icons.Default.TurnRight,
+        )
         val powers = PowerSaveMode.entries.associateWith { it.label() }
         // Outil de test (guidage qui roule tout seul, ou rejeu de replay.gpx) : versions débogables seulement, jamais chez un conducteur.
         val testTools = fr.roadly.core.navigation.DriveSimulationGate.allowed(androidx.compose.ui.platform.LocalContext.current.applicationInfo.flags)

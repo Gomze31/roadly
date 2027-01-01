@@ -49,6 +49,7 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
     private var sessionId = -1L
     private fun current() = deps.carScreen.ownsSession(sessionId)
     private var simple = false
+    private var minimal = false
     private var publisher: CarTripPublisher? = null
     private var lastNav: NavigationState? = null
     private var lastFree: FreeDriveState? = null
@@ -139,13 +140,16 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
             deps.prefs.drivePalette(true).distinctUntilChanged().collect(renderer::setPalette)
         }
         lifecycleScope.launch(Dispatchers.Main) {
-            deps.prefs.fordCompact.distinctUntilChanged().collect { value ->
-                if (simple != value) {
+            combine(deps.prefs.fordCompact, deps.prefs.minimalCluster) { ford, legacy -> ford to legacy }
+                .distinctUntilChanged().collect { (value, legacy) ->
+                if (simple != value || minimal != legacy) {
                     simple = value
+                    minimal = legacy
                     (deps.navigation.state.value as? NavigationState.Guiding)?.let { publish(it, force = true) }
                 }
             }
         }
+        lifecycleScope.launch(Dispatchers.Main) { deps.prefs.garage.collect(renderer::setGarage) }
         lifecycleScope.launch(Dispatchers.Main) { deps.prefs.suvMarker.collect(renderer::setSuv) }
         val home = CarHomeScreen(carContext, deps, renderer)
         handleIntent(intent)
@@ -197,7 +201,7 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
                 navigationManager.navigationStarted()
                 publisher = CarTripPublisher(carContext, deps, navigationManager)
             }
-            publisher?.update(state, force, simple)
+            publisher?.update(state, force, simple, minimal)
         } catch (_: androidx.car.app.HostException) {
             deps.carScreen.report(fr.roadly.core.navigation.CarDirections.INTERRUPTED)
         } catch (_: IllegalStateException) {

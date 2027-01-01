@@ -1,5 +1,6 @@
 package fr.roadly.core.data.testing
 
+import fr.roadly.core.model.Garage
 import fr.roadly.core.data.repository.DrivePalette
 import fr.roadly.core.data.repository.GuidanceDefaults
 import fr.roadly.core.data.repository.LastGuidance
@@ -83,10 +84,19 @@ class FakeUserPreferencesRepository : UserPreferencesRepository {
     val stationsOnMap = kotlinx.coroutines.flow.MutableStateFlow(false)
     override val mapStations: kotlinx.coroutines.flow.Flow<Boolean> = stationsOnMap
     override suspend fun setMapStations(value: Boolean) { stationsOnMap.value = value }
+    override val minimalCluster = MutableStateFlow(false)
+    override suspend fun setClusterProfile(profile: Int) {
+        minimalCluster.value = profile == 2
+        fordCompact.value = profile == 1
+    }
     override val fordCompact = MutableStateFlow(false)
     override suspend fun setFordCompact(value: Boolean) { fordCompact.value = value }
+    override val garage = MutableStateFlow(Garage())
+    override suspend fun setGarage(value: Garage) { garage.value = value }
     override val suvMarker = MutableStateFlow(false)
     override suspend fun setSuvMarker(value: Boolean) { suvMarker.value = value }
+    override val junctionFocus = MutableStateFlow(false)
+    override suspend fun setJunctionFocus(value: Boolean) { junctionFocus.value = value }
     private val palettes = List(2) { MutableStateFlow(DrivePalette.DEFAULT) }
     override fun drivePalette(car: Boolean) = palettes[if (car) 1 else 0]
     override suspend fun setDrivePalette(car: Boolean, value: DrivePalette) { drivePalette(car).value = value }

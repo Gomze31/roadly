@@ -1,3 +1,13 @@
+## Roadly 2.0 · préparer un trajet
+
+- Avant de partir, personnalisez le SUV dans les réglages d’apparence. Utilisez une plaque fictive. Solar et Titanium rejoignent les couleurs de tracé, avec un choix indépendant sur le téléphone et dans Android Auto. Le mode Focus du téléphone réduit les indications secondaires aux intersections.
+- Les chevrons matérialisent la trajectoire sur la carte. La caméra s’élève progressivement dans les 150 derniers mètres. Les feux du SUV illustrent une décélération estimée par GPS.
+- Dans la comparaison des itinéraires, consultez cinq horaires de départ. Le retard mesuré dépend des tronçons couverts. Les durées habituelles nécessitent un historique local. Les détours tiennent compte de la distance, du coût et des virages difficiles.
+- Pour préparer une balade, recherchez des villages ou des sites, puis choisissez de 30 à 120 minutes. Les deux étapes sont présélectionnées à vol d’oiseau pour une voiture. Contrôlez le temps routier et les accès avant de lancer le trajet. Le retour est fixé à la position de départ.
+- Téléchargez séparément les données cartographiques, le réseau routier et les adresses. L’index local utilise la [Base Adresse Nationale](https://adresse.data.gouv.fr/outils/telechargements), Licence Ouverte 2.0, par département. Renouvelez les fichiers à la demande. Les zones routières inchangées peuvent être conservées si le serveur confirme leur validité. Une zone modifiée est téléchargée intégralement.
+- Pour tester le recalcul local, préparez un trajet BRouter simple sans étapes ni options spécifiques, avec toutes les zones nécessaires. Les recherches touristiques en ligne et le trafic en direct restent dépendants de la connexion.
+- Pour une estimation d’autonomie, renseignez la capacité du réservoir et la consommation du véhicule. La lecture du niveau via OBD2 dépend de l’adaptateur et du véhicule. Gardez la jauge de bord comme référence.
+
 # Guidage et trajet immersif
 
 ## Préparer son trajet

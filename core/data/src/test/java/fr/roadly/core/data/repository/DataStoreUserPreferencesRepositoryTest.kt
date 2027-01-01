@@ -39,6 +39,14 @@ class DataStoreUserPreferencesRepositoryTest {
     private val repo = DataStoreUserPreferencesRepository(store)
 
     @Test fun separateCarAndPhoneSettings() = runTest {
+        check(!repo.junctionFocus.first())
+        repo.setJunctionFocus(true)
+        repo.setDrivePalette(true, DrivePalette.SOLAR)
+        repo.setDrivePalette(false, DrivePalette.TITANIUM)
+        val custom = DataStoreUserPreferencesRepository(store)
+        check(custom.junctionFocus.first())
+        assertEquals(DrivePalette.SOLAR, custom.drivePalette(true).first())
+        assertEquals(DrivePalette.TITANIUM, custom.drivePalette(false).first())
         repo.setDrivePalette(true, DrivePalette.CARBON)
         repo.setDrivePalette(false, DrivePalette.ARCTIC)
         repo.setFordCompact(true)

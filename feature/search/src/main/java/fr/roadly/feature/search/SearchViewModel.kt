@@ -184,7 +184,11 @@ class SearchViewModel @Inject constructor(
     private fun searchFlow(q: String) = flow {
         if (q.length < 2) { emit(SearchResults.Idle); return@flow }
         // Hors ligne : aucun appel réseau, on remonte directement l'erreur réseau.
-        if (!online.value) { emit(SearchResults.Error(AppError.Network)); return@flow }
+        if (!online.value) {
+            val hits = geocoder.offline(q, location.lastKnown?.point)
+            emit(if (hits.isEmpty()) SearchResults.Error(AppError.Network) else SearchResults.Content(hits))
+            return@flow
+        }
         emit(SearchResults.Loading)
         when (val r = geocoder.search(q, location.lastKnown?.point)) {
             is Outcome.Success -> emit(SearchResults.Content(r.value))
@@ -260,6 +264,15 @@ class SearchViewModel @Inject constructor(
     }
 
     /** Puce « Sur mon trajet » (proposée pendant un guidage). */
+    fun scenicLoop(places: List<Place>, minutes: Int): Place? {
+        val here = location.lastKnown?.point ?: return null
+        val repository = trip ?: return null
+        val stops = scenicStops(here, places, minutes)
+        if (stops.isEmpty()) return null
+        repository.setPendingStops(here, stops)
+        return Place("loop:$minutes", "Retour au départ", null, here, fr.roadly.core.model.PlaceKind.COORDINATES, "local")
+    }
+
     fun onAlongRoute(on: Boolean) { alongRoute.value = on }
 
     /** Ajoute [place] aux arrêts du guidage en cours ; [onAdded] est appelé une fois l'itinéraire recalculé. */
@@ -326,4 +339,28 @@ class SearchViewModel @Inject constructor(
 
     fun onSetHome() { val p = selected.value ?: return; viewModelScope.launch { favorites.setHome(p) } }
     fun onSetWork() { val p = selected.value ?: return; viewModelScope.launch { favorites.setWork(p) } }
+}
+
+
+// Présélection des étapes à vol d’oiseau. Le moteur routier calcule ensuite la durée affichée.
+internal fun scenicStops(start: fr.roadly.core.model.GeoPoint, places: List<Place>, minutes: Int): List<Place> {
+    val target = minutes * 45_000.0 / 60 / 1.35
+    val candidates = places.distinctBy { it.id }.filter { start.distanceTo(it.point) > 500 }.take(50)
+    var best = emptyList<Place>()
+    var score = 0.4
+    for ((index, a) in candidates.withIndex()) {
+        val first = start.distanceTo(a.point)
+        for (b in candidates.drop(index + 1)) {
+            val middle = a.point.distanceTo(b.point)
+            val last = start.distanceTo(b.point)
+            val length = first + middle + last
+            if (minOf(first, middle, last) < length * 0.12) continue
+            val error = kotlin.math.abs(length / target - 1) + (maxOf(first, middle, last) / length - 1.0 / 3)
+            if (error < score) {
+                best = listOf(a, b)
+                score = error
+            }
+        }
+    }
+    return best
 }

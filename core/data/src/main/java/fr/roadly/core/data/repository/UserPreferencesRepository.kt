@@ -1,5 +1,6 @@
 package fr.roadly.core.data.repository
 
+import fr.roadly.core.model.Garage
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -23,12 +24,16 @@ enum class DrivePalette(val label: String, val day: String, val night: String, v
     DEFAULT("Roadly", "#0058CA", "#55F2CE", "#073654", "#203552"),
     MIDNIGHT("Midnight", "#0744CD", "#41CFFF", "#031840", "#101E38"),
     ARCTIC("Arctic", "#006E96", "#CBF4FF", "#123554", "#334963"),
+    SOLAR("Solar", "#A63800", "#FFB352", "#532613", "#473023"),
+    TITANIUM("Titanium", "#334DA0", "#BDD8FF", "#142748", "#283647"),
     AURORA("Aurora", "#007354", "#66FFC2", "#073F40", "#173842"),
     CARBON("Carbon", "#B53F00", "#FFAA57", "#382317", "#31333B");
     val vehicleColor: Int get() = when (this) {
         DEFAULT -> 0xff2289ea
         MIDNIGHT -> 0xff435dbf
         ARCTIC -> 0xffc7e4f6
+        SOLAR -> 0xffe8740a
+        TITANIUM -> 0xff7188ae
         AURORA -> 0xff0ca88b
         CARBON -> 0xffe56922
     }.toInt()
@@ -145,10 +150,16 @@ interface UserPreferencesRepository {
     val probationaryLicence: Flow<Boolean> get() = kotlinx.coroutines.flow.flowOf(false)
     suspend fun setProbationaryLicence(value: Boolean) = Unit
     /** E2 « Bâtiments 3D » (ex-« Carte 3D en guidage ») : bâtiments extrudés en vue 3D. */
+    val minimalCluster: Flow<Boolean>
+    suspend fun setClusterProfile(profile: Int)
     val fordCompact: Flow<Boolean>
     suspend fun setFordCompact(value: Boolean)
+    val garage: Flow<Garage>
+    suspend fun setGarage(value: Garage)
     val suvMarker: Flow<Boolean>
     suspend fun setSuvMarker(value: Boolean)
+    val junctionFocus: Flow<Boolean>
+    suspend fun setJunctionFocus(value: Boolean)
     fun drivePalette(car: Boolean): Flow<DrivePalette>
     suspend fun setDrivePalette(car: Boolean, value: DrivePalette)
     val map3dEnabled: Flow<Boolean>
@@ -229,9 +240,18 @@ class DataStoreUserPreferencesRepository @Inject constructor(private val store: 
     private val kImmediateDeparture = booleanPreferencesKey("route.immediate.departure")
     private val kPreferShortest = booleanPreferencesKey("route.prefer.shortest")
     private val kFord = booleanPreferencesKey("car.fordCompact")
+    private val kGarage = stringPreferencesKey("garage.style")
+    override val garage = store.data.map { Garage.decode(it[kGarage]) }
+    override suspend fun setGarage(value: Garage) { store.edit { it[kGarage] = value.encode() } }
     private val kSuv = booleanPreferencesKey("map.suvMarker")
+    private val kMinimal = booleanPreferencesKey("car.cluster.minimal")
+    override val minimalCluster = store.data.map { it[kMinimal] == true }
+    override suspend fun setClusterProfile(profile: Int) {
+        require(profile in 0..2)
+        store.edit { it[kFord] = profile == 1; it[kMinimal] = profile == 2 }
+    }
     override val fordCompact = store.data.map { it[kFord] == true }
-    override suspend fun setFordCompact(value: Boolean) { store.edit { it[kFord] = value } }
+    override suspend fun setFordCompact(value: Boolean) = setClusterProfile(if (value) 1 else 0)
     override val suvMarker = store.data.map { it[kSuv] == true }
     override suspend fun setSuvMarker(value: Boolean) { store.edit { it[kSuv] = value } }
     private fun paletteKey(car: Boolean) = stringPreferencesKey(if (car) "map.car.palette" else "map.phone.palette")
@@ -251,6 +271,9 @@ class DataStoreUserPreferencesRepository @Inject constructor(private val store: 
     private val kZoomOffset = intPreferencesKey("map.zoom.offset")
     private val kPitch = stringPreferencesKey("map.pitch")
     private val kAutoRotate = booleanPreferencesKey("map.auto.rotate")
+    private val kFocus = booleanPreferencesKey("guidance.junction.focus")
+    override val junctionFocus: Flow<Boolean> = store.data.map { it[kFocus] ?: false }
+    override suspend fun setJunctionFocus(value: Boolean) { store.edit { it[kFocus] = value } }
     private val kThenPreview = booleanPreferencesKey("guidance.then.preview")
     private val kPowerSave = stringPreferencesKey("power.save.mode")
     private val kLastLat = doublePreferencesKey("guidance.last.lat")

@@ -108,6 +108,7 @@ class NavigationSession @Inject constructor(
     private val traffic: fr.roadly.core.data.traffic.TrafficSource? = null,
     private val offline: OfflineGuidance? = null,
     private val trips: fr.roadly.core.data.repository.TripRepository? = null,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val roadContext: android.content.Context? = null,
 ) {
     /** NAV-6 : réglages lus pendant la course ; une lecture en échec rend la dernière valeur connue au lieu d'arrêter le guidage. */
     private val prefs = GuidancePreferences(userPrefs)
@@ -1114,10 +1115,18 @@ class NavigationSession @Inject constructor(
                     if (baseline.seconds < 180 || other.measuredM < baseline.measuredM * .5) return@launch
                     val avoid = baseline.avoidAtM ?: return@launch
                     if (tracker.pointAt(avoid).distanceTo(point) > 80) return@launch
+                    val extra = projected.remainingDistanceM - current.remainingDistanceM
+                    val euros = vehicle?.let { extra / 100000 * it.consumptionPer100 * (it.fuelPriceEur ?: 0.0) } ?: 0.0
+                    fun difficult(r: Route, start: Int) = r.maneuvers.drop(start.coerceAtLeast(0)).count {
+                        it.type.name.startsWith("SHARP_") || it.type.name.startsWith("UTURN_")
+                    }
+                    val turns = difficult(candidate, projected.nextManeuverIndex) - difficult(route, current.nextManeuverIndex)
                     val gain = detourGain(current.remainingDurationS + baseline.seconds,
-                        projected.remainingDurationS + other.seconds, candidate.hasToll && !route.hasToll) ?: return@launch
+                        projected.remainingDurationS + other.seconds, candidate.hasToll && !route.hasToll,
+                        extra, turns, euros) ?: return@launch
                     if (apply && (automatic || accepted)) {
                         installRoute(candidate, RouteTracker(candidate), fix)
+                        nextSearchMs = clock.elapsedMs() + 600_000L
                         samples = otherSpeeds
                         publish(guiding(tracker.lastProgress ?: tracker.initialProgress(), clock.nowMs(), false))
                         say("Détour choisi. Gain estimé de $gain minutes.", routeId = candidate.id)
@@ -1151,7 +1160,11 @@ class NavigationSession @Inject constructor(
             runScope.launch {
                 val result = try {
                     withTimeout(GuidanceConstants.REROUTE_TIMEOUT_MS) {
-                        routing.route(
+                        if (route.providerId == "brouter" && roadContext != null && !routePreferences.any &&
+                            scooter == null && vehicle?.type?.isHeavy != true && rerouteWaypoints().isEmpty()) {
+                            val local = fr.roadly.core.map.RoadNetwork.route(roadContext, fix.point, destination)
+                            if (local == null) Outcome.Failure(AppError.NoResult) else Outcome.Success(listOf(local))
+                        } else routing.route(
                             RouteRequest(
                                 origin = fix.point, destination = destination, costing = costing,
                                 preferences = routePreferences, originHeadingDeg = heading, vehicle = vehicle,

@@ -274,6 +274,7 @@ class NavigationViewModel @Inject constructor(
     val alternativesUi: StateFlow<AlternativesUi> = _alternatives
 
     /** E2 « Bâtiments 3D » (clé `map.3d`, ex-« Carte 3D en guidage ») : bâtiments extrudés en vue 3D ; lu sans attendre, d'où `Eagerly`. */
+    val garage = prefs.garage
     val suvMarker = prefs.suvMarker.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val palette = prefs.drivePalette(false).stateIn(viewModelScope, SharingStarted.Eagerly, DrivePalette.DEFAULT)
     val map3d: StateFlow<Boolean> = prefs.map3dEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, GuidanceDefaults.MAP_3D)
@@ -325,6 +326,7 @@ class NavigationViewModel @Inject constructor(
     /** E2 : réglages lus par l'écran (caméra, ligne « puis », économie d'énergie), en `StateFlow` séparées : le `combine` de `uiState` n'est pas touché. */
     val zoomOffset: StateFlow<Int> = prefs.zoomOffset.stateIn(viewModelScope, SharingStarted.Eagerly, GuidanceDefaults.ZOOM_OFFSET)
     val pitchPreset: StateFlow<PitchPreset> = prefs.pitchPreset.stateIn(viewModelScope, SharingStarted.Eagerly, GuidanceDefaults.PITCH_PRESET)
+    val junctionFocus = prefs.junctionFocus.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val showNextManeuverPreview: StateFlow<Boolean> = prefs.showNextManeuverPreview.stateIn(viewModelScope, SharingStarted.Eagerly, GuidanceDefaults.SHOW_NEXT_MANEUVER)
     val powerSaveMode: StateFlow<PowerSaveMode> = prefs.powerSaveMode.stateIn(viewModelScope, SharingStarted.Eagerly, GuidanceDefaults.POWER_SAVE)
 

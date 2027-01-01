@@ -65,8 +65,13 @@ fun estimateTraffic(tracker: RouteTracker, samples: List<SpeedSection>, along: D
 
 data class DetourOffer(val gainMinutes: Int, val expiresMs: Long, val routeId: String)
 
-internal fun detourGain(currentS: Double, candidateS: Double, addsToll: Boolean): Int? {
+internal fun detourGain(currentS: Double, candidateS: Double, addsToll: Boolean,
+                        extraMeters: Double = 0.0, extraTurns: Int = 0, extraCost: Double = 0.0): Int? {
+    if (!currentS.isFinite() || !candidateS.isFinite() || !extraMeters.isFinite() || !extraCost.isFinite()) return null
     val saved = currentS - candidateS
-    if (addsToll || saved < 180 || saved < currentS * 0.05 || candidateS <= 0) return null
+    // Exiger un bénéfice supérieur sur une variante longue, coûteuse ou sinueuse.
+    // Le temps affiché reste le gain brut, sans cette marge de décision.
+    val margin = maxOf(0.0, extraMeters * 0.025, extraCost * 90.0) + maxOf(0, extraTurns) * 15
+    if (addsToll || saved < 180 + margin || saved < currentS * 0.05 || candidateS <= 0) return null
     return (saved / 60).roundToInt()
 }

@@ -110,16 +110,26 @@ object GuidanceCameraPolicy {
             else -> input.pitchPreset.degrees
         }
         // E2 : +1 ne resserre pas l'approche — ZOOM_APPROACH garde la flèche entière sous la pile du bandeau (3c02729).
-        val pitch = basePitch + (PITCH_APPROACH - basePitch) * blend
+        val arrival = arrivalBlend(input.maneuverType, input.distanceToManeuverM)
+            .takeIf { !input.powerSave && !input.junctionWide } ?: 0.0
+        val cruisePitch = basePitch + (PITCH_APPROACH - basePitch) * blend
+        val pitch = cruisePitch + (minOf(26.0, cruisePitch) - cruisePitch) * arrival
         val baseZoom = when {
             input.junctionWide -> zoomForSpeed(input.speedKmh) - JUNCTION_WIDE_ZOOM_DELTA + minOf(input.zoomOffset, 0)
             approaching -> ZOOM_APPROACH + minOf(input.zoomOffset, 0)
             else -> zoomForSpeed(input.speedKmh) + input.zoomOffset
         }
-        val target = baseZoom + (ZOOM_APPROACH + minOf(input.zoomOffset, 0) - baseZoom) * blend
+        val normal = baseZoom + (ZOOM_APPROACH + minOf(input.zoomOffset, 0) - baseZoom) * blend
+        val target = normal + (17.7 + minOf(input.zoomOffset, 0) - normal) * arrival
         // Vue large : on s'y rend et on en revient par paliers (pas de saut de zoom à l'échangeur).
         val zoom = if ((approaching && !input.junctionWide) || previous == null) target else previous.zoom + (target - previous.zoom).coerceIn(-MAX_ZOOM_STEP, MAX_ZOOM_STEP)
         return GuidanceCamera(zoom, pitch, bearing, if (input.landscape) PADDING_LANDSCAPE else PADDING_PORTRAIT)
+    }
+
+    fun arrivalBlend(type: ManeuverType, meters: Double): Double {
+        if (type != ManeuverType.ARRIVE || !meters.isFinite()) return 0.0
+        val t = (1 - meters / 150).coerceIn(0.0, 1.0)
+        return t * t * (3 - 2 * t)
     }
 
     internal fun zoomForSpeed(speedKmh: Double?): Double {

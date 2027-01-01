@@ -3,6 +3,13 @@ package fr.roadly.feature.settings
 import org.junit.Test
 
 class EngineReadingTest {
+    @Test fun rangeRequiresTankAndAValidReading() {
+        check(estimatedRange(255, 45.0, 7.5) == 600)
+        check(estimatedRange(128, 45.0, 7.5) == 301)
+        check(estimatedRange(null, 45.0, 7.5) == null)
+        check(estimatedRange(255, 45.0, 0.0) == null)
+    }
+
     @Test fun readOnlyElmFrames() {
         check(engineReading("010C\r41 0C 0F A0\r", "0C") == 1000)
         check(engineReading("41057D", "05") == 85)
