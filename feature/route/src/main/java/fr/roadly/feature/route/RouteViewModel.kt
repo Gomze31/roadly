@@ -670,12 +670,15 @@ class RouteViewModel @Inject constructor(
         val end = destination
         val v = vehicleRepo.profile.first()
         val p = (tripPreferences?.effective(prefs.routePreferences) ?: prefs.routePreferences).first()
-        if (travelMode.value != TravelMode.CAR || v?.type?.isHeavy == true || p.any ||
-            stops.value.isNotEmpty() || arriveAt.value != null || plannedAtOpen != null || departAt.value > System.currentTimeMillis() + 60_000L)
-            return "Choisissez une voiture, sans étape, évitement ni horaire imposé."
+        val waypoints = stops.value
+        if (travelMode.value != TravelMode.CAR || v?.type?.isHeavy == true || p.avoidTunnels || p.avoidFerries ||
+            arriveAt.value != null || plannedAtOpen != null || departAt.value > System.currentTimeMillis() + 60_000L)
+            return "Choisissez une voiture sans horaire imposé ni exclusion des tunnels ou ferries."
         cancelImmediateStart()
-        val r = localRoute(context, start, end) ?: return "Vérifiez les régions traversées dans Réglages → Données ou le profil voiture de BRouter."
-        if (computed.value !== before || origin.value != start || destination != end || travelMode.value != TravelMode.CAR || stops.value.isNotEmpty())
+        val local = if (waypoints.isEmpty() && !p.any) localRoute(context, start, end)
+            else fr.roadly.core.map.RoadNetwork.route(context, start, end, waypoints.map { it.point }, p)
+        val r = local ?: return "Vérifiez les régions traversées dans Réglages → Données ou le profil voiture de BRouter."
+        if (computed.value !== before || origin.value != start || destination != end || travelMode.value != TravelMode.CAR || stops.value != waypoints)
             return "Le trajet a changé. Réessayez."
         val now = System.currentTimeMillis()
         val option = RouteOption(r, "BRouter · hors connexion", now + (r.durationSeconds * 1000).toLong(), null, false)
@@ -683,7 +686,7 @@ class RouteViewModel @Inject constructor(
         computedWith = p
         computedScooter = null
         activeId.value = r.id
-        computed.value = RouteUiState.Content(start, destName, listOf(option), r.id, v != null, now, preferences = p)
+        computed.value = RouteUiState.Content(start, destName, listOf(option), r.id, v != null, now, preferences = p, stops = waypoints)
         return null
     }
     /** Origine choisie par appui long sur la carte quand la position est inconnue. */

@@ -95,8 +95,9 @@ internal fun TripComparisonSheet(s: RouteUiState.Content, vm: RouteViewModel, cl
             val scope = rememberCoroutineScope()
             var busy by remember { mutableStateOf(false) }
             var issue by remember { mutableStateOf<String?>(null) }
-            if (s.stops.isEmpty() && s.options.none { it.route.id.startsWith("local-") }) {
-                Text("Le calcul hors connexion remplace ces options. À défaut de données internes, BRouter peut recevoir les deux points sur ce téléphone.")
+            s.options.firstOrNull { it.route.id == s.activeId }?.let { CorridorDownloads(it.route) }
+            if (s.options.none { it.route.id.startsWith("local-") }) {
+                Text("Le calcul local remplace les options. Les évitements sont des préférences. Sans étapes ni options, BRouter installé sur ce téléphone peut recevoir les deux points.")
                 OutlinedButton(onClick = {
                     busy = true
                     scope.launch {
@@ -135,4 +136,41 @@ private fun FuelPlan(vm: RouteViewModel, route: fr.roadly.core.model.Route, clos
     places.orEmpty().forEach { station ->
         TextButton(onClick = { vm.addStop(station); close() }) { Text("Ajouter · " + station.name) }
     }
+}
+
+@Composable
+private fun CorridorDownloads(route: fr.roadly.core.model.Route) {
+    val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val network = fr.roadly.core.map.RoadNetwork
+    val scope = rememberCoroutineScope()
+    val zones = remember(route.id) { network.corridor(route.geometry) }
+    var inventory by remember { mutableStateOf<Map<String, Long>?>(null) }
+    var active by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var status by remember { mutableStateOf("") }
+    LaunchedEffect(route.id) { inventory = network.inventory(context) }
+    val sizes = inventory ?: return
+    val missing = zones.filter { it in network.areas && (sizes[it] ?: 0L) == 0L }
+    Text("Réseau routier BRouter · " + zones.joinToString { network.areas[it] ?: it })
+    if (zones.any { it !in network.areas }) Text("Certaines portions sont hors des zones proposées.")
+    if (status.isNotBlank()) Text(status)
+    if (active != null) {
+        TextButton(onClick = { active?.cancel() }) { Text("Annuler les téléchargements") }
+    } else if (missing.isNotEmpty()) {
+        Text("Fichiers volumineux. Utilisez le Wi-Fi et gardez cet écran ouvert. Cartes et adresses à télécharger séparément.")
+        OutlinedButton(onClick = {
+            active = scope.launch {
+                try {
+                    missing.forEachIndexed { index, tile ->
+                        network.download(context, tile) { pct -> status = "Zone ${index + 1}/${missing.size} · $tile · $pct %" }
+                        inventory = network.inventory(context)
+                    }
+                    status = "Téléchargement terminé"
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    status = "Interrompu. Les zones terminées restent disponibles."
+                    throw e
+                } catch (_: Exception) { status = "Vérifiez la connexion, les transferts en cours et l’espace disponible." }
+                finally { active = null }
+            }
+        }) { Text("Télécharger les zones manquantes (${missing.size})") }
+    } else if (zones.isNotEmpty() && zones.all { it in network.areas }) Text("Réseau des zones traversées installé")
 }

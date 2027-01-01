@@ -1161,9 +1161,9 @@ class NavigationSession @Inject constructor(
             runScope.launch {
                 val result = try {
                     withTimeout(GuidanceConstants.REROUTE_TIMEOUT_MS) {
-                        if (route.providerId == "brouter" && roadContext != null && !routePreferences.any &&
-                            scooter == null && vehicle?.type?.isHeavy != true && rerouteWaypoints().isEmpty()) {
-                            val local = fr.roadly.core.map.RoadNetwork.route(roadContext, fix.point, destination)
+                        if (route.providerId == "brouter" && roadContext != null &&
+                            scooter == null && vehicle?.type?.isHeavy != true) {
+                            val local = fr.roadly.core.map.RoadNetwork.route(roadContext, fix.point, destination, rerouteWaypoints(), routePreferences)
                             if (local == null) Outcome.Failure(AppError.NoResult) else Outcome.Success(listOf(local))
                         } else routing.route(
                             RouteRequest(
