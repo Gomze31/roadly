@@ -271,17 +271,24 @@ fun RouteScreen(
             // Une étiquette dont le point passe sous l'en-tête ou le panneau n'est pas affichée : elle transparaissait
             // derrière le verre et se mêlait aux pastilles de mode (constaté sur le HONOR).
             val labelMargin = with(density) { 28.dp.toPx() }
-            labels.forEach { (id, point) ->
-                val pt = remember(tick, point) { map.toScreen(point) } ?: return@forEach
-                val at = Offset(pt.x.toFloat(), pt.y.toFloat())
-                if (headerBounds.inflate(labelMargin).contains(at) || panelBounds.inflate(labelMargin).contains(at)) return@forEach
-                val option = content.options.first { it.route.id == id }
-                ChooseLabel(
-                    duration = fr.roadly.core.common.Formatters.duration(option.route.durationSeconds),
-                    onClick = { vm.selectRoute(id) },
-                    modifier = Modifier.offset { IntOffset(pt.x.roundToInt(), pt.y.roundToInt()) }
-                        .graphicsLayer { translationX = -size.width / 2f; translationY = -size.height / 2f },
-                )
+            // Projeter en une fois. La visibilité des étiquettes change pendant la recomposition.
+            val projected = remember(map, tick, labels) {
+                labels.mapNotNull { (id, point) ->
+                    map.toScreen(point)?.let { id to Offset(it.x, it.y) }
+                }
+            }
+            for ((id, at) in projected) {
+                androidx.compose.runtime.key(id) {
+                    if (!headerBounds.inflate(labelMargin).contains(at) && !panelBounds.inflate(labelMargin).contains(at)) {
+                        val option = content.options.first { it.route.id == id }
+                        ChooseLabel(
+                            duration = fr.roadly.core.common.Formatters.duration(option.route.durationSeconds),
+                            onClick = { vm.selectRoute(id) },
+                            modifier = Modifier.offset { IntOffset(at.x.roundToInt(), at.y.roundToInt()) }
+                                .graphicsLayer { translationX = -size.width / 2f; translationY = -size.height / 2f },
+                        )
+                    }
+                }
             }
         }
 
