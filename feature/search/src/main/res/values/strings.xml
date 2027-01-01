@@ -78,4 +78,6 @@
     <string name="place_hours_source">Horaires OpenStreetMap, hors jours fériés et fermetures exceptionnelles.</string>
     <string name="place_call">Appeler le %1$s</string>
     <string name="place_website">Site web</string>
+    <string name="search_cat_sites">Points de vue et sites</string>
+    <string name="search_cat_villages">Villages</string>
 </resources>
