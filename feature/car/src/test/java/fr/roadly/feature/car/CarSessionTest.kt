@@ -44,6 +44,50 @@ class CarSessionTest {
 
     private fun world(permission: LocationPermissionState = LocationPermissionState.GRANTED) = CarTestWorld(permission).also { world = it }
 
+    @Test fun explicitPhoneNavigationStartsButAnOrdinaryMapLinkDoesNot() {
+        val w = world()
+        w.location.lastKnown = w.fixAtPoint(0)
+        w.session()
+        val link = w.deps.carScreen
+        assertFalse(link.handOff(Intent.ACTION_VIEW, "geo:48.85,2.32?q=Paris"))
+        assertFalse(link.handOff(Intent.ACTION_VIEW, "geo:48.85,2.32?intent=navigation&intent=search"))
+        assertTrue(link.handOff(Intent.ACTION_VIEW, "geo:48.85,2.32?intent=navigation"))
+        w.idle()
+        assertEquals(1, w.routeRequests.size)
+        assertEquals(CarRequest.STARTED, link.request.value)
+    }
+
+    @Test fun reconnectedHostOwnsTheTripAndManualRefresh() {
+        val w = world()
+        val (_, controller) = w.session()
+        w.startGuidance()
+        val link = w.deps.carScreen
+        assertNotNull(link.packet.value)
+        val count = w.nav.tripsSent.size
+        link.resendDirections()
+        assertEquals(count + 1, w.nav.tripsSent.size)
+        assertEquals(1, w.nav.navigationStartedCount)
+        val next = link.startSession()
+        w.moveTo(controller, Lifecycle.State.DESTROYED)
+        assertTrue(link.ownsSession(next))
+        assertEquals(0, w.nav.navigationEndedCount)
+        assertNull(link.packet.value)
+    }
+
+    @Test fun geminiDirectionsPreviewsWithoutReplacingTheActiveTrip() {
+        val w = world()
+        w.location.lastKnown = w.fixAtPoint(0)
+        val (session, _) = w.session()
+        w.startGuidance()
+        val before = w.navigation.state.value
+        session.onNewIntent(navigate("geo:43.61,1.45?intent=directions&mode=d&avoid=t&entry=assistant"))
+        w.idle()
+        assertTrue(w.screens.top is CarRoutePreviewScreen)
+        assertEquals(CarRequest.PREVIEW, w.deps.carScreen.request.value)
+        assertEquals(before, w.navigation.state.value)
+        assertEquals(1, w.nav.navigationStartedCount)
+    }
+
     @Test fun fordCompactResendsOneLightweightStep() {
         val w = world()
         w.session()
@@ -55,7 +99,10 @@ class CarSessionTest {
         assertEquals(1, simple.steps.size)
         assertNull(simple.steps.single().maneuver?.icon)
         assertEquals(normal.steps.first().maneuver?.type, simple.steps.single().maneuver?.type)
-        assertEquals(normal.stepTravelEstimates.first().remainingDistance, simple.stepTravelEstimates.first().remainingDistance)
+        val raw = (w.navigation.state.value as NavigationState.Guiding).progress.distanceToNextManeuverM
+        val distance = requireNotNull(simple.stepTravelEstimates.single().remainingDistance)
+        assertEquals(androidx.car.app.model.Distance.UNIT_METERS, distance.displayUnit)
+        assertEquals(raw.toLong().toDouble(), distance.displayDistance, 0.0)
         w.prefs.fordCompact.value = false
         w.idle()
         assertEquals(normal.steps, w.nav.tripsSent.last().steps)

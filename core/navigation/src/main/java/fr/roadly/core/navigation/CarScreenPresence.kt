@@ -8,7 +8,7 @@ import javax.inject.Singleton
 
 /** Dernière commande reçue par la session, quelle que soit l’application émettrice. */
 enum class CarRequest {
-    NONE, RESOLVING, CHOOSE, SEARCH, LOCATING, ROUTING, STARTED, ADDED, CONTROL, UNSUPPORTED, FAILED
+    NONE, RESOLVING, CHOOSE, PREVIEW, SEARCH, LOCATING, ROUTING, STARTED, ADDED, CONTROL, UNSUPPORTED, FAILED
 }
 
 /** État de transmission à Android Auto. Le véhicule ne confirme pas le rendu. */
@@ -36,6 +36,9 @@ class CarScreenPresence @Inject constructor() {
         val uri = when {
             action in setOf("androidx.car.app.action.NAVIGATE", "android.intent.action.NAVIGATE") &&
                 data.startsWith("geo:") -> data
+            action == "android.intent.action.VIEW" && data.startsWith("geo:") &&
+                data.substringAfter('?', "").split('&').filter { it.startsWith("intent=") }.singleOrNull() in
+                    setOf("intent=navigation", "intent=add_a_stop", "intent=directions") -> data
             action == "android.intent.action.VIEW" && data.startsWith("google.navigation:") ->
                 "geo:0,0?" + data.substringAfter(':').removePrefix("?")
             else -> return false
@@ -70,11 +73,33 @@ class CarScreenPresence @Inject constructor() {
     private val _interruptions = MutableStateFlow(0)
     val interruptions = _interruptions.asStateFlow()
 
-    fun startSession() {
+    // Seule la session principale la plus récente peut piloter le guidage.
+    private var generation = 0L
+    private var revoke: (() -> Unit)? = null
+    private var resend: (() -> Unit)? = null
+    private val _packet = MutableStateFlow<String?>(null)
+    val packet = _packet.asStateFlow()
+    fun packetSent(description: String) { _packet.value = description }
+    fun resendDirections() { if (active.value) resend?.invoke() }
+    fun ownsSession(id: Long) = id == generation && revoke != null
+
+    fun closeSession(id: Long) {
+        if (!ownsSession(id)) return
+        revoke = null
+        resend = null
+    }
+
+    fun startSession(onReplaced: () -> Unit = {}, onResend: () -> Unit = {}): Long {
+        generation++
+        revoke?.invoke()
+        revoke = onReplaced
+        resend = onResend
+        _packet.value = null
         received(CarRequest.NONE)
         _sent.value = 0
         _interruptions.value = 0
         _directions.value = CarDirections.IDLE
+        return generation
     }
 
     fun report(value: CarDirections) {

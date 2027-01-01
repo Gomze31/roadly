@@ -3,6 +3,7 @@ package fr.roadly.feature.route
 import fr.roadly.core.model.GeoPoint
 import fr.roadly.core.model.ManeuverType
 import org.junit.Test
+import fr.roadly.core.map.decodeLocalRoute
 
 class LocalRouterTest {
     @Test fun offlineGeometryAndManeuversAreChecked() {

@@ -71,4 +71,5 @@
     <string name="car_command_unsupported">Cette commande est indisponible dans Roadly en voiture.</string>
     <string name="car_command_no_trip">Démarrez un guidage avant d’ajouter une étape.</string>
     <string name="car_command_favorite_missing">Enregistrez ce favori dans Roadly avant de l’utiliser.</string>
+    <string name="car_local_route">Hors ligne</string>
 </resources>

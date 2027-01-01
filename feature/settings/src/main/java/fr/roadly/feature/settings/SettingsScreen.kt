@@ -456,6 +456,7 @@ private fun SettingsPageContent(page: SettingsPage, state: SettingsUiState, vm: 
         }
         SettingsPage.COMMUNITY -> {
             val community by vm.community.collectAsStateWithLifecycle()
+            if (community.isConfigured) vm.familyRepo?.let { FamilyViewer(it, community.supabaseUrl) }
             CommunityGroup(community, onSave = vm::saveCommunity, onClear = vm::clearCommunity)
         }
         SettingsPage.PROVIDERS -> {

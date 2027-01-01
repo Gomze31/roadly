@@ -28,7 +28,11 @@ internal class CarTripPublisher(
     fun update(g: NavigationState.Guiding, force: Boolean = false, simple: Boolean = false) {
         val model = CarGuidanceMapper.map(g)
         // Même étape, mêmes textes, même minute d'arrivée : l'hôte a déjà ce résumé (l'état est émis à chaque position).
-        val key = CarGuidanceMapper.tripKey(g.route.id, g.progress.nextManeuverIndex, model, deps.guidance.destinationName)
+        val summary = CarGuidanceMapper.tripKey(g.route.id, g.progress.nextManeuverIndex, model, deps.guidance.destinationName)
+        val minimalPacket = compact || simple
+        // SYNC peut ne pas restituer les unités à décimales. Donner directement les mètres.
+        val meters = model?.distanceToCurrentM?.toLong()
+        val key = if (minimalPacket && meters != null) summary to (meters / 10) else summary
         val now = deps.clock.nowMs()
         // Rafraîchir les longues lignes droites même si la distance arrondie reste identique.
         if (!force && key == sentTripKey && lastSentAt?.let { now - it in 0L until 10_000L } == true) return
@@ -38,7 +42,9 @@ internal class CarTripPublisher(
             val speedMps = ((g.speedKmh ?: 0.0) / 3.6).coerceAtLeast(MIN_STEP_SPEED_MPS)
             val seconds = (model.distanceToCurrentM / speedMps).coerceAtMost(model.remainingDurationS)
             val stepEta = now + (seconds * 1000).toLong()
-            val stepEstimate = TravelEstimate.Builder(distance(CarDistances.maneuver(model.distanceToCurrentM)), DateTimeWithZone.create(stepEta, TimeZone.getDefault()))
+            val stepDistance = if (minimal) Distance.create(model.distanceToCurrentM.toLong().toDouble(), Distance.UNIT_METERS)
+                else distance(CarDistances.maneuver(model.distanceToCurrentM))
+            val stepEstimate = TravelEstimate.Builder(stepDistance, DateTimeWithZone.create(stepEta, TimeZone.getDefault()))
                 .setRemainingTimeSeconds((stepEta - now) / 1000)
                 .build()
             val destination = Destination.Builder().setName(deps.guidance.destinationName ?: carContext.getString(R.string.car_destination)).build()
@@ -80,6 +86,11 @@ internal class CarTripPublisher(
                 if (compact || simple) throw e
                 compact = true
                 buildTrip(true).also(navigationManager::updateTrip)
+            }
+            if (!trip.isLoading && model != null) {
+                val kind = if (simple || compact) "simplifié" else "complet"
+                deps.carScreen.packetSent("Mode $kind · " + (if (trip.steps.size == 1) "une manœuvre" else "deux manœuvres") +
+                    " · " + model.distanceToCurrentM.toInt() + " m avant la prochaine")
             }
             lastSentAt = now
             sentTripKey = key

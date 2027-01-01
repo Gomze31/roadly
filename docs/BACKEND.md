@@ -50,3 +50,7 @@ Limites restantes : sans compte, un attaquant disposant de nombreuses adresses I
 - Modération humaine (tableau de bord) : à faire côté Supabase (table `reports`, colonne `active`).
 - Détection des signalements incohérents au-delà des règles ci-dessus (vitesse, fréquence) : à ajouter dans `create_report`.
 - Autres conducteurs sur la carte : volontairement non implémenté (exige l'envoi périodique de la position).
+
+## Suivi familial
+
+Appliquer [family.sql](../backend/supabase/family.sql) après schema.sql sur le serveur choisi. Activer pg_cron et exécuter la commande de purge en fin du fichier. Restreindre les journaux et la rétention des sauvegardes contenant des positions. Sans purge planifiée, les lignes expirées deviennent illisibles via la fonction après 90 secondes mais restent en base jusqu’au prochain appel. Le serveur peut lire les positions. Utiliser uniquement un serveur de confiance.

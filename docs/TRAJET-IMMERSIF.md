@@ -22,7 +22,8 @@
 
 - Dans la fiche de trajet, appuyer sur **Comparer**. Le retard estimé porte sur les portions mesurées. Les incidents connus et les virages serrés aident à choisir. Le coût énergétique exclut les péages. Les durées habituelles reposent sur les trajets locaux comparables et exigent au moins trois observations par plage.
 - La météo, si activée, situe les précipitations prévues aux points échantillonnés. Le vent traversier dépend du cap. Une prévision ne décrit pas nécessairement les conditions au passage.
-- Pour un nouveau calcul local, installer [BRouter](https://github.com/abrensch/brouter), télécharger les régions traversées et configurer son profil voiture rapide. En cas d’échec du calcul en ligne, utiliser **Calculer avec BRouter** pour un trajet voiture direct sans restrictions. Vérifier le tracé avant le départ. Ce calcul ne vérifie ni les fermetures ni les péages. La carte et la recherche restent distinctes.
+- Avant une coupure, dans **Réglages → Données → Routes hors connexion**, télécharger toutes les zones traversées. Par exemple E0_N40 pour Toulouse. Les données [OpenStreetMap](https://www.openstreetmap.org/copyright) sont fournies par [BRouter](https://brouter.de/brouter/segments4/). Le moteur [BRouter](https://github.com/abrensch/brouter) et le profil car-vario sont intégrés. Enregistrer la destination dans les favoris et télécharger également la carte du trajet si nécessaire.
+- Dans **Comparer** ou après échec, utiliser **Calculer hors connexion**. En voiture, choisir **Hors ligne** après un échec. Trajet automobile direct sans évitements, étapes, profil lourd ni horaire imposé. Vérifier la proposition, surtout aux abords des zones piétonnes. Les fermetures, les péages, le recalcul automatique hors ligne et la recherche d’adresses hors connexion ne sont pas garantis. Le téléphone peut aussi utiliser BRouter externe en secours.
 
 ### Pendant le trajet
 
@@ -34,3 +35,7 @@
 
 - Ouvrir le véhicule garé sur la carte pour ajouter une photo du niveau ou de la place. La vignette reste liée à ce stationnement.
 - Dans la relecture d’un trajet voiture, la souplesse correspond au pourcentage du temps de roulage observé avec une variation de vitesse au plus égale à 1,5 m/s² en valeur absolue. Il faut une minute exploitable. Les intervalles hors de 0,75 à 6 secondes, les arrêts, les vitesses manquantes et les variations aberrantes sont ignorés. Cet indicateur ne mesure ni les émissions ni la sécurité du conducteur.
+
+### Suivi familial facultatif
+
+Les deux téléphones doivent utiliser le même [serveur communautaire](BACKEND.md) avec le module de suivi. À l’arrêt, ouvrir la fiche du trajet pendant le guidage puis la vue passager. Choisir **Partager pendant 30 min** et envoyer le code à un proche. Sur le second téléphone, aller dans **Réglages → Communauté → Suivre un proche**. Le code donne accès à la dernière position approximative et à l’heure d’arrivée estimée. Ne pas le publier. Le suivi peut être arrêté dans la fiche du trajet. L’affichage peut être interrompu si le téléphone met Roadly en veille.

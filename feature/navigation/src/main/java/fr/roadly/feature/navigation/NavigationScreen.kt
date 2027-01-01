@@ -1080,6 +1080,10 @@ internal fun GuidanceSheets(state: NavigationUiState, vm: NavigationViewModel) {
             var showTrip by remember(state.route?.id) { mutableStateOf(false) }
             if (showTrip) PassengerSheet(vm, state) { showTrip = false }
             else TripDetailsSheet(state, destination, onDismiss = vm::closeSheet, companion = {
+                val sharing by vm.family.status.collectAsStateWithLifecycle()
+                if (sharing.active) androidx.compose.material3.TextButton(onClick = vm.family::stop) {
+                    Text("Arrêter le suivi familial")
+                }
                 val connected by vm.carVisible.collectAsStateWithLifecycle()
                 androidx.compose.material3.TextButton(onClick = { showTrip = true }) {
                     Text(if (connected) "Écran passager · Android Auto" else "Vue du trajet et position GPS")

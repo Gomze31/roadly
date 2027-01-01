@@ -34,6 +34,8 @@ internal class CarRoutePreviewScreen(
     private val deps: CarDependencies,
     private val renderer: CarMapRenderer,
     private val place: Place,
+    private val avoid: String = "",
+    localFirst: Boolean = false,
 ) : Screen(carContext) {
     private var options: List<RouteOption>? = null
     private var error: AppError? = null
@@ -51,10 +53,15 @@ internal class CarRoutePreviewScreen(
             override fun onStart(owner: LifecycleOwner) = showOnMap()
             override fun onStop(owner: LifecycleOwner) = renderer.clearRoutes()
         })
-        load()
+        load(localFirst)
     }
 
-    private fun load() {
+    private suspend fun preferences() = deps.prefs.routePreferences.first().let { p ->
+        p.copy(avoidTolls = p.avoidTolls || 't' in avoid,
+            avoidHighways = p.avoidHighways || 'h' in avoid, avoidFerries = p.avoidFerries || 'f' in avoid)
+    }
+
+    private fun load(local: Boolean = false) {
         options = null
         error = null
         selected = 0
@@ -66,9 +73,15 @@ internal class CarRoutePreviewScreen(
                 invalidate()
                 return@launch
             }
-            val prefs = deps.prefs.routePreferences.first()
+            val prefs = preferences()
             val vehicle = deps.vehicles.profile.first()
-            when (val r = deps.alternatives(origin, place.point, vehicle, deps.clock.nowMs(), prefs)) {
+            if (local) {
+                val route = if (vehicle?.type?.isHeavy == true || prefs.any || deps.guidance.lightVehicleMode()) null
+                    else fr.roadly.core.map.RoadNetwork.route(carContext.applicationContext, origin, place.point)
+                if (route == null) error = AppError.NoResult
+                else options = listOf(RouteOption(route, "Hors ligne · fermetures non vérifiées",
+                    deps.clock.nowMs() + (route.durationSeconds * 1000).toLong(), null, false))
+            } else when (val r = deps.alternatives(origin, place.point, vehicle, deps.clock.nowMs(), prefs)) {
                 is Outcome.Success -> options = r.value.takeIf { it.isNotEmpty() } ?: run { error = AppError.NoResult; null }
                 is Outcome.Failure -> error = r.error
             }
@@ -124,6 +137,11 @@ internal class CarRoutePreviewScreen(
             return MessageTemplate.Builder(message)
                 .withHeader(carContext, place.name, Action.BACK)
                 .addAction(CarActions.text(carContext, R.string.car_retry) { load() })
+                .apply {
+                    if (deps.location.lastKnown != null && avoid.isEmpty()) {
+                        addAction(CarActions.text(carContext, R.string.car_local_route) { load(local = true) })
+                    }
+                }
                 .build()
         }
         val caps = carContext.capabilities()
@@ -192,8 +210,13 @@ internal class CarRoutePreviewScreen(
     /** La session pousse l'écran de guidage dès que l'état passe en guidage. */
     private fun start(option: RouteOption) {
         lifecycleScope.launch {
-            val prefs = deps.prefs.routePreferences.first()
+            val prefs = preferences()
             val vehicle = deps.vehicles.profile.first()
+            if (option.route.id.startsWith("local-") && (prefs.any || vehicle?.type?.isHeavy == true || deps.guidance.lightVehicleMode())) {
+                error = AppError.NoResult
+                invalidate()
+                return@launch
+            }
             deps.guidance.start(option, prefs, vehicle, emptyList(), place.name)
         }
     }
