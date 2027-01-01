@@ -212,6 +212,10 @@ internal fun RouteChoicePanel(
                 Spacer(Modifier.height(12.dp))
                 // Les contraintes de trajet restent visibles, même sur écran étroit.
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (active.route.providerId == "brouter") Text(
+                        "BRouter hors connexion · péages et fermetures non vérifiés" +
+                            if (active.route.maneuvers.size <= 2) " · sans indications intermédiaires" else "",
+                        color = c.textPrimary, style = MaterialTheme.typography.bodyMedium)
                     // ZFE : une interdiction doit se voir sans faire défiler.
                     s.zfe[active.route.id]?.firstOrNull { it.verdict != fr.roadly.core.data.zfe.ZfeVerdict.NO_RESTRICTION }?.let { z ->
                         val (text, color) = zfePill(z)

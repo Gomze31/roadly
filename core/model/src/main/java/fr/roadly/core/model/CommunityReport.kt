@@ -18,6 +18,16 @@ data class CommunityReport(
     /** Incident d'une source officielle (Bison Futé) présenté comme un signalement : il ne se confirme ni ne se dément. */
     val official: Boolean get() = id.startsWith(OFFICIAL_ID_PREFIX)
 
+    fun confidence(nowMs: Long): String = when {
+        expiresAtEpochMs <= nowMs -> "Expiré"
+        official -> "Source officielle"
+        denials >= 2 && denials >= confirmations -> "Présence contestée"
+        nowMs - createdAtEpochMs > 30 * 60_000L -> "À revérifier"
+        confirmations >= 3 && denials == 0 -> "Confirmé plusieurs fois"
+        confirmations > denials -> "Confirmé par la communauté"
+        else -> "À confirmer"
+    }
+
     companion object {
         const val OFFICIAL_ID_PREFIX = "bf:"
     }

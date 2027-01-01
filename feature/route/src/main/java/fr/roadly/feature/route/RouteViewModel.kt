@@ -644,6 +644,29 @@ class RouteViewModel @Inject constructor(
         if (trip?.override?.value != null) trip.set(value) else viewModelScope.launch { prefs.setRoutePreferences(value) }
     }
     fun retry() { reload.value++ }
+
+    suspend fun calculateLocal(context: android.content.Context): String? {
+        val before = computed.value as? RouteUiState.Error ?: return "Trajet en cours de modification"
+        val start = origin.value ?: return "Position indisponible"
+        val end = destination
+        val v = vehicleRepo.profile.first()
+        val p = (tripPreferences?.effective(prefs.routePreferences) ?: prefs.routePreferences).first()
+        if (travelMode.value != TravelMode.CAR || v?.type?.isHeavy == true || p.any ||
+            stops.value.isNotEmpty() || arriveAt.value != null || plannedAtOpen != null)
+            return "Choisissez une voiture, sans étape, évitement ni horaire imposé."
+        cancelImmediateStart()
+        val r = localRoute(context, start, end) ?: return "Vérifiez BRouter, les régions téléchargées et le profil voiture rapide."
+        if (computed.value !== before || origin.value != start || destination != end || travelMode.value != TravelMode.CAR || stops.value.isNotEmpty())
+            return "Le trajet a changé. Réessayez."
+        val now = System.currentTimeMillis()
+        val option = RouteOption(r, "BRouter · hors connexion", now + (r.durationSeconds * 1000).toLong(), null, false)
+        computedVehicle = v
+        computedWith = p
+        computedScooter = null
+        activeId.value = r.id
+        computed.value = RouteUiState.Content(start, destName, listOf(option), r.id, v != null, now, preferences = p)
+        return null
+    }
     /** Origine choisie par appui long sur la carte quand la position est inconnue. */
     fun setOrigin(point: GeoPoint) { cancelImmediateStart(); origin.value = point }
     val destinationPoint: GeoPoint get() = destination

@@ -240,6 +240,9 @@ fun RouteScreen(
             RoadlyMap(styleUrl = state.styleUrl, controller = map, modifier = Modifier.fillMaxSize(), onRouteClick = if (flight) null else vm::selectRoute, onMapLongClick = if (flight) null else ({ vm.setOrigin(it) }))
         }
 
+        if (!flight && content != null && selected != null) {
+            content.weather[selected.id]?.let { PrecipitationMarkers(map, it) }
+        }
         if (flight && selected != null) {
             val buildings by vm.previewBuildings.collectAsStateWithLifecycle(initialValue = false)
             // La caméra pilote la carte pendant le survol. Seuls les contrôles au-dessus répondent.
@@ -336,7 +339,19 @@ fun RouteScreen(
                         }
                     }
                 }
-                is RouteUiState.Error -> GlassPanel(Modifier.fillMaxWidth()) { ErrorState(s.error.userMessage(), onRetry = vm::retry) }
+                is RouteUiState.Error -> GlassPanel(Modifier.fillMaxWidth()) {
+                    var busy by remember(s) { mutableStateOf(false) }
+                    var issue by remember(s) { mutableStateOf<String?>(null) }
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        ErrorState(s.error.userMessage(), onRetry = vm::retry)
+                        Text("Hors ligne · transmet le départ et l’arrivée à BRouter sur ce téléphone. Profil voiture et régions à préparer dans BRouter.")
+                        androidx.compose.material3.TextButton(enabled = !busy, onClick = {
+                            busy = true
+                            saveScope.launch { try { issue = vm.calculateLocal(context) } finally { busy = false } }
+                        }) { Text(if (busy) "Calcul local…" else "Calculer avec BRouter") }
+                        issue?.let { Text(it) }
+                    }
+                }
                 is RouteUiState.Content -> if (s.scooter != null) ScooterChoicePanel(
                     s, offline, onSelect = vm::selectRoute, onPreferences = vm::setScooterPreferences, onBattery = vm::setBattery,
                     onDownload = {
