@@ -28,7 +28,7 @@ internal fun RoadIndicator(map: MapController, night: Boolean, tip: List<fr.road
         tick.value
         val pose = map.indicator() ?: return@Canvas
         if (!pose.x.isFinite() || !pose.y.isFinite() || !pose.degrees.isFinite()) return@Canvas
-        overlay.sky(drawContext.canvas.nativeCanvas, size.width, size.height, location)
+        overlay.sky(drawContext.canvas.nativeCanvas, size.width, size.height, location, wet)
         overlay.guide(drawContext.canvas.nativeCanvas, line, density, wet, map::toScreen)
         val r = 24.dp.toPx()
         val p = Offset(pose.x, pose.y)

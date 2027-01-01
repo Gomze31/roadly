@@ -18,7 +18,7 @@ class DriveOverlay {
     private var minute = -1L
     private var lastHeight = 0f
 
-    fun sky(canvas: Canvas, width: Float, height: Float, location: GeoPoint?) {
+    fun sky(canvas: Canvas, width: Float, height: Float, location: GeoPoint?, wet: Boolean = false) {
         if (location == null || height <= 0f) return
         val now = System.currentTimeMillis()
         val edge = height * .21f
@@ -35,6 +35,10 @@ class DriveOverlay {
             minute = now / 60000
         }
         canvas.drawRect(0f, 0f, width, edge, atmosphere)
+        if (wet) {
+            brush.color = 0x2266788d
+            canvas.drawRect(0f, 0f, width, edge * .45f, brush)
+        }
     }
 
 

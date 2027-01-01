@@ -188,6 +188,7 @@ internal class JunctionRenderer {
         } * (if (d.degraded) 0.5f else 1f)
         GLES30.glUniform1f(loc("uEmphasis"), emphasis)
         GLES30.glUniform1f(loc("uScroll"), if (d.phase >= JunctionPhase.PRECISE) 0.9f else 0.55f)
+        GLES30.glUniform1f(loc("uWet"), if (palette.wet) 1f else 0f)
         GLES30.glUniform1f(loc("uNight"), if (palette.night) 1f else 0f)
     }
 
@@ -422,7 +423,7 @@ precision highp float;
 in vec3 vWorld; in vec3 vNormal; in vec4 vColor; in vec2 vUv; in float vMat;
 uniform vec3 uEye; uniform vec3 uLightDir; uniform vec3 uFog; uniform vec3 uGrid;
 uniform float uFogDensity; uniform float uTime; uniform float uVehicleS; uniform float uEmphasis; uniform float uScroll;
-uniform float uClipBehind; uniform float uNight;
+uniform float uClipBehind; uniform float uNight; uniform float uWet;
 out vec4 frag;
 void main() {
   int m = int(vMat + 0.5);
@@ -433,12 +434,21 @@ void main() {
     float diff = max(dot(n, -uLightDir), 0.0);
     float hemi = 0.5 + 0.5 * n.y;
     c *= 0.42 + 0.33 * hemi + 0.42 * diff;
-    if (uNight > 0.5 && abs(n.y) < 0.1 && vWorld.y > 3.0 && vUv.y > 2.8) {
-      vec2 cell = vec2((vWorld.x + vWorld.z) * 0.31, vWorld.y * 0.32);
+    vec3 eyeDir = normalize(uEye - vWorld);
+    if (uWet > 0.5 && n.y > 0.85) {
+      float fresnel = pow(1.0 - clamp(dot(eyeDir, n), 0.0, 1.0), 3.0);
+      float streak = 0.6 + 0.4 * sin(vWorld.x * 2.8 + sin(vWorld.z * 0.27));
+      c = mix(c, uFog, min(0.26, fresnel * streak * 0.32));
+    }
+    if (abs(n.y) < 0.1 && vWorld.y > 3.0 && vUv.y > 2.8) {
+      vec2 cell = vec2(dot(vWorld.xz, vec2(n.z,-n.x)) * 0.31, vWorld.y * 0.32);
       vec2 pane = abs(fract(cell) - vec2(0.5));
       float seed = fract(dot(floor(cell), vec2(0.347, 0.713)));
-      if (pane.x < 0.20 && pane.y < 0.21 && seed > 0.62)
-        c = mix(c, vec3(1.0,0.77,0.45), 0.55);
+      float mask = (1.0 - smoothstep(0.18, 0.23, max(pane.x,pane.y))) *
+                   (1.0 - smoothstep(100.0, 235.0, length(uEye - vWorld)));
+      vec3 glass = mix(vec3(0.07,0.15,0.24), uFog, 0.38 + 0.20 * abs(eyeDir.y));
+      if (uNight > 0.5) glass = seed > 0.62 ? vec3(1.0,0.77,0.45) : vec3(0.04,0.07,0.11);
+      c = mix(c, glass, mask * 0.55);
     }
   } else if (m == 1) {
     float across = abs(vUv.x - 0.5) * 2.0;
