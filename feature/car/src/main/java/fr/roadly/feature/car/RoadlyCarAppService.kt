@@ -49,6 +49,8 @@ class CarDependencies @Inject constructor(
     val zfe: fr.roadly.core.data.zfe.ZfeSource,
     /** Incidents officiels Bison Futé (nombre par variante). */
     val traffic: fr.roadly.core.data.traffic.TrafficSource,
+    val nearby: fr.roadly.core.geocoding.NearbyPoiProvider? = null,
+    val fuel: fr.roadly.core.data.fuel.FuelStationProvider? = null,
 )
 
 /** Point d'entrée Android Auto (catégorie navigation). */

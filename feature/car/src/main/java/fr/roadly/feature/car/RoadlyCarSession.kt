@@ -325,6 +325,8 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
                 fail(carContext.getString(R.string.car_command_no_trip))
                 return@execute
             }
+            if (!fromPhone && !preview && target is CarNavigateTarget.Query &&
+                drivingCommand(target.text, add, avoid)) return@execute
             deps.carScreen.received(CarRequest.RESOLVING)
             val place = when (target) {
                 is CarNavigateTarget.Coordinates -> Place(
@@ -343,6 +345,67 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
                     initialResults = listOf(place), onDestination = { chosen -> execute { navigate(chosen, add, avoid) } }))
             } else navigate(place, add, avoid)
         }
+    }
+
+    private suspend fun drivingCommand(text: String, add: Boolean, avoid: String): Boolean {
+        val query = CarDestination.normalize(text)
+        val g = deps.navigation.state.value as? NavigationState.Guiding
+        val command = wheelCommand(query) ?: return false
+        deps.carScreen.received(CarRequest.CONTROL)
+        when (command) {
+            WheelCommand.MUTE, WheelCommand.UNMUTE -> deps.navigation.setMuted(command == WheelCommand.MUTE)
+            WheelCommand.DELAY -> message(g?.trafficDelay?.label ?: "Aucun guidage actif")
+            WheelCommand.DETOUR -> {
+                val offer = g?.detour?.takeIf { it.expiresMs > deps.clock.nowMs() }
+                if (offer == null) message("Aucun détour avantageux proposé")
+                else message("Détour proposé · gain estimé de ${offer.gainMinutes} min. Confirmez à l’écran.")
+            }
+            WheelCommand.PARKING, WheelCommand.FUEL -> {
+                val parking = command == WheelCommand.PARKING
+                val point = if (parking) g?.route?.geometry?.lastOrNull()
+                    else g?.progress?.snapped ?: deps.location.lastKnown?.point
+                if (point == null) {
+                    fail(if (parking) "Destination nécessaire" else "Position indisponible")
+                    return true
+                }
+                deps.carScreen.received(CarRequest.SEARCH)
+                val places = withTimeoutOrNull(12_000L) {
+                    if (parking) {
+                        val answer = deps.nearby?.nearby(fr.roadly.core.geocoding.PoiCategory.PARKING, point)
+                        (answer as? Outcome.Success)?.value.orEmpty().sortedBy { it.point.distanceTo(point) }
+                    } else {
+                        val fuel = deps.vehicles.profile.first()?.fuel
+                        if (fuel == null || fuel == fr.roadly.core.model.FuelType.ELECTRIC) {
+                            fail("Renseignez le carburant de votre véhicule")
+                            return@withTimeoutOrNull emptyList<Place>()
+                        }
+                        val answer = deps.fuel?.nearby(point)
+                        (answer as? Outcome.Success)?.value.orEmpty().mapNotNull { station ->
+                            val price = station.price(fuel) ?: return@mapNotNull null
+                            if (price.eurPerLitre <= 0 || !price.eurPerLitre.isFinite() ||
+                                price.updatedAtEpochMs?.let { deps.clock.nowMs() - it in 0L..604800000L } != true) return@mapNotNull null
+                            val label = String.format(Locale.FRANCE, "%.3f €/L · %s", price.eurPerLitre, station.name)
+                            price.eurPerLitre to station.toPlace().copy(name = label)
+                        }.sortedBy { it.first }.map { it.second }
+                    }
+                }.orEmpty().take(6)
+                if (places.isEmpty()) {
+                    if (deps.carScreen.request.value != CarRequest.FAILED) fail("Aucun résultat disponible")
+                    return true
+                }
+                val title = if (parking) "Parkings à destination" else "Prix à proximité"
+                deps.carScreen.received(CarRequest.CHOOSE)
+                screens.push(CarSearchScreen(carContext, deps, renderer, initialQuery = title,
+                    initialResults = places, onDestination = { chosen ->
+                        execute {
+                            if (g != null && (deps.navigation.state.value as? NavigationState.Guiding)?.route?.id != g.route.id)
+                                fail("Le trajet a changé. Relancez la recherche.")
+                            else navigate(chosen, add || (!parking && g != null), avoid)
+                        }
+                    }))
+            }
+        }
+        return true
     }
 
     private fun showPreview(place: Place, avoid: String) {

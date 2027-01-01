@@ -44,6 +44,21 @@ class CarSessionTest {
 
     private fun world(permission: LocationPermissionState = LocationPermissionState.GRANTED) = CarTestWorld(permission).also { world = it }
 
+    @Test fun commandsNeverBecomeGeocodingRequests() {
+        val w = world()
+        val (session, _) = w.session()
+        w.startGuidance()
+        val before = w.routeRequests.size
+        for (text in listOf("Combien de temps je vais perdre", "Évite les bouchons", "Coupe le son", "Remets le son")) {
+            session.onNewIntent(navigate("geo:0,0?q=" + Uri.encode(text)))
+            w.idle()
+            assertEquals(CarRequest.CONTROL, w.deps.carScreen.request.value)
+        }
+        assertEquals(before, w.routeRequests.size)
+        assertTrue(w.searches.isEmpty())
+        assertNull(wheelCommand("parking a destination de paris"))
+    }
+
     @Test fun frenchAssistantRequestAndClusterRecovery() {
         val w = world()
         w.location.lastKnown = w.fixAtPoint(0)

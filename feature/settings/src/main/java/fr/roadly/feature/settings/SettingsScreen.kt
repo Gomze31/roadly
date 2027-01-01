@@ -453,6 +453,7 @@ private fun SettingsPageContent(page: SettingsPage, state: SettingsUiState, vm: 
                             androidx.compose.material3.RadioButton(selected == index, onClick = null)
                         })
                 }
+                FordCalibration(selected, profiles.map { it.first }, vm::profile)
             }
             PalettePicker(vm, true)
             ObdPanel(state.vehicle)
