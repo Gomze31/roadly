@@ -357,6 +357,8 @@ object VoiceReplies {
         PoiCategory.CAR_WASH -> "Voici les stations de lavage autour de vous."
         PoiCategory.HOSPITAL -> "Voici les hôpitaux autour de vous."
         PoiCategory.VIEWPOINT -> "Voici les sites à découvrir."
+        PoiCategory.NATURE -> "Voici les sites naturels à proximité."
+        PoiCategory.HERITAGE -> "Voici les monuments et châteaux à proximité."
         PoiCategory.VILLAGE -> "Voici les villages à proximité."
         PoiCategory.CAFE -> "Voici les cafés autour de vous."
     }

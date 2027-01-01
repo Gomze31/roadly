@@ -90,7 +90,26 @@ class RouteViewModel @Inject constructor(
     private val nearbyPoi: fr.roadly.core.geocoding.NearbyPoiProvider? = null,
     private val history: fr.roadly.core.data.repository.TripRepository? = null,
     private val prepared: fr.roadly.core.navigation.PreparedRoute? = null,
+    private val fuelSource: fr.roadly.core.data.fuel.FuelStationProvider? = null,
+    internal val addressIndex: fr.roadly.core.data.OfflineAddresses? = null,
 ) : ViewModel() {
+    fun usableRange(now: Long): Int? = fr.roadly.core.navigation.FuelReserve.reading.value?.usefulRange(computedVehicle, now)
+
+    suspend fun planFuel(route: fr.roadly.core.model.Route): List<Place> {
+        val range = usableRange(android.os.SystemClock.elapsedRealtime()) ?: return emptyList()
+        val point = fr.roadly.core.navigation.FuelReserve.searchCenter(route.geometry, range) ?: return emptyList()
+        val fuel = computedVehicle?.fuel ?: return emptyList()
+        val answer = fuelSource?.nearby(point, radiusKm = 8) ?: return emptyList()
+        val now = System.currentTimeMillis()
+        return (answer as? Outcome.Success)?.value.orEmpty().mapNotNull { station ->
+            val price = station.price(fuel) ?: return@mapNotNull null
+            if (price.updatedAtEpochMs?.let { now - it in 0L..604800000L } != true ||
+                price.eurPerLitre <= 0.0 || !price.eurPerLitre.isFinite()) return@mapNotNull null
+            val label = String.format(java.util.Locale.FRANCE, "%.3f €/L · %s", price.eurPerLitre, station.name)
+            price.eurPerLitre to station.toPlace().copy(name = label)
+        }.sortedBy { it.first }.take(3).map { it.second }
+    }
+
     suspend fun prepareOffline(id: String): Boolean {
         val content = computed.value as? RouteUiState.Content ?: return false
         if (content.stops.isNotEmpty() || id.startsWith("offline-") || computedScooter != null) return false
@@ -652,12 +671,15 @@ class RouteViewModel @Inject constructor(
         val end = destination
         val v = vehicleRepo.profile.first()
         val p = (tripPreferences?.effective(prefs.routePreferences) ?: prefs.routePreferences).first()
-        if (travelMode.value != TravelMode.CAR || v?.type?.isHeavy == true || p.any ||
-            stops.value.isNotEmpty() || arriveAt.value != null || plannedAtOpen != null || departAt.value > System.currentTimeMillis() + 60_000L)
-            return "Choisissez une voiture, sans étape, évitement ni horaire imposé."
+        val waypoints = stops.value
+        if (travelMode.value != TravelMode.CAR || v?.type?.isHeavy == true || p.avoidTunnels || p.avoidFerries ||
+            arriveAt.value != null || plannedAtOpen != null || departAt.value > System.currentTimeMillis() + 60_000L)
+            return "Choisissez une voiture sans horaire imposé ni exclusion des tunnels ou ferries."
         cancelImmediateStart()
-        val r = localRoute(context, start, end) ?: return "Vérifiez les régions traversées dans Réglages → Données ou le profil voiture de BRouter."
-        if (computed.value !== before || origin.value != start || destination != end || travelMode.value != TravelMode.CAR || stops.value.isNotEmpty())
+        val local = if (waypoints.isEmpty() && !p.any) localRoute(context, start, end)
+            else fr.roadly.core.map.RoadNetwork.route(context, start, end, waypoints.map { it.point }, p)
+        val r = local ?: return "Vérifiez les régions traversées dans Réglages → Données ou le profil voiture de BRouter."
+        if (computed.value !== before || origin.value != start || destination != end || travelMode.value != TravelMode.CAR || stops.value != waypoints)
             return "Le trajet a changé. Réessayez."
         val now = System.currentTimeMillis()
         val option = RouteOption(r, "BRouter · hors connexion", now + (r.durationSeconds * 1000).toLong(), null, false)
@@ -665,7 +687,7 @@ class RouteViewModel @Inject constructor(
         computedWith = p
         computedScooter = null
         activeId.value = r.id
-        computed.value = RouteUiState.Content(start, destName, listOf(option), r.id, v != null, now, preferences = p)
+        computed.value = RouteUiState.Content(start, destName, listOf(option), r.id, v != null, now, preferences = p, stops = waypoints)
         return null
     }
     /** Origine choisie par appui long sur la carte quand la position est inconnue. */

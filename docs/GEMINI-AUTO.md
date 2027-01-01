@@ -108,3 +108,11 @@ Ouvrir Roadly en dernier dans le lanceur Android Auto et garder la voiture immob
 La resynchronisation annonce une fin puis un nouveau début de navigation à Android Auto et republie le trajet actif. Elle conserve le calcul et les étapes dans Roadly. La notification affiche la direction quand le type le permet, et reprend le symbole neutre pendant un recalcul ou une perte du GPS. Aucun de ces canaux ne confirme ce que SYNC a affiché.
 
 [Navigation et combiné Android Auto](https://developer.android.com/training/cars/apps/navigation) · [Formats de demande de l’assistant](https://developer.android.com/develop/devices/assistant/intents-assistant-nav-app)
+
+### Horizon 3.0
+
+Dans les réglages Android Auto, renseignez manuellement la version SYNC si vous la connaissez. Démarrez un guidage à l’arrêt. La calibration demande votre confirmation visuelle pour chaque profil. Une indication absente passe au prochain profil non testé. La confirmation reste locale et peut être effacée. Une version différente efface les résultats de calibration.
+
+Quand Android Auto transmet la phrase sous forme de demande de navigation à la session, Roadly reconnaît aussi « Quel est le retard », « Coupe le son », « Remets le son », « Évite les bouchons », « Parking à destination » et « Trouve-moi une station moins chère ». Les résultats de recherche sont à choisir sur l’écran central. Un parking remplace la destination, une station devient une étape si un trajet est en cours. Les prix de moins de sept jours sont triés pour le carburant du profil. La commande de détour indique le gain d’une offre déjà disponible, à confirmer sur l’écran.
+
+Un assistant peut répondre lui-même ou adresser une autre application. Aucun test logiciel ne prouve quel message le bouton physique enverra ni quelles informations le combiné affichera.

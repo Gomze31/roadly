@@ -116,6 +116,13 @@ class MapController(internal val context: Context, private val routePreview: Boo
     private var lastDanger: String = DangerZoneFeatures.EMPTY
     private var overlayScale = 1f
     private var lastZfe: String = ZfeFeatures.EMPTY
+    private var buildingOpacity = .85f
+    fun setApproachDepth(amount: Float) {
+        val opacity = .85f - .6f * (amount.coerceIn(0f, 1f) * 10).toInt() / 10f
+        if (buildingOpacity == opacity) return
+        buildingOpacity = opacity
+        if (styleReady) map?.style?.let { applyBuildings(it) }
+    }
     private var buildings3d = false
     private var buildingsColor = "#2A2D33"
     /** Photos aériennes IGN sous les routes et les étiquettes ([AerialImagery]) ; [aerialNight] = assombries. */
@@ -365,7 +372,7 @@ class MapController(internal val context: Context, private val routePreview: Boo
         val layer = FillExtrusionLayer(MapIds.LYR_BUILDINGS_3D, MapIds.STYLE_SRC_OPENMAPTILES).withSourceLayer(MapIds.STYLE_LYR_BUILDING).withProperties(
             fillExtrusionHeight(coalesce(get("render_height"), literal(0f))),
             fillExtrusionBase(coalesce(get("render_min_height"), literal(0f))),
-            fillExtrusionOpacity(0.85f),
+            fillExtrusionOpacity(buildingOpacity),
             fillExtrusionColor(buildingsColor),
             visibility(if (buildings3d) Property.VISIBLE else Property.NONE),
         )
@@ -426,7 +433,7 @@ class MapController(internal val context: Context, private val routePreview: Boo
     private fun applyBuildings(style: Style) {
         (style.getLayer(MapIds.LYR_BUILDINGS_3D) as? FillExtrusionLayer)?.setProperties(
             // Sur les photos aériennes, les toits réels sont visibles : des volumes gris par-dessus brouilleraient l'image.
-            fillExtrusionColor(buildingsColor), visibility(if (buildings3d && !aerial) Property.VISIBLE else Property.NONE),
+            fillExtrusionOpacity(buildingOpacity), fillExtrusionColor(buildingsColor), visibility(if (buildings3d && !aerial) Property.VISIBLE else Property.NONE),
         )
     }
 

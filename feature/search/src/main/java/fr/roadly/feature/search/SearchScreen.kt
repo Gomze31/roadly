@@ -28,6 +28,8 @@ import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
@@ -137,19 +139,44 @@ fun SearchScreen(onBack: () -> Unit, onNavigateToRoute: (Place) -> Unit, onPick:
         Spacer(Modifier.height(RoadlySpacing.xs))
         val scenic = state.results as? SearchResults.Content
         if (go != null && !state.routeActive && scenic != null && scenic.places.isNotEmpty() &&
-            scenic.category == state.category && state.category in listOf(PoiCategory.VILLAGE, PoiCategory.VIEWPOINT)) {
+            scenic.category == state.category && state.category in listOf(PoiCategory.VILLAGE, PoiCategory.VIEWPOINT, PoiCategory.NATURE, PoiCategory.HERITAGE)) {
+            val excursionScope = rememberCoroutineScope()
+            var coffee by remember(scenic) { mutableStateOf(false) }
+            var loading by remember(scenic) { mutableStateOf(false) }
+            var plan by remember(scenic) { mutableStateOf<SearchViewModel.Excursion?>(null) }
             var unavailable by remember(scenic) { mutableStateOf(false) }
             Text(if (unavailable) "Pas de boucle proche de cette durée. Essayez une autre durée."
                 else "Boucle en voiture · durée visée, à vérifier sur le trajet",
                 Modifier.padding(horizontal = RoadlySpacing.m), style = MaterialTheme.typography.bodyMedium)
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = RoadlySpacing.m)) {
                 for (minutes in listOf(30, 60, 90, 120)) {
-                    androidx.compose.material3.TextButton(onClick = {
-                        val target = vm.scenicLoop(scenic.places, minutes)
-                        unavailable = target == null
-                        if (target != null) onNavigateToRoute(target)
+                    androidx.compose.material3.TextButton(enabled = !loading, onClick = {
+                        excursionScope.launch {
+                            loading = true
+                            try {
+                                plan = vm.excursion(scenic.places, minutes, coffee, requireNotNull(scenic.category))
+                                unavailable = plan == null
+                            } finally { loading = false }
+                        }
                     }) { Text("$minutes min") }
                 }
+                androidx.compose.material3.FilterChip(selected = coffee, enabled = !loading, onClick = { coffee = !coffee },
+                    label = { Text("Pause café") })
+            }
+            if (loading) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+            plan?.let { trip ->
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { plan = null },
+                    title = { Text("Boucle · objectif ${trip.minutes} min") },
+                    text = { Text(trip.stops.joinToString("\n") { it.name } +
+                        (if (coffee && !trip.cafe) "\nAucun café trouvé à proximité." else "") +
+                        "\nRetour au départ. Vérifiez la durée routière et les accès en voiture.") },
+                    confirmButton = { androidx.compose.material3.TextButton(onClick = {
+                        plan = null
+                        if (vm.acceptExcursion(trip)) onNavigateToRoute(trip.end) else unavailable = true
+                    }) { Text("Calculer la boucle") } },
+                    dismissButton = { androidx.compose.material3.TextButton(onClick = { plan = null }) { Text("Modifier") } },
+                )
             }
         }
         // Ajout d'un arrêt au guidage en cours (recherche « sur mon trajet ») : attente du recalcul, ou échec.
@@ -278,6 +305,8 @@ internal fun PoiCategory.labelRes(): Int = when (this) {
     PoiCategory.CAR_WASH -> R.string.search_cat_car_wash
     PoiCategory.HOSPITAL -> R.string.search_cat_hospitals
     PoiCategory.VIEWPOINT -> R.string.search_cat_sites
+    PoiCategory.NATURE -> R.string.search_cat_nature
+    PoiCategory.HERITAGE -> R.string.search_cat_heritage
     PoiCategory.VILLAGE -> R.string.search_cat_villages
     PoiCategory.CAFE -> R.string.search_cat_cafes
 }
@@ -298,6 +327,8 @@ internal fun PoiCategory.icon(): ImageVector = when (this) {
     PoiCategory.CAR_WASH -> Icons.Default.LocalCarWash
     PoiCategory.HOSPITAL -> Icons.Default.LocalHospital
     PoiCategory.VIEWPOINT -> Icons.Default.Park
+    PoiCategory.NATURE -> Icons.Default.Park
+    PoiCategory.HERITAGE -> Icons.Default.Hotel
     PoiCategory.VILLAGE -> Icons.Default.Hotel
     PoiCategory.CAFE -> Icons.Default.LocalCafe
 }

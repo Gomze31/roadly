@@ -9,6 +9,24 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TrafficDelayTest {
+    @Test fun fuelRangeIsScopedToCurrentVehicleAndExpires() {
+        val vehicle = fr.roadly.core.model.VehicleProfile(fr.roadly.core.model.VehicleType.SUV,
+            fr.roadly.core.model.FuelType.E10, 7.0, null)
+        val r = RangeReading(vehicle, 100, 100L)
+        assertEquals(80, r.usefulRange(vehicle, 200L))
+        assertNull(r.usefulRange(vehicle.copy(consumptionPer100 = 8.0), 200L))
+        assertNull(r.usefulRange(vehicle, 1800101L))
+    }
+
+    @Test fun trendCannotCreateNegativeDelayOrAlterEtaInput() {
+        val sample = TrafficDelay(40, 1000.0, oldestMs = 1000L,
+            sections = listOf(SectionDelay(50.0, 1000.0, 40, 120, 10, 12)))
+        assertEquals(0, sample.projectedSeconds)
+        assertEquals(40, sample.seconds)
+        assertTrue(sample.coverageLabel(5000.0, 2000L).contains("20 %"))
+        assertNull(TrafficDelay().projectedSeconds)
+    }
+
     @Test fun detourBalancesDistanceDifficultyAndPrice() {
         check(detourGain(900.0, 660.0, false) == 4)
         check(detourGain(900.0, 660.0, false, extraMeters = 4000.0) == null)

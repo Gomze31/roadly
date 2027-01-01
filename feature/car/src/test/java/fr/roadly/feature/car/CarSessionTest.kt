@@ -44,6 +44,38 @@ class CarSessionTest {
 
     private fun world(permission: LocationPermissionState = LocationPermissionState.GRANTED) = CarTestWorld(permission).also { world = it }
 
+    @Test fun frameLimitRespectsHeatAndSecondaryDisplay() {
+        assertEquals(60, CarFramePolicy.limit(false, 80.0, false, 0))
+        assertEquals(30, CarFramePolicy.limit(true, 80.0, false, 0))
+        assertEquals(24, CarFramePolicy.limit(false, 10.0, true, 0))
+        assertEquals(15, CarFramePolicy.limit(false, 110.0, false, 3))
+    }
+
+    @Test fun mixedLaneOnlyHighlightsActualTurn() {
+        val left = fr.roadly.core.model.LaneDirection.LEFT
+        val through = fr.roadly.core.model.LaneDirection.STRAIGHT
+        val lane = fr.roadly.core.model.Lane(setOf(left, through), true)
+        val turn = fr.roadly.core.model.ManeuverType.TURN_LEFT
+        assertTrue(CarLanes.indicated(lane, left, turn, false))
+        assertFalse(CarLanes.indicated(lane, through, turn, false))
+        assertFalse(CarLanes.indicated(lane.copy(valid = false), left, turn, false))
+    }
+
+    @Test fun commandsNeverBecomeGeocodingRequests() {
+        val w = world()
+        val (session, _) = w.session()
+        w.startGuidance()
+        val before = w.routeRequests.size
+        for (text in listOf("Combien de temps je vais perdre", "Évite les bouchons", "Coupe le son", "Remets le son")) {
+            session.onNewIntent(navigate("geo:0,0?q=" + Uri.encode(text)))
+            w.idle()
+            assertEquals(CarRequest.CONTROL, w.deps.carScreen.request.value)
+        }
+        assertEquals(before, w.routeRequests.size)
+        assertTrue(w.searches.isEmpty())
+        assertNull(wheelCommand("parking a destination de paris"))
+    }
+
     @Test fun frenchAssistantRequestAndClusterRecovery() {
         val w = world()
         w.location.lastKnown = w.fixAtPoint(0)

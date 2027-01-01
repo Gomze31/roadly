@@ -52,5 +52,13 @@ class RoadNetworkTest {
         check(route.maneuvers.size > 2)
         check(route.maneuvers.last().type == fr.roadly.core.model.ManeuverType.ARRIVE)
         check("voicehints" in json)
+        val via = GeoPoint(43.60692,1.44713)
+        val start = GeoPoint(43.604103,1.443589)
+        val end = GeoPoint(43.6111,1.4536)
+        val multi = checkNotNull(RoadNetwork.calculate(folder, profile, start, end, listOf(via),
+            fr.roadly.core.model.RoutePreferences(avoidHighways = true, avoidTolls = true)))
+        val planned = checkNotNull(decodeLocalRoute(multi, start, end))
+        check(planned.geometry.minOf { it.distanceTo(via) } < 150)
+        check(RoadNetwork.corridor(planned.geometry) == listOf("E0_N40"))
     }
 }

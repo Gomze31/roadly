@@ -80,7 +80,7 @@ internal class CarGuidanceScreen(
                             ?: data.headline.takeIf { data.notices.isEmpty() && (data.deltaS ?: 0) >= 60 }
                     }
                     val current = deps.navigation.state.value as? NavigationState.Guiding ?: return@collect
-                    renderer.setHud(CarHudModel.from(current, toleranceKmh).copy(traffic = trafficLabel))
+                    renderer.setHud(CarHudModel.from(current, toleranceKmh).copy(traffic = (trafficLabel ?: conditions(current)).takeIf { valid }))
                 }
             }
         }
@@ -140,6 +140,17 @@ internal class CarGuidanceScreen(
         shownArrowIndex = -1
     }
 
+    private fun conditions(g: NavigationState.Guiding): String? {
+        val sky = g.atmosphere ?: return null
+        val label = when (sky.code) {
+            45, 48 -> "Brouillard"
+            in 71..77, 85, 86 -> "Neige"
+            95, 96, 99 -> "Orage"
+            else -> if (sky.wet == true) "Précipitations" else null
+        }
+        return listOfNotNull(label, sky.temperature?.let { "$it °C" }).joinToString(" · ").ifBlank { null }
+    }
+
     private fun drawMap(g: NavigationState.Guiding, hud: CarHudModel) {
         val route = g.route
         if (route.id != shownRouteId) {
@@ -171,10 +182,10 @@ internal class CarGuidanceScreen(
         // Caméra : croisière selon la vitesse, puis glissement vers le cadrage de la manœuvre à son approche (rond-point, sortie).
         val type = route.maneuvers.getOrNull(next)?.type ?: fr.roadly.core.model.ManeuverType.CONTINUE
         val camera = CarCameraPolicy.guidance(g.speedKmh, p.distanceToNextManeuverM, type, renderer.currentCamera,
-            complex = g.junction?.phase?.visible == true)
+            complex = g.junction?.phase?.visible == true || ribbon?.tunnel == true, curve = ribbon?.curve ?: 0.0, grade = ribbon?.grade ?: 0.0)
         renderer.setSpeed(g.speedKmh)
         renderer.follow(p.snapped, bearing, FollowProfile.GUIDANCE, camera)
-        renderer.setHud(hud.copy(traffic = trafficLabel.takeUnless { g.gpsLost || g.rerouting }))
+        renderer.setHud(hud.copy(traffic = (trafficLabel ?: conditions(g)).takeUnless { g.gpsLost || g.rerouting }))
     }
 
     /** Ce qui change l'affichage du gabarit (distances arrondies comme à l'écran, minute d'arrivée). */

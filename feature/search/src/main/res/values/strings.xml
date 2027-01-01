@@ -80,4 +80,6 @@
     <string name="place_website">Site web</string>
     <string name="search_cat_sites">Points de vue et sites</string>
     <string name="search_cat_villages">Villages</string>
+    <string name="search_cat_nature">Lacs, cols et cascades</string>
+    <string name="search_cat_heritage">Châteaux et patrimoine</string>
 </resources>

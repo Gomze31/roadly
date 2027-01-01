@@ -20,6 +20,8 @@ internal data class RoadRibbon(
     val line: List<GeoPoint>, val heading: Float?, val turn: List<GeoPoint>,
     val lights: List<GeoPoint>, val approach: Float,
     val travel: Double = 0.0, val side: Int = 0, val wet: Boolean = false, val speed: Double? = null,
+    val curve: Double = 0.0, val grade: Double = 0.0,
+    val weather: Int? = null, val tunnel: Boolean = false, val bridge: Boolean = false,
 ) {
     companion object {
         fun from(g: NavigationState.Guiding): RoadRibbon? {
@@ -42,8 +44,13 @@ internal data class RoadRibbon(
                 } }.toList()
             val heading = if (g.junction?.phase?.visible == true) p.bearingDeg
                 else RoadAhead.look(p.bearingDeg, speed, ahead((speed * 0.65).coerceIn(14.0, 70.0)))
-            return RoadRibbon(ahead((speed * 2.4).coerceIn(65.0, 260.0)), heading, turn, lights, ratio,
-                p.distanceAlongM, fr.roadly.core.map.approachSide(type, p.distanceToNextManeuverM), g.raining == true, g.speedKmh)
+            val corridor = ahead((speed * 2.4).coerceIn(65.0, 260.0))
+            val structure = g.profile?.takeIf { it.routeId == g.route.id }?.structures
+                ?.firstOrNull { p.distanceAlongM >= it.start && p.distanceAlongM < it.end }
+            return RoadRibbon(corridor, heading, turn, lights, ratio,
+                p.distanceAlongM, fr.roadly.core.map.approachSide(type, p.distanceToNextManeuverM), g.raining == true, g.speedKmh,
+                RoadAhead.curvature(corridor), RoadAhead.grade(g.route.elevationM, g.route.elevationIntervalM, p.distanceAlongM),
+                g.atmosphere?.code, structure?.tunnel == true, structure?.tunnel == false)
         }
     }
 }
@@ -86,7 +93,7 @@ internal class CarRoadView(context: Context, private val map: MapController) : V
     override fun onDraw(canvas: Canvas) {
         val road = frame ?: return
         val car = map.indicator() ?: return
-        overlay.sky(canvas, width.toFloat(), height.toFloat(), road.line.firstOrNull(), road.wet)
+        overlay.sky(canvas, width.toFloat(), height.toFloat(), road.line.firstOrNull(), road.wet, road.weather, road.tunnel)
         overlay.guide(canvas, road.line, dp, road.wet, map::toScreen)
         drawRoad(canvas, car, road, map::toScreen)
     }
@@ -142,7 +149,7 @@ internal class CarRoadView(context: Context, private val map: MapController) : V
         canvas.drawArc(-23f,-23f,23f,23f,-90f,360f*road.approach,false,paint)
         if (suv) {
             canvas.restore()
-            overlay.suv(canvas, car.x, car.y, car.degrees, dp, map.cameraPosition()?.tilt ?: 48.0, garage.paint.rgb ?: bodyColor, road.travel, road.side, road.wet, garage, road.speed)
+            overlay.suv(canvas, car.x, car.y, car.degrees, dp, map.cameraPosition()?.tilt ?: 48.0, garage.paint.rgb ?: bodyColor, road.travel, road.side, road.wet, garage, road.speed, road.grade)
             return
         }
         canvas.rotate(car.degrees)

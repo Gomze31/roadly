@@ -13,6 +13,32 @@ data class TrafficDelay(
     val oldestMs: Long? = null,
     val sections: List<SectionDelay> = emptyList(),
 ) {
+    fun coverageLabel(distanceM: Double, now: Long): String {
+        val stamp = oldestMs ?: return "Sans mesure de vitesse"
+        if (!distanceM.isFinite() || distanceM <= 0 || measuredM <= 0) return "Sans mesure de vitesse"
+        val pct = (100 * measuredM / distanceM).roundToInt().coerceIn(0, 100)
+        val age = now - stamp
+        return when {
+            age !in -60_000L..900_000L -> "Mesures périmées"
+            age > 300_000L -> "Mesures de plus de 5 min · $pct % du trajet"
+            pct < 50 -> "Couverture limitée · $pct % du trajet"
+            else -> "Mesures récentes · $pct % du trajet"
+        }
+    }
+
+    // Estimation indicative au passage. La décision de détour conserve les seules mesures réelles.
+    val projectedSeconds: Int? get() {
+        var change = 0.0
+        var valid = false
+        for (s in sections) {
+            val speed = s.projectedKmh ?: continue
+            if (speed <= 0 || s.speedKmh <= 0 || s.lengthM <= 0) continue
+            valid = true
+            change += (3.6 * s.lengthM * (1.0 / speed - 1.0 / s.speedKmh)).coerceAtLeast(-s.seconds.toDouble())
+        }
+        return if (valid) (seconds + change).roundToInt().coerceAtLeast(0) else null
+    }
+
     val minutes get() = (seconds / 60.0).roundToInt()
     val label get() = when {
         measuredM <= 0 -> "Retard non mesuré"

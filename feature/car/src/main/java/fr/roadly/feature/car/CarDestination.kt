@@ -42,3 +42,17 @@ internal object CarDestination {
         return best.takeIf { matches.all { it.point.distanceTo(best.point) < 35.0 } }
     }
 }
+
+internal enum class WheelCommand { MUTE, UNMUTE, DELAY, DETOUR, PARKING, FUEL }
+
+internal fun wheelCommand(query: String): WheelCommand? = when (query) {
+    "coupe le son", "coupe la voix", "desactive le guidage vocal" -> WheelCommand.MUTE
+    "remets le son", "active le guidage vocal", "reactive le son" -> WheelCommand.UNMUTE
+    "quel retard", "combien de temps je vais perdre", "quel est le retard", "etat du trafic" -> WheelCommand.DELAY
+    "evite les bouchons", "cherche un detour", "evite le trafic" -> WheelCommand.DETOUR
+    "trouve moi un parking a destination", "parking a destination", "parking a l arrivee",
+    "trouve moi un parking pres de ma destination" -> WheelCommand.PARKING
+    "trouve moi une station moins chere", "station la moins chere", "station service la moins chere",
+    "trouve une station moins chere" -> WheelCommand.FUEL
+    else -> null
+}

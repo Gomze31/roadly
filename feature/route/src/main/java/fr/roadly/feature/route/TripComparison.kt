@@ -17,11 +17,14 @@ import fr.roadly.core.navigation.UsualJourney
 import java.time.ZoneId
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import fr.roadly.core.map.OfflineDownloadState
+import fr.roadly.core.map.OfflineMapDownloader
 
 data class TripComparison(val delay: TrafficDelay, val windows: List<Pair<Long, UsualJourney?>>)
 
 @Composable
-internal fun TripComparisonSheet(s: RouteUiState.Content, vm: RouteViewModel, close: () -> Unit) {
+internal fun TripComparisonSheet(s: RouteUiState.Content, vm: RouteViewModel, style: String, maps: OfflineMapDownloader, close: () -> Unit) {
     val colors = LocalRoadlyColors.current
     val zone = ZoneId.systemDefault()
     val key = s.options.map { it.route.id }
@@ -76,6 +79,7 @@ internal fun TripComparisonSheet(s: RouteUiState.Content, vm: RouteViewModel, cl
                     else data.label + " · couverture $percent %")
                 Text("Virages serrés ou demi-tours · $turns   /   Incidents connus · " + s.traffic[r.id].orEmpty().size)
                 option.cost?.let { Text("Énergie estimée · " + Formatters.euros(it.fuelEur) + " hors péages") }
+                if (s.activeId == r.id && s.stops.isEmpty()) FuelPlan(vm, r, close)
                 val observed = result?.windows.orEmpty().mapNotNull { (start, usual) -> usual?.let { start to it } }
                 val earliest = observed.minByOrNull { (start, usual) -> start + usual.medianS * 1000L }
                 if (observed.size >= 2 && earliest != null) {
@@ -94,8 +98,9 @@ internal fun TripComparisonSheet(s: RouteUiState.Content, vm: RouteViewModel, cl
             val scope = rememberCoroutineScope()
             var busy by remember { mutableStateOf(false) }
             var issue by remember { mutableStateOf<String?>(null) }
-            if (s.stops.isEmpty() && s.options.none { it.route.id.startsWith("local-") }) {
-                Text("Le calcul hors connexion remplace ces options. À défaut de données internes, BRouter peut recevoir les deux points sur ce téléphone.")
+            s.options.firstOrNull { it.route.id == s.activeId }?.let { CorridorDownloads(it.route, vm, maps, style) }
+            if (s.options.none { it.route.id.startsWith("local-") }) {
+                Text("Le calcul local remplace les options. Les évitements sont des préférences. Sans étapes ni options, BRouter installé sur ce téléphone peut recevoir les deux points.")
                 OutlinedButton(onClick = {
                     busy = true
                     scope.launch {
@@ -110,4 +115,91 @@ internal fun TripComparisonSheet(s: RouteUiState.Content, vm: RouteViewModel, cl
             TextButton(onClick = close) { Text("Retour à la carte") }
         }
     }
+}
+
+@Composable
+private fun FuelPlan(vm: RouteViewModel, route: fr.roadly.core.model.Route, close: () -> Unit) {
+    var now by remember { mutableStateOf(android.os.SystemClock.elapsedRealtime()) }
+    LaunchedEffect(Unit) {
+        while (true) { kotlinx.coroutines.delay(15000); now = android.os.SystemClock.elapsedRealtime() }
+    }
+    val range = vm.usableRange(now) ?: return
+    if (route.distanceMeters < range * 1000.0) return
+    val scope = rememberCoroutineScope()
+    var loading by remember(route.id) { mutableStateOf(false) }
+    var places by remember(route.id) { mutableStateOf<List<fr.roadly.core.model.Place>?>(null) }
+    Text("Plein à prévoir · $range km estimés avec une marge de 20 %. Vérifiez la jauge et le détour.")
+    OutlinedButton(enabled = !loading, onClick = {
+        scope.launch {
+            loading = true
+            try { places = vm.planFuel(route) } finally { loading = false }
+        }
+    }) { Text(if (loading) "Recherche…" else "Stations avant la réserve") }
+    if (places?.isEmpty() == true) Text("Aucun prix récent à proximité du point de recherche.")
+    places.orEmpty().forEach { station ->
+        TextButton(onClick = { vm.addStop(station); close() }) { Text("Ajouter · " + station.name) }
+    }
+}
+
+@Composable
+private fun CorridorDownloads(route: fr.roadly.core.model.Route, vm: RouteViewModel, maps: OfflineMapDownloader, style: String) {
+    val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val network = fr.roadly.core.map.RoadNetwork
+    val scope = rememberCoroutineScope()
+    val zones = remember(route.id) { network.corridor(route.geometry) }
+    var inventory by remember { mutableStateOf<Map<String, Long>?>(null) }
+    var active by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var status by remember { mutableStateOf("") }
+    LaunchedEffect(route.id) { inventory = network.inventory(context) }
+    val sizes = inventory ?: return
+    val missing = zones.filter { it in network.areas && (sizes[it] ?: 0L) == 0L }
+    Text("Réseau routier BRouter · " + zones.joinToString { network.areas[it] ?: it })
+    if (zones.any { it !in network.areas }) Text("Certaines portions sont hors des zones proposées.")
+    var includeMap by remember(route.id) { mutableStateOf(false) }
+    var department by remember(route.id) { mutableStateOf("") }
+    val mapState by maps.state.collectAsState()
+    val address = vm.addressIndex
+    val canAdd = department.isEmpty() || fr.roadly.core.data.OfflineAddresses.valid(department)
+    if (active == null) {
+        if (style.isNotBlank()) FilterChip(selected = includeMap, onClick = { includeMap = !includeMap },
+            label = { Text("Inclure la carte du trajet") })
+        if (address != null) OutlinedTextField(department, { department = it.uppercase().trim().take(3) },
+            label = { Text("Adresses · département facultatif") }, singleLine = true, isError = !canAdd)
+    }
+    if (status.isNotBlank()) Text(status)
+    if (active != null) {
+        TextButton(onClick = { active?.cancel() }) { Text("Annuler les téléchargements") }
+    } else if (missing.isNotEmpty() || includeMap || department.isNotEmpty()) {
+        Text("Fichiers volumineux. Gardez cet écran ouvert en Wi-Fi. Une carte déjà lancée poursuit son téléchargement indépendamment.")
+        OutlinedButton(enabled = canAdd && mapState !is OfflineDownloadState.Downloading, onClick = {
+            active = scope.launch {
+                try {
+                    missing.forEachIndexed { index, tile ->
+                        network.download(context, tile) { pct -> status = "Zone ${index + 1}/${missing.size} · $tile · $pct %" }
+                        inventory = network.inventory(context)
+                    }
+                    if (department.isNotBlank() && address != null) {
+                        status = "Préparation des adresses"
+                        address.download(department) { count -> status = "Indexation · $count adresses" }
+                    }
+                    if (includeMap) {
+                        status = "Téléchargement du fond de carte"
+                        maps.download(style, route.geometry, "Roadly · corridor")
+                        val result = maps.state.first { it !is OfflineDownloadState.Downloading }
+                        if (result is OfflineDownloadState.Failed) {
+                            status = "Échec de la carte · " + result.reason
+                            return@launch
+                        }
+                    }
+                    includeMap = false
+                    department = ""
+                    status = "Téléchargement terminé"
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    status = "Interrompu. Les zones terminées restent disponibles."
+                    throw e
+                } catch (_: Exception) { status = "Vérifiez la connexion, les transferts en cours et l’espace disponible." }
+                finally { active = null }
+            }
+        }) { Text("Préparer hors ligne · ${missing.size} zone(s) routière(s)") }
+    } else if (zones.isNotEmpty() && zones.all { it in network.areas }) Text("Réseau des zones traversées installé")
 }

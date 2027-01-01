@@ -445,7 +445,8 @@ class NavigationSession @Inject constructor(
         private var lastNextIndex: Int? = null
         private var indexChangedAtMs: Long? = null
         private var vigilanceOn = GuidanceDefaults.VIGILANCE_ENABLED
-        private var raining: Boolean? = null
+        private var atmosphere: DrivingWeather? = null
+        private val raining get() = atmosphere?.wet
         private var rainLowersLimit = GuidanceDefaults.RAIN_LOWERS_LIMIT
         private var probationary = false
         private lateinit var runScope: CoroutineScope
@@ -806,8 +807,8 @@ class NavigationSession @Inject constructor(
             while (true) {
                 val at = recent.lastOrNull()?.point
                 if (at != null) {
-                    raining = try {
-                        (rain.isRaining(at) as? Outcome.Success)?.value
+                    atmosphere = try {
+                        rain.conditions(at)
                     } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
                 }
                 delay(GuidanceConstants.RAIN_CHECK_INTERVAL_MS)
@@ -1160,9 +1161,9 @@ class NavigationSession @Inject constructor(
             runScope.launch {
                 val result = try {
                     withTimeout(GuidanceConstants.REROUTE_TIMEOUT_MS) {
-                        if (route.providerId == "brouter" && roadContext != null && !routePreferences.any &&
-                            scooter == null && vehicle?.type?.isHeavy != true && rerouteWaypoints().isEmpty()) {
-                            val local = fr.roadly.core.map.RoadNetwork.route(roadContext, fix.point, destination)
+                        if (route.providerId == "brouter" && roadContext != null &&
+                            scooter == null && vehicle?.type?.isHeavy != true) {
+                            val local = fr.roadly.core.map.RoadNetwork.route(roadContext, fix.point, destination, rerouteWaypoints(), routePreferences)
                             if (local == null) Outcome.Failure(AppError.NoResult) else Outcome.Success(listOf(local))
                         } else routing.route(
                             RouteRequest(
@@ -1333,6 +1334,7 @@ class NavigationSession @Inject constructor(
                 radarActive = radarActive,
                 radarNext = radarNext,
                 raining = raining,
+                atmosphere = atmosphere,
                 limitLoweredByRain = lowered,
                 limitLoweredByLicence = loweredByLicence(),
                 upcoming = ms.subList(min(next + 1, ms.size), min(next + 1 + GuidanceConstants.UPCOMING_COUNT, ms.size)),

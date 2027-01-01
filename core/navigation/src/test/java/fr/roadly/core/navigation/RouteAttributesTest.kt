@@ -16,6 +16,13 @@ class RouteAttributesTest {
     private fun edge(m: Double, kmh: Int?, node: String? = null, name: String? = null, cc: String? = "FR", signal: Boolean = false) =
         RouteEdge(m, kmh, node, listOfNotNull(name), cc, signal)
 
+    @Test fun tunnelAndBridgeUseActualEdgeBoundaries() {
+        val edges = requireNotNull(ValhallaRouteAttributes.parse(json,
+            """{"edges":[{"length":0.2,"tunnel":true},{"length":0.1,"bridge":true},{"length":0.1}]}"""))
+        val profile = requireNotNull(RouteAttributesBuilder.build("r", 400.0, edges))
+        assertEquals(listOf(RoadStructure(0.0,200.0,true), RoadStructure(200.0,300.0,false)), profile.structures)
+    }
+
     @Test fun `parse reads traffic signals on end nodes`() {
         // Forme réelle FOSSGIS (Toulouse → Carcassonne, 2026-11-09) : traffic_signal booléen sur chaque nœud.
         // Toulouse, Capitole → Purpan : 12 feux en edge.traffic_signal (bout d'arête, sens parcouru), 2 en node.traffic_signal.

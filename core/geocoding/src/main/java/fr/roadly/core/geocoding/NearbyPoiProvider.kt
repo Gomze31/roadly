@@ -34,6 +34,8 @@ enum class PoiCategory(val osmTags: List<String>, val radiusKm: Int) {
     CAR_WASH(listOf("amenity:car_wash"), 10),
     HOSPITAL(listOf("amenity:hospital"), 20),
     VIEWPOINT(listOf("tourism:viewpoint", "tourism:attraction", "historic:castle"), 30),
+    NATURE(listOf("natural:peak", "natural:waterfall", "mountain_pass:yes", "natural:water"), 40),
+    HERITAGE(listOf("historic:castle", "historic:monument", "historic:ruins", "tourism:museum"), 35),
     VILLAGE(listOf("place:village", "place:hamlet"), 30),
     CAFE(listOf("amenity:cafe"), 2),
 }

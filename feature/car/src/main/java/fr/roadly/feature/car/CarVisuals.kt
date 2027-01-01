@@ -13,6 +13,7 @@ import androidx.car.app.navigation.model.Lane as CarLane
 import androidx.car.app.navigation.model.LaneDirection as CarLaneDirection
 import androidx.core.graphics.drawable.IconCompat
 import fr.roadly.core.model.Lane
+import fr.roadly.core.model.ManeuverType
 import fr.roadly.core.model.LaneDirection
 import kotlin.math.cos
 import kotlin.math.sin
@@ -37,13 +38,27 @@ internal object CarLanes {
      */
     fun displayable(lanes: List<Lane>): List<Lane> = if (lanes.any { it.directions.isEmpty() }) emptyList() else lanes
 
-    fun toCar(lanes: List<Lane>): List<CarLane> {
+    fun indicated(lane: Lane, d: LaneDirection, turn: ManeuverType?, active: Boolean): Boolean {
+        if (!recommended(lane, active)) return false
+        if (lane.directions.size == 1 || turn == null) return true
+        val matching = when (turn) {
+            ManeuverType.TURN_RIGHT, ManeuverType.SHARP_RIGHT -> LaneDirection.RIGHT
+            ManeuverType.TURN_LEFT, ManeuverType.SHARP_LEFT -> LaneDirection.LEFT
+            ManeuverType.SLIGHT_LEFT -> LaneDirection.SLIGHT_LEFT
+            ManeuverType.SLIGHT_RIGHT -> LaneDirection.SLIGHT_RIGHT
+            ManeuverType.CONTINUE -> LaneDirection.STRAIGHT
+            ManeuverType.UTURN_LEFT -> LaneDirection.UTURN
+            else -> null
+        }
+        return matching != null && matching == d
+    }
+
+    fun toCar(lanes: List<Lane>, turn: ManeuverType? = null): List<CarLane> {
         val shown = displayable(lanes)
         val anyActive = shown.any { it.active }
         return shown.map { lane ->
             val b = CarLane.Builder()
-            val rec = recommended(lane, anyActive)
-            for (d in lane.directions) b.addDirection(CarLaneDirection.create(shape(d), rec))
+            for (d in lane.directions) b.addDirection(CarLaneDirection.create(shape(d), indicated(lane, d, turn, anyActive)))
             b.build()
         }
     }
@@ -92,7 +107,7 @@ internal object CarVisuals {
     }
 
     @Synchronized
-    fun lanes(lanes: List<Lane>): CarIcon = cache.getOrPut(lanes) {
+    fun lanes(lanes: List<Lane>, turn: ManeuverType? = null): CarIcon = cache.getOrPut(lanes to turn) {
         val shown = lanes.take(MAX_LANES)
         val bmp = Bitmap.createBitmap(LANE_W * shown.size.coerceAtLeast(1), LANE_H, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
@@ -100,7 +115,17 @@ internal object CarVisuals {
         val sep = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = DIM; strokeWidth = 3f }
         shown.forEachIndexed { i, lane ->
             val left = i * LANE_W.toFloat()
-            if (i > 0) c.drawLine(left, 14f, left, LANE_H - 14f, sep)
+            val near = left + LANE_W
+            val center = bmp.width / 2f
+            val top = center + (left - center) * .85f
+            val topRight = center + (near - center) * .85f
+            val asphalt = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = if (CarLanes.recommended(lane, anyActive)) 0xff095d68.toInt() else PANEL
+            }
+            c.drawPath(Path().apply {
+                moveTo(top, 0f); lineTo(topRight, 0f); lineTo(near, LANE_H.toFloat()); lineTo(left, LANE_H.toFloat()); close()
+            }, asphalt)
+            if (i > 0) c.drawLine(top, 0f, left, LANE_H.toFloat(), sep)
             val color = when {
                 CarLanes.recommended(lane, anyActive) -> WHITE
                 lane.valid -> VALID
@@ -111,7 +136,10 @@ internal object CarVisuals {
                 val stripe = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = 0xff62f6d8.toInt() }
                 c.drawRoundRect(left + 5f, LANE_H - 8f, left + LANE_W - 5f, LANE_H - 2f, 3f, 3f, stripe)
             }
-            for (d in lane.directions) drawLaneArrow(c, left + LANE_W / 2f, d, color)
+            for (d in lane.directions.sortedBy { CarLanes.indicated(lane, it, turn, anyActive) }) {
+                val tint = if (CarLanes.indicated(lane, d, turn, anyActive)) color else DIM
+                drawLaneArrow(c, (left + near + top + topRight) / 4f, d, tint)
+            }
         }
         icon(bmp)
     }

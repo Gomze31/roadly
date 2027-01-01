@@ -39,6 +39,9 @@ class DataStoreUserPreferencesRepositoryTest {
     private val repo = DataStoreUserPreferencesRepository(store)
 
     @Test fun separateCarAndPhoneSettings() = runTest {
+        val old = fr.roadly.core.model.Garage.decode("BLUE|true|true|false|TEST")
+        val customSuv = old.copy(trim = fr.roadly.core.model.SuvTrim.SPORT, spare = true, contrastRoof = true)
+        check(old.plate == "TEST" && !old.spare && fr.roadly.core.model.Garage.decode(customSuv.encode()) == customSuv)
         check(!repo.junctionFocus.first())
         repo.setJunctionFocus(true)
         repo.setDrivePalette(true, DrivePalette.SOLAR)

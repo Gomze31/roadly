@@ -63,6 +63,14 @@ class SurfaceMapHost(
         mapView.onResume()
     }
 
+    private var frameLimit = -1
+    fun frameLimit(fps: Int) {
+        if (released || fps == frameLimit) return
+        frameLimit = fps
+        mapView.setMaximumFps(fps)
+        controller.setMaximumFps(fps)
+    }
+
     fun setVisibleArea(area: SurfaceArea) {
         visibleArea = area
         applyAttributionPlacement()

@@ -5,6 +5,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MetroTrafficTest {
+    @Test fun strasbourgKeepsMotorTrafficOnly() {
+        val data = """{"ident":17,"name":"Schirmeck17","etat":2,"ts":"2027-01-01T20:15:30+00:00",
+            "geo_shape":{"geometry":{"type":"LineString","coordinates":[[7.7229,48.5738],[7.7259,48.5745]]}}}"""
+        val entries = MetroParser.parse(Metro.STRASBOURG, "[$data,${data.replace("Schirmeck","Cycl")},${data.replace(":2,",":0,")}]")
+        assertEquals(TrafficLevel.HEAVY, entries.single().level)
+        assertNull(entries.single().kmh)
+    }
+
     @Test fun nantesRejectsUnknownTrafficAndSpeedsWithoutVehicles() {
         val sample = """{"cha_id":5444,"cha_lib":"Pasteur P1","mf1_hd":"2027-01-01T19:32:00+00:00",
             "mf1_debit":120,"mf1_vit":15,"etat_trafic":"Fluide",

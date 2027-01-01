@@ -4,6 +4,7 @@ import android.content.Context
 import btools.mapaccess.PhysicalFile
 import btools.router.*
 import fr.roadly.core.model.GeoPoint
+import fr.roadly.core.model.RoutePreferences
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -178,9 +179,13 @@ object RoadNetwork {
         Unit
     }
 
-    suspend fun route(context: Context, a: GeoPoint, b: GeoPoint): fr.roadly.core.model.Route? = withContext(Dispatchers.IO) {
+    fun corridor(shape: List<GeoPoint>): List<String> = shape.mapTo(linkedSetOf(), ::tile).toList()
+
+    suspend fun route(context: Context, a: GeoPoint, b: GeoPoint, via: List<GeoPoint> = emptyList(),
+                      preferences: RoutePreferences = RoutePreferences()): fr.roadly.core.model.Route? = withContext(Dispatchers.IO) {
         val folder = root(context)
-        if (!File(folder, tile(a) + ".rd5").isFile || !File(folder, tile(b) + ".rd5").isFile) return@withContext null
+        if (via.size > 10 || preferences.avoidFerries || preferences.avoidTunnels) return@withContext null
+        if ((via + a + b).any { !File(folder, tile(it) + ".rd5").isFile }) return@withContext null
         lock.withLock {
             try {
                 for (file in listOf("car-vario.brf", "lookups.dat")) {
@@ -188,19 +193,26 @@ object RoadNetwork {
                         File(folder, file).outputStream().use { input.copyTo(it) }
                     }
                 }
-                calculate(folder, File(folder,"car-vario.brf"), a, b)?.let { decodeLocalRoute(it, a, b) }
+                calculate(folder, File(folder,"car-vario.brf"), a, b, via, preferences)?.let { decodeLocalRoute(it, a, b) }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { null }
         }
     }
 
-    internal fun calculate(folder: File, profile: File, a: GeoPoint, b: GeoPoint): String? {
+    internal fun calculate(folder: File, profile: File, a: GeoPoint, b: GeoPoint,
+                           via: List<GeoPoint> = emptyList(), preferences: RoutePreferences = RoutePreferences()): String? {
         val rc = RoutingContext().apply {
             localFunction = profile.absolutePath
+            keyValues = hashMapOf(
+                "avoid_motorways" to if (preferences.avoidHighways) "1" else "0",
+                "avoid_toll" to if (preferences.avoidTolls) "1" else "0",
+                "avoid_unpaved" to if (preferences.avoidUnpaved) "1" else "0",
+            )
             turnInstructionMode = 3
             memoryclass = 64
         }
-        val nodes = RoutingParamCollector().readPositions(doubleArrayOf(a.lon,b.lon), doubleArrayOf(a.lat,b.lat))
+        val chain = listOf(a) + via + b
+        val nodes = RoutingParamCollector().readPositions(chain.map { it.lon }.toDoubleArray(), chain.map { it.lat }.toDoubleArray())
         val engine = RoutingEngine(null, null, folder, nodes, rc)
         engine.quite = true
         engine.doRun(25000L)
