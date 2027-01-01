@@ -433,6 +433,13 @@ void main() {
     float diff = max(dot(n, -uLightDir), 0.0);
     float hemi = 0.5 + 0.5 * n.y;
     c *= 0.42 + 0.33 * hemi + 0.42 * diff;
+    if (uNight > 0.5 && abs(n.y) < 0.1 && vWorld.y > 3.0 && vUv.y > 2.8) {
+      vec2 cell = vec2((vWorld.x + vWorld.z) * 0.31, vWorld.y * 0.32);
+      vec2 pane = abs(fract(cell) - vec2(0.5));
+      float seed = fract(dot(floor(cell), vec2(0.347, 0.713)));
+      if (pane.x < 0.20 && pane.y < 0.21 && seed > 0.62)
+        c = mix(c, vec3(1.0,0.77,0.45), 0.55);
+    }
   } else if (m == 1) {
     float across = abs(vUv.x - 0.5) * 2.0;
     float chev = fract((vUv.y - across * 1.8) / 9.0 - uTime * uScroll);
@@ -458,16 +465,21 @@ void main() {
   frag = vec4(c, a);
 }"""
         const val SKY_VERTEX = """#version 300 es
-out float vY;
+out float vY; out float vX;
 void main() {
   vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)) * 2.0 - 1.0;
-  vY = p.y * 0.5 + 0.5;
+  vY = p.y * 0.5 + 0.5; vX = p.x;
   gl_Position = vec4(p, 0.999, 1.0);
 }"""
         const val SKY_FRAGMENT = """#version 300 es
 precision mediump float;
-in float vY; uniform vec3 uTop; uniform vec3 uHorizon; out vec4 frag;
-void main() { frag = vec4(mix(uHorizon, uTop, smoothstep(0.35, 1.0, vY)), 1.0); }"""
+in float vY; in float vX; uniform vec3 uTop; uniform vec3 uHorizon; out vec4 frag;
+void main() {
+  vec3 sky = mix(uHorizon, uTop, smoothstep(0.35, 1.0, vY));
+  float band = abs(vY - 0.79 - 0.042*sin(5.0*vX) - 0.014*sin(19.0*vX));
+  float cloud = (1.0 - smoothstep(0.01,0.09,band)) * (0.5 + 0.5*cos(8.0*vX));
+  frag = vec4(mix(sky, uHorizon, 0.48*cloud), 1.0);
+}"""
         const val TEX_VERTEX = """#version 300 es
 layout(location=0) in vec3 aPos;
 layout(location=1) in vec2 aUv;

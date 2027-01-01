@@ -24,7 +24,14 @@ enum class DrivePalette(val label: String, val day: String, val night: String, v
     MIDNIGHT("Midnight", "#0744CD", "#41CFFF", "#031840", "#101E38"),
     ARCTIC("Arctic", "#006E96", "#CBF4FF", "#123554", "#334963"),
     AURORA("Aurora", "#007354", "#66FFC2", "#073F40", "#173842"),
-    CARBON("Carbon", "#B53F00", "#FFAA57", "#382317", "#31333B"),
+    CARBON("Carbon", "#B53F00", "#FFAA57", "#382317", "#31333B");
+    val vehicleColor: Int get() = when (this) {
+        DEFAULT -> 0xff2289ea
+        MIDNIGHT -> 0xff435dbf
+        ARCTIC -> 0xffc7e4f6
+        AURORA -> 0xff0ca88b
+        CARBON -> 0xffe56922
+    }.toInt()
 }
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK, AUTO_SOLAR, AMOLED }

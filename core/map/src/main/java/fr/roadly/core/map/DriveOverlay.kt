@@ -1,6 +1,9 @@
 package fr.roadly.core.map
 
 import android.graphics.Canvas
+import android.graphics.Path
+import android.graphics.Color
+import kotlin.math.*
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
@@ -20,6 +23,7 @@ class DriveOverlay {
         val edge = height * .21f
         if (lastHeight != height || minute != now / 60000) {
             val elevation = SunTimes.solarElevationDegrees(location.lat, location.lon, now)
+            shade = (1.0 - elevation.coerceIn(0.0, 70.0) / 80.0).toFloat()
             val color = when {
                 elevation < -6 -> 0x8204183d.toInt()
                 elevation < 6 -> 0x5aff9860
@@ -32,27 +36,93 @@ class DriveOverlay {
         canvas.drawRect(0f, 0f, width, edge, atmosphere)
     }
 
-    fun suv(canvas: Canvas, x: Float, y: Float, degrees: Float, scale: Float) {
+
+    private var shade = .5f
+    private val polygon = Path()
+    private val px = FloatArray(24)
+    private val py = FloatArray(24)
+
+    /** Projection perspective des sections du SUV, dans le repère du véhicule. */
+    fun suv(canvas: Canvas, x: Float, y: Float, degrees: Float, scale: Float,
+        tilt: Double = 48.0, paint: Int = 0xff2289ea.toInt(), travel: Double = 0.0,
+        side: Int = 0, wet: Boolean = false) {
         canvas.save()
         canvas.translate(x, y)
-        canvas.rotate(degrees)
         canvas.scale(scale, scale)
-        fun panel(l: Float, t: Float, r: Float, b: Float, radius: Float, rgb: Int) {
-            brush.color = rgb or 0xff000000.toInt()
-            canvas.drawRoundRect(l, t, r, b, radius, radius, brush)
+        canvas.rotate(degrees)
+        val pitch = Math.toRadians(tilt.coerceIn(0.0, 60.0))
+        val si = sin(pitch).toFloat()
+        val co = cos(pitch).toFloat()
+        for (i in body.indices step 3) {
+            val z = body[i+1]
+            val h = body[i+2] - 6f
+            val k = 95f / (95f - z * si - h * co)
+            px[i/3] = body[i] * k
+            py[i/3] = (z * co - h * si) * k
         }
-        panel(-11f,-17f,11f,18f,6f,0xeaffff)
-        panel(-10f,-16f,10f,17f,5f,0x1265bd)
-        panel(-8f,-15f,8f,13f,4f,0x43caff)
-        panel(-9f,-10f,9f,12f,4f,0x062b52)
-        panel(-7f,-5f,7f,8f,2f,0x137dda)
-        panel(-5f,-5f,5f,7f,2f,0x54c5ff)
+        brush.color = if (wet) 0x604483ac else 0x70001028
+        canvas.drawOval(-13f, -12f, 13f, 14f + shade * 5, brush)
+        fun face(a: Int, b: Int, c: Int, d: Int, color: Int) {
+            polygon.rewind()
+            polygon.moveTo(px[a], py[a]); polygon.lineTo(px[b], py[b])
+            polygon.lineTo(px[c], py[c]); polygon.lineTo(px[d], py[d]); polygon.close()
+            brush.color = color
+            canvas.drawPath(polygon, brush)
+        }
+        fun lit(f: Float) = Color.rgb((Color.red(paint)*f).toInt().coerceAtMost(255),
+            (Color.green(paint)*f).toInt().coerceAtMost(255), (Color.blue(paint)*f).toInt().coerceAtMost(255))
+        val glass = 0xff092544.toInt()
+        for (i in 0..4) {
+            val j = i*4
+            face(j, j+4, j+5, j+1, if (i in 1..3) glass else lit(.72f))
+            face(j+2, j+6, j+7, j+3, if (i in 1..3) glass else lit(.63f))
+            face(j+1, j+5, j+6, j+2, when (i) {
+                1, 3 -> glass
+                2 -> lit(1.24f)
+                else -> paint
+            })
+        }
+        face(20,21,22,23,lit(.76f))
+        val wheelPhase = (travel / .33 % (2 * PI)).toFloat()
         for (i in -1..1 step 2) {
-            val side = 6f * i
-            panel(side-2f,-16f,side+2f,-13f,1f,0xffffff)
-            panel(side-3f,13f,side+3f,16f,1f,0xff484b)
-            panel(11f*i-1.6f,-6f,11f*i+1.6f,-3f,1f,0xbce6ff)
+            val j = if (i == -1) 9 else 10
+            brush.color = 0xffdfedfa.toInt()
+            brush.strokeWidth = 1.15f
+            canvas.drawLine(px[j], py[j], px[j+4], py[j+4], brush)
+            val lateral = 9.6f * i
+            brush.color = glass
+            canvas.drawRoundRect(lateral-1.6f,py[6],lateral+1.6f,py[6]+3f,1f,1f,brush)
+            if (si > .3f) {
+                val hubY = py[20] - 1f
+                val hubX = 9f*i
+                canvas.drawOval(hubX-1.6f,hubY-3f,hubX+1.6f,hubY+2f,brush)
+                brush.color = 0xff9cbbd4.toInt()
+                canvas.drawLine(hubX,hubY,hubX+cos(wheelPhase),hubY+sin(wheelPhase)*1.6f,brush)
+            }
+            brush.color = if (side == i) 0xffffb320.toInt() else 0xffff425d.toInt()
+            val tail = 6.7f * i
+            canvas.drawRoundRect(tail-2.7f,py[21],tail+2.7f,py[21]+2.4f,1f,1f,brush)
         }
+        brush.color = Color.WHITE
+        canvas.drawRoundRect(-3f,py[21]+1f,3f,py[21]+2.6f,.5f,.5f,brush)
         canvas.restore()
     }
+
+    private companion object {
+        val body = floatArrayOf(
+            -8f,-17f,2f, -7f,-17f,6f, 7f,-17f,6f, 8f,-17f,2f,
+            -10f,-10f,2f, -9f,-10f,8f, 9f,-10f,8f, 10f,-10f,2f,
+            -10f,-4f,3f, -7f,-4f,14f, 7f,-4f,14f, 10f,-4f,3f,
+            -10f,9f,3f, -7f,9f,14f, 7f,9f,14f, 10f,9f,3f,
+            -9f,15f,3f, -8f,15f,9f, 8f,15f,9f, 9f,15f,3f,
+            -8f,16f,2f, -8f,16f,8f, 8f,16f,8f, 8f,16f,2f,
+        )
+    }
+}
+
+fun approachSide(turn: fr.roadly.core.model.ManeuverType?, meters: Double) = when {
+    meters !in 0.0..90.0 -> 0
+    turn?.name?.endsWith("_LEFT") == true -> -1
+    turn?.name?.endsWith("_RIGHT") == true -> 1
+    else -> 0
 }

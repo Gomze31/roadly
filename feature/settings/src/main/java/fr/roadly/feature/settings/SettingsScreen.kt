@@ -431,9 +431,9 @@ private fun SettingsPageContent(page: SettingsPage, state: SettingsUiState, vm: 
             AppearanceGroup(state.themeMode, onSelect = vm::setTheme)
             TintGroup(tint, onSelect = vm::setTint)
             SettingsGroup("Repère de navigation") {
-                ToggleRow("SUV bleu", checked = vm.suvMarker.collectAsStateWithLifecycle(false).value,
+                ToggleRow("SUV en perspective", checked = vm.suvMarker.collectAsStateWithLifecycle(false).value,
                     onCheckedChange = vm::suv, icon = Icons.Default.ColorLens, divider = false,
-                    subtitle = "Remplace la flèche en guidage immersif sur téléphone et Android Auto.")
+                    subtitle = "La couleur suit la palette du tracé. Le feu orange indique le côté de la prochaine manœuvre.")
             }
             PalettePicker(vm, false)
         }
@@ -1037,6 +1037,7 @@ private fun VoiceCommandsGroup() {
         R.string.settings_voice_ex_home, R.string.settings_voice_ex_go, R.string.settings_voice_ex_avoid, R.string.settings_voice_ex_report,
         R.string.settings_voice_ex_arrival, R.string.settings_voice_ex_remaining, R.string.settings_voice_ex_limit, R.string.settings_voice_ex_fuel,
         R.string.settings_voice_ex_mute, R.string.settings_voice_ex_stop,
+        R.string.settings_voice_target, R.string.settings_voice_reminder, R.string.settings_voice_return,
     )
     SettingsGroup(stringResource(R.string.settings_voice_commands_group), footer = stringResource(R.string.settings_voice_commands_footer)) {
         examples.forEachIndexed { i, res -> ListRow(stringResource(res), icon = Icons.Default.Mic, divider = i < examples.lastIndex) }

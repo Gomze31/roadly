@@ -469,6 +469,7 @@ fun HomeScreen(
                     // Véhicule mémorisé : trajet à pied pour le rejoindre (pas d'itinéraire voiture vers sa propre voiture), ou l'oublier.
                     WalkToCarBlock(walk, onRequest = vm::requestWalkToCar, onClear = vm::clearWalkToCar)
                     Spacer(Modifier.height(RoadlySpacing.s))
+                    parked?.let { ParkingPhoto(it, vm::saveParkingPhoto) }
                     GlassButton(stringResource(R.string.home_parked_forget), onClick = vm::forgetParkedVehicle, style = GlassButtonStyle.Secondary, modifier = Modifier.fillMaxWidth())
                 } else GlassButton(
                     stringResource(R.string.home_picked_route),

@@ -77,7 +77,7 @@ class OpenMeteoRouteWeatherProvider(
 
     companion object {
         const val BASE_URL = "https://api.open-meteo.com/v1/forecast"
-        const val HOURLY = "temperature_2m,precipitation,snowfall,weather_code,wind_gusts_10m,visibility"
+        const val HOURLY = "temperature_2m,precipitation,snowfall,weather_code,wind_gusts_10m,visibility,wind_speed_10m,wind_direction_10m"
         /** Horizon maximal de la prévision Open-Meteo (jours, aujourd'hui compris). */
         const val MAX_FORECAST_DAYS = 16
         const val CACHE_MS = 15 * 60_000L

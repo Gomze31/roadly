@@ -21,7 +21,7 @@ data class TrafficDelay(
     }
 }
 
-internal fun estimateTraffic(tracker: RouteTracker, samples: List<SpeedSection>, along: Double, now: Long,
+fun estimateTraffic(tracker: RouteTracker, samples: List<SpeedSection>, along: Double, now: Long,
     prior: Map<Pair<Double, Double>, SpeedSection> = emptyMap()): TrafficDelay {
     val sections = mutableListOf<SectionDelay>()
     var end = along

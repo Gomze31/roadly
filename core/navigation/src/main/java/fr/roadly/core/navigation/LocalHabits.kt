@@ -12,7 +12,7 @@ import kotlin.math.abs
 data class UsualJourney(val count: Int, val medianS: Long)
 
 /** L’historique existant reste sur le téléphone. Aucune table de lieux fréquentés. */
-internal suspend fun usualJourney(repo: TripRepository, route: Route, now: Long, zone: ZoneId = ZoneId.systemDefault()): UsualJourney? {
+suspend fun usualJourney(repo: TripRepository, route: Route, now: Long, zone: ZoneId = ZoneId.systemDefault()): UsualJourney? {
     val departures = repo.trips.first().asSequence().filter { it.arrived && it.travelMode == TravelMode.CAR &&
         it.durationS > 0 && now - it.startedAtEpochMs in 1..90L * 86400000 &&
         abs(it.distanceM - route.distanceMeters) <= route.distanceMeters * .15 &&

@@ -54,6 +54,7 @@ internal class CarMapRenderer(
     private var palette = DrivePalette.DEFAULT
     fun setPalette(value: DrivePalette) {
         palette = value
+        road?.bodyColor = value.vehicleColor
         host?.controller?.let(::applyPalette)
     }
     private var buildings = true
@@ -258,6 +259,7 @@ internal class CarMapRenderer(
         } else {
             val indicator = CarRoadView(h.overlay.context, h.controller)
             indicator.suv = suv
+            indicator.bodyColor = palette.vehicleColor
             road = indicator
             h.overlay.addView(indicator, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             setRibbon(ribbon)

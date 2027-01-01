@@ -272,7 +272,9 @@ private fun NavigationContent(
         // E2 : la ligne « puis … » suit le réglage, pour les deux overlays (un seul point, `BannerStack` inchangé).
         val full = state.copy(communityAhead = reportsAhead).withNextManeuverPreview(showThen)
         // Vue 3D de carrefour : scène préparée dès l'étape PREPARE, panneau montré à partir de REVEAL (sous le bandeau en portrait).
-        val junctionPalette = rememberJunctionPalette(isDark)
+        val suv by vm.suvMarker.collectAsStateWithLifecycle()
+        val junctionPalette = rememberJunctionPalette(isDark).copy(
+            vehiclePaint = if (suv) palette.vehicleColor else null, wet = state.raining == true)
         val junctionDetail = if (powerSave.value) JunctionDetail.REDUCED else JunctionDetail.FULL
         val junction = state.junction?.takeUnless { junctionUnsupported }
         val junctionScene = rememberJunctionScene(route, junction, map, junctionPalette, junctionDetail)
@@ -302,8 +304,9 @@ private fun NavigationContent(
                         path.lastOrNull()?.takeIf { path.zipWithNext().sumOf { (a,b) -> a.distanceTo(b) } >= hazard.distanceM - 1 }
                     }.toList()
             }
-            val suv by vm.suvMarker.collectAsStateWithLifecycle()
-            RoadIndicator(map, isDark, tip, lights, suv, progress?.snapped)
+            RoadIndicator(map, isDark, tip, lights, suv, progress?.snapped, palette.vehicleColor,
+                progress?.distanceAlongM ?: 0.0, fr.roadly.core.map.approachSide(approach?.type,
+                    progress?.distanceToNextManeuverM ?: Double.MAX_VALUE), state.raining == true)
         }
         androidx.compose.runtime.CompositionLocalProvider(LocalImmersion provides immersive) {
             if (landscape) {
@@ -736,6 +739,17 @@ private fun StatusPills(state: NavigationUiState, onZoneClick: () -> Unit = {}, 
         )
     }
     // Situation complexe : seules les zones de danger restent, le reste attend la fin de la manœuvre.
+    val progress = state.progress
+    if (!state.gpsLost && !gpsUncertainVisible(state) && progress != null &&
+        progress.remainingDistanceM in 0.0..200.0 && progress.nextManeuverIndex == state.route?.maneuvers?.lastIndex
+    ) {
+        state.route?.maneuvers?.lastOrNull()?.sideOfStreet?.let { side ->
+            GlassPanel(contentPadding = 10.dp, shape = RoadlyShapes.Chip) {
+                val label = if (side == fr.roadly.core.model.StreetSide.LEFT) R.string.nav_end_left else R.string.nav_end_right
+                Text(stringResource(label), style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
+            }
+        }
+    }
     if (!secondaryInfoVisible(state)) return
     // 1.0 : limitation à venir sur le tracé (profil OSM via Valhalla), jamais devinée.
     state.nextLimit?.let { next ->
@@ -1062,7 +1076,16 @@ internal fun GuidanceSheets(state: NavigationUiState, vm: NavigationViewModel) {
     }
     when (visibleSheet(state.phase, sheet)) {
         GuidanceSheet.MANEUVER_PREVIEW -> ManeuverPreviewSheet(state, onDismiss = vm::closeSheet)
-        GuidanceSheet.TRIP_DETAILS -> TripDetailsSheet(state, destination, onDismiss = vm::closeSheet)
+        GuidanceSheet.TRIP_DETAILS -> {
+            var showTrip by remember(state.route?.id) { mutableStateOf(false) }
+            if (showTrip) PassengerSheet(vm, state) { showTrip = false }
+            else TripDetailsSheet(state, destination, onDismiss = vm::closeSheet, companion = {
+                val connected by vm.carVisible.collectAsStateWithLifecycle()
+                androidx.compose.material3.TextButton(onClick = { showTrip = true }) {
+                    Text(if (connected) "Écran passager · Android Auto" else "Vue du trajet et position GPS")
+                }
+            })
+        }
         GuidanceSheet.NONE -> Unit
     }
 }

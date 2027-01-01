@@ -111,7 +111,7 @@ internal fun RouteTopBar(
             }
             HeaderAction(Icons.Default.Schedule, stringResource(R.string.route_pick_time), tint = c.textSecondary, onClick = onPickTime)
             Box(
-                Modifier.size(36.dp).clip(RoadlyShapes.Pill).background(c.textSecondary.copy(alpha = 0.35f)).clickable(role = Role.Button, onClick = onClose),
+                Modifier.size(48.dp).clip(RoadlyShapes.Pill).background(c.textSecondary.copy(alpha = 0.35f)).clickable(role = Role.Button, onClick = onClose),
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.route_back), tint = c.textPrimary, modifier = Modifier.size(20.dp)) }
         }
@@ -120,7 +120,7 @@ internal fun RouteTopBar(
 
 @Composable
 private fun HeaderAction(icon: ImageVector, description: String, tint: Color, onClick: () -> Unit) {
-    Box(Modifier.size(44.dp).clip(RoadlyShapes.Pill).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(48.dp).clip(RoadlyShapes.Pill).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(26.dp))
     }
 }
@@ -141,7 +141,7 @@ internal fun RouteFromBar(originLabel: String, onSwap: (() -> Unit)?, modifier: 
             }
             if (onSwap != null) {
                 Box(
-                    Modifier.size(44.dp).clip(RoadlyShapes.Pill).background(c.surfaceElevated).clickable(role = Role.Button, onClick = onSwap),
+                    Modifier.size(48.dp).clip(RoadlyShapes.Pill).background(c.surfaceElevated).clickable(role = Role.Button, onClick = onSwap),
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Default.SwapVert, contentDescription = stringResource(R.string.route_swap), tint = c.textPrimary, modifier = Modifier.size(26.dp)) }
             }
@@ -183,6 +183,7 @@ internal fun RouteChoicePanel(
     onChargePlan: () -> Unit = {},
     /** Pastille « Pause conseillée » : ouvre la feuille des aires. */
     onBreak: () -> Unit = {},
+    onCompare: (() -> Unit)? = null,
 ) {
     val c = LocalRoadlyColors.current
     val active = s.options.firstOrNull { it.route.id == s.activeId } ?: s.options.first()
@@ -211,6 +212,10 @@ internal fun RouteChoicePanel(
                 Spacer(Modifier.height(12.dp))
                 // Les contraintes de trajet restent visibles, même sur écran étroit.
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (active.route.providerId == "brouter") Text(
+                        "BRouter hors connexion · péages et fermetures non vérifiés" +
+                            if (active.route.maneuvers.size <= 2) " · sans indications intermédiaires" else "",
+                        color = c.textPrimary, style = MaterialTheme.typography.bodyMedium)
                     // ZFE : une interdiction doit se voir sans faire défiler.
                     s.zfe[active.route.id]?.firstOrNull { it.verdict != fr.roadly.core.data.zfe.ZfeVerdict.NO_RESTRICTION }?.let { z ->
                         val (text, color) = zfePill(z)
@@ -234,6 +239,7 @@ internal fun RouteChoicePanel(
                 }
                 Spacer(Modifier.height(6.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (onCompare != null) GlassChip("Comparer", onClick = onCompare, compact = false)
                     // Météo à l'heure de passage, juste sous la durée ; absente tant qu'elle est inconnue (requête en cours, échec, hors horizon).
                     s.weather[active.route.id]?.let { report -> WeatherPill(report, zone, onClick = onWeather) }
                     // Trajet de plus de deux heures : aire la plus proche des deux heures de conduite ; absente si aucune n'est connue.

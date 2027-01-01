@@ -21,6 +21,8 @@ class DriveMemoryCodecTest {
 
     @Test fun `parked vehicle round trip`() {
         val v = ParkedVehicle(GeoPoint(43.6, 1.44), 42L, "Capitole")
+        val withPhoto = v.copy(thumbnail = "abcd")
+        assertEquals(withPhoto, DriveMemoryCodec.decodeParked(DriveMemoryCodec.encodeParked(withPhoto)))
         assertEquals(v, DriveMemoryCodec.decodeParked(DriveMemoryCodec.encodeParked(v)))
     }
 

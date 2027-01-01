@@ -24,6 +24,7 @@ data class JunctionPalette(
     val laneActive: Int,
     val fog: Int,
     val night: Boolean,
+    val vehiclePaint: Int? = null, val wet: Boolean = false,
 ) {
     companion object {
         val NIGHT = JunctionPalette(
@@ -202,7 +203,7 @@ object JunctionMeshBuilder {
     private fun road(o: VertexBuffer, r: SceneRoad, lift: Double, p: JunctionPalette) {
         val pts = r.pts
         if (pts.size < 2) return
-        val base = asphalt(r.roadClass, p)
+        val base = asphalt(r.roadClass, p).let { if (p.wet) darken(it, .72f) else it }
         val tunnelTint = { i: Int -> if (r.tunnel.getOrElse(i) { false }) darken(base, 0.55f) else base }
         val elev = { i: Int -> r.elev[i] + lift }
         ribbon(o, pts, { r.widths[it] }, elev, { 0.0 }, tunnelTint, 1f, JunctionMaterial.LIT)
@@ -444,6 +445,19 @@ object JunctionMeshBuilder {
 
     /** Chevron du véhicule (repère local : avant = −Z), 4,6 m de long. */
     fun vehicle(palette: JunctionPalette): FloatArray {
+        palette.vehiclePaint?.let { paint ->
+            val mesh = VertexBuffer(512)
+            box(mesh, V2(0.0,0.0), 1.82,4.1,.28,1.02,paint)
+            box(mesh, V2(0.0,-.32), 1.62,2.78,1.02,1.57,0xff122643.toInt())
+            box(mesh, V2(0.0,-.36), 1.6,2.48,1.57,1.70,paint)
+            for (s in listOf(-1.0,1.0)) {
+                for (axle in listOf(-1.32,1.32)) box(mesh,V2(s*.88,axle),.2,.61,.03,.63,0xff101820.toInt())
+                box(mesh,V2(s*.65,-2.06),.45,.05,.70,.9,0xffff2941.toInt())
+                box(mesh,V2(s*.65,2.06),.45,.05,.73,.92,0xffeeffff.toInt())
+                box(mesh,V2(s*.68,-.36),.06,2.1,1.70,1.75,0xffaac5ce.toInt())
+            }
+            return mesh.trimmed()
+        }
         val b = VertexBuffer(64)
         val body = if (palette.night) 0xFFFFFFFF.toInt() else 0xFF1B1530.toInt()
         val pts = listOf(V2(0.0, 2.6), V2(1.7, -2.0), V2(0.0, -1.0), V2(-1.7, -2.0))

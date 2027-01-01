@@ -88,6 +88,7 @@ class RouteViewModel @Inject constructor(
     private val routeWeather: fr.roadly.core.navigation.RouteWeatherProvider? = null,
     /** Lieux à proximité (parkings autour de la destination) ; null (tests existants) = action absente. */
     private val nearbyPoi: fr.roadly.core.geocoding.NearbyPoiProvider? = null,
+    private val history: fr.roadly.core.data.repository.TripRepository? = null,
     private val prepared: fr.roadly.core.navigation.PreparedRoute? = null,
 ) : ViewModel() {
     suspend fun prepareOffline(id: String): Boolean {
@@ -95,6 +96,22 @@ class RouteViewModel @Inject constructor(
         if (content.stops.isNotEmpty() || id.startsWith("offline-") || computedScooter != null) return false
         val route = content.options.firstOrNull { it.route.id == id }?.route ?: return false
         return prepared?.store(route, computedWith, computedVehicle, destination) == true
+    }
+    suspend fun compare(option: RouteOption, departure: Long) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        val route = option.route
+        val now = System.currentTimeMillis()
+        val live = departure - now <= 900_000L
+        val samples = if (!live || traffic == null) emptyList() else try {
+            kotlinx.coroutines.withTimeoutOrNull(9000) { traffic.speeds(route.geometry) }.orEmpty()
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptyList() }
+        val measured = fr.roadly.core.navigation.estimateTraffic(fr.roadly.core.navigation.RouteTracker(route), samples, 0.0, now)
+        val windows = if (history == null) emptyList() else listOf(0, 60, 120).map { offset ->
+            val start = maxOf(now, departure) + offset * 60000L
+            val usual = try { fr.roadly.core.navigation.usualJourney(history, route, start) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+            start to usual
+        }
+        TripComparison(measured, windows)
     }
     val previewBuildings = prefs.map3dEnabled
 
@@ -627,6 +644,29 @@ class RouteViewModel @Inject constructor(
         if (trip?.override?.value != null) trip.set(value) else viewModelScope.launch { prefs.setRoutePreferences(value) }
     }
     fun retry() { reload.value++ }
+
+    suspend fun calculateLocal(context: android.content.Context): String? {
+        val before = computed.value as? RouteUiState.Error ?: return "Trajet en cours de modification"
+        val start = origin.value ?: return "Position indisponible"
+        val end = destination
+        val v = vehicleRepo.profile.first()
+        val p = (tripPreferences?.effective(prefs.routePreferences) ?: prefs.routePreferences).first()
+        if (travelMode.value != TravelMode.CAR || v?.type?.isHeavy == true || p.any ||
+            stops.value.isNotEmpty() || arriveAt.value != null || plannedAtOpen != null)
+            return "Choisissez une voiture, sans étape, évitement ni horaire imposé."
+        cancelImmediateStart()
+        val r = localRoute(context, start, end) ?: return "Vérifiez BRouter, les régions téléchargées et le profil voiture rapide."
+        if (computed.value !== before || origin.value != start || destination != end || travelMode.value != TravelMode.CAR || stops.value.isNotEmpty())
+            return "Le trajet a changé. Réessayez."
+        val now = System.currentTimeMillis()
+        val option = RouteOption(r, "BRouter · hors connexion", now + (r.durationSeconds * 1000).toLong(), null, false)
+        computedVehicle = v
+        computedWith = p
+        computedScooter = null
+        activeId.value = r.id
+        computed.value = RouteUiState.Content(start, destName, listOf(option), r.id, v != null, now, preferences = p)
+        return null
+    }
     /** Origine choisie par appui long sur la carte quand la position est inconnue. */
     fun setOrigin(point: GeoPoint) { cancelImmediateStart(); origin.value = point }
     val destinationPoint: GeoPoint get() = destination

@@ -20,6 +20,14 @@ import org.junit.Test
 import java.time.ZoneOffset
 
 class RouteWeatherTest {
+    @Test fun crosswindUsesTheRoadDirection() {
+        val w = HourlyWeather(10.0, 0.0, weatherCode = 0, windKmh = 45.0, windFrom = 90.0)
+        val a = RouteWeatherSample(fr.roadly.core.model.GeoPoint(43.0,1.0),0.0,0.0,1000L,0.0)
+        val report = RouteWeather.report(listOf(a,a.copy(course = 90.0)),listOf(w,w))!!
+        assertEquals(45, report.points.first().crosswind)
+        assertEquals(0, report.points.last().crosswind)
+    }
+
     private val json = Json { ignoreUnknownKeys = true }
     private val server = MockWebServer()
     /** 2027-01-15 08:00 UTC, heure pleine : première échéance du jeu d'essai. */

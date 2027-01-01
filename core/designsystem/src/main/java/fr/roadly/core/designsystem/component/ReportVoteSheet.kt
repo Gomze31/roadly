@@ -56,6 +56,7 @@ fun ReportVoteSheet(report: CommunityReport, nowEpochMs: Long, onVote: (confirm:
                 }
             }
             Spacer(Modifier.height(RoadlySpacing.s))
+            Text(report.confidence(nowEpochMs), style = MaterialTheme.typography.titleSmall, color = c.textPrimary)
             Text(
                 stringResource(R.string.report_vote_counts, report.confirmations, report.denials),
                 style = MaterialTheme.typography.bodySmall, color = c.textSecondary,

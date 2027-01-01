@@ -195,6 +195,10 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { driveMemory.setParkedVehicle(ParkedVehicle(fix.point, System.currentTimeMillis(), null)) }
     }
 
+    fun saveParkingPhoto(at: Long, thumbnail: String?) {
+        viewModelScope.launch { driveMemory.setParkingThumbnail(at, thumbnail) }
+    }
+
     fun forgetParkedVehicle() {
         if (picked.value?.id == PARKED_PLACE_ID) picked.value = null
         clearWalkToCar()

@@ -1,5 +1,8 @@
 package fr.roadly.feature.route
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -101,6 +104,8 @@ internal fun WeatherSheet(report: RouteWeatherReport, zone: ZoneId, onDismiss: (
                 report.points.forEachIndexed { i, p ->
                     if (i > 0) RowDivider(inset = 0.dp)
                     WeatherRow(p, zone)
+                    p.crosswind?.let { Text("Vent latéral estimé · $it km/h", color = c.textSecondary) }
+                    p.sunset?.let { Text("Coucher du soleil à destination · " + Formatters.clockTime(it, zone), color = c.textPrimary) }
                 }
             }
             Spacer(Modifier.height(RoadlySpacing.s))
@@ -226,5 +231,36 @@ private fun ParkingBackRow(forName: String, onClick: () -> Unit) {
             if (forName.isBlank()) stringResource(R.string.route_parking_back_generic) else stringResource(R.string.route_parking_back, forName),
             style = MaterialTheme.typography.titleSmall, color = c.brandBright, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+/** Points prévus à l’heure de passage. Aucune interpolation entre les prévisions. */
+@Composable
+internal fun PrecipitationMarkers(map: fr.roadly.core.map.MapController, report: RouteWeatherReport) {
+    val wet = report.points.filter { !it.isStart && !it.isArrival && (it.weather.precipitationMm ?: 0.0) >= .5 }
+    if (wet.isEmpty()) return
+    val tick = map.cameraTick.collectAsStateWithLifecycle()
+    val paint = androidx.compose.runtime.remember {
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textAlign = android.graphics.Paint.Align.CENTER }
+    }
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        tick.value
+        var last: androidx.compose.ui.geometry.Offset? = null
+        for (p in wet) {
+            val xy = p.location?.let(map::toScreen) ?: continue
+            val at = androidx.compose.ui.geometry.Offset(xy.x, xy.y)
+            if ((last?.minus(at)?.getDistance() ?: Float.MAX_VALUE) < 80.dp.toPx()) continue
+            last = at
+            val anchor = at - androidx.compose.ui.geometry.Offset(0f, 20.dp.toPx())
+            drawLine(androidx.compose.ui.graphics.Color(0xff0055ab), at, anchor, 2.dp.toPx())
+            paint.textSize = 12.dp.toPx()
+            val text = String.format(java.util.Locale.FRANCE, "%.1f mm", p.weather.precipitationMm)
+            val half = paint.measureText(text) / 2 + 8.dp.toPx()
+            val h = 12.dp.toPx()
+            drawRoundRect(androidx.compose.ui.graphics.Color(0xff06376a), anchor - androidx.compose.ui.geometry.Offset(half, h),
+                androidx.compose.ui.geometry.Size(half*2, h*2), androidx.compose.ui.geometry.CornerRadius(h))
+            paint.color = android.graphics.Color.WHITE
+            drawContext.canvas.nativeCanvas.drawText(text, anchor.x, anchor.y + 4.dp.toPx(), paint)
+        }
     }
 }

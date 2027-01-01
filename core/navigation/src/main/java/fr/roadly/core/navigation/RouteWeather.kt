@@ -38,13 +38,15 @@ data class HourlyWeather(
     val weatherCode: Int? = null,
     val gustsKmh: Double? = null,
     val visibilityM: Double? = null,
+    val windKmh: Double? = null,
+    val windFrom: Double? = null,
 ) {
     /** Assez de données pour décrire le temps : température, précipitations et code temps connus. */
     val usable: Boolean get() = temperatureC != null && precipitationMm != null && weatherCode != null
 }
 
 /** Point du tracé où la météo est demandée : position, distance depuis le départ, heure de passage. */
-data class RouteWeatherSample(val point: GeoPoint, val alongM: Double, val fraction: Double, val passingEpochMs: Long)
+data class RouteWeatherSample(val point: GeoPoint, val alongM: Double, val fraction: Double, val passingEpochMs: Long, val course: Double? = null)
 
 /** Prévision à un point du trajet, à l'heure où l'on y passe ; [hazards] du plus grave au moins grave. */
 data class RouteWeatherPoint(
@@ -53,6 +55,9 @@ data class RouteWeatherPoint(
     val passingEpochMs: Long,
     val weather: HourlyWeather,
     val hazards: List<WeatherHazard>,
+    val crosswind: Int? = null,
+    val location: GeoPoint? = null,
+    val sunset: Long? = null,
 ) {
     val isStart: Boolean get() = fraction <= 0.0
     val isArrival: Boolean get() = fraction >= 1.0
@@ -91,7 +96,12 @@ object RouteWeather {
         val geo = RouteGeometry(route.geometry)
         if (geo.totalM <= 0.0) return emptyList()
         return fractions(route.distanceMeters).map { f ->
-            RouteWeatherSample(geo.pointAt(geo.totalM * f), route.distanceMeters * f, f, passingTime(departAtEpochMs, route.durationSeconds, f))
+            val m = geo.totalM * f
+            val a = geo.pointAt(m - 60.0)
+            val b = geo.pointAt(m + 60.0)
+            val course = if (a.distanceTo(b) < 15) null else Math.toDegrees(kotlin.math.atan2(
+                (b.lon - a.lon) * kotlin.math.cos(Math.toRadians(a.lat)), b.lat - a.lat))
+            RouteWeatherSample(geo.pointAt(m), route.distanceMeters * f, f, passingTime(departAtEpochMs, route.durationSeconds, f), course)
         }
     }
 
@@ -143,6 +153,8 @@ object RouteWeather {
                     snowfallCm = h.snowfall.at(i, 0.0, 500.0),
                     weatherCode = h.weatherCode.at(i, 0.0, 99.0)?.roundToInt(),
                     gustsKmh = h.gusts.at(i, 0.0, 500.0),
+                    windKmh = h.windSpeed.at(i, 0.0, 500.0),
+                    windFrom = h.direction.at(i, 0.0, 360.0),
                     visibilityM = h.visibility.at(i, 0.0, 1_000_000.0),
                 )
             }
@@ -159,7 +171,23 @@ object RouteWeather {
         if (samples.size < 2 || samples.size != weather.size) return null
         val points = samples.zip(weather).map { (s, w) ->
             if (w == null || !w.usable) return null
-            RouteWeatherPoint(s.alongM, s.fraction, s.passingEpochMs, w, hazards(w))
+            val cross = if (s.course != null && w.windFrom != null && w.windKmh != null)
+                (abs(kotlin.math.sin(Math.toRadians(w.windFrom - s.course))) * w.windKmh).roundToInt() else null
+            val start = samples.first().passingEpochMs
+            val end = samples.last().passingEpochMs
+            val sunset = if (s.fraction != 1.0 || end <= start) null else {
+                fun night(t: Long) = fr.roadly.core.common.SunTimes.isNight(s.point.lat, s.point.lon, t)
+                if (night(start) || !night(end)) null else {
+                    var lo = start
+                    var hi = end
+                    repeat(16) {
+                        val mid = lo + (hi - lo) / 2
+                        if (night(mid)) hi = mid else lo = mid
+                    }
+                    hi
+                }
+            }
+            RouteWeatherPoint(s.alongM, s.fraction, s.passingEpochMs, w, hazards(w), cross, s.point, sunset)
         }
         return RouteWeatherReport(points)
     }
@@ -230,5 +258,7 @@ internal data class OpenMeteoHourly(
     val snowfall: List<Double?>? = null,
     @SerialName("weather_code") val weatherCode: List<Double?>? = null,
     @SerialName("wind_gusts_10m") val gusts: List<Double?>? = null,
+    @SerialName("wind_speed_10m") val windSpeed: List<Double?>? = null,
+    @SerialName("wind_direction_10m") val direction: List<Double?>? = null,
     val visibility: List<Double?>? = null,
 )

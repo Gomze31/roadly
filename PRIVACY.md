@@ -19,7 +19,10 @@ tiers peut se comporter autrement.
 | Trajets et leur tracé | base locale | exportables ; un trajet en cours est aussi sauvegardé dans un fichier local pour survivre à un arrêt de l'application |
 | Véhicule, fiches trottinette, réglages | base et préférences locales | |
 | Guidage préparé | fichier privé hors sauvegarde Android | Un seul tracé, ses instructions, le profil et les préférences sur demande. Utilisable 48 heures puis supprimé à la prochaine tentative de lecture, au remplacement ou dans Réglages → Données. |
-| OBD2 facultatif | mémoire temporaire | Liste des appareils Bluetooth associés sur demande, régime moteur et température du liquide de refroidissement. Ni enregistrement ni envoi. |
+| OBD2 facultatif | mémoire temporaire | Liste des appareils Bluetooth associés sur demande, régime moteur, température du liquide de refroidissement, tension, niveau et débit de carburant, vitesse et codes défaut disponibles. Ni enregistrement ni envoi. |
+| Photo du stationnement | préférences privées | Sur demande, l’appareil photo renvoie une vignette. Roadly la réencode en JPEG et la supprime au changement de place, à la suppression de la photo ou à l’oubli du véhicule. |
+| Calcul local BRouter | application externe sur le téléphone | Le bouton de calcul local transmet les coordonnées de départ et d’arrivée à BRouter. |
+| Écran passager | partage à votre initiative | Le destinataire choisi reçoit une position ponctuelle et les informations du trajet indiquées dans le message. Aucun suivi continu par ce partage. |
 | Reprise hors connexion | fichier privé hors sauvegarde Android | tracé, instructions, profil et préférences du guidage actif. Effacement demandé à l’arrêt, à l’arrivée ou à l’abandon. Reprise limitée à six heures. |
 | Durée habituelle | calcul en mémoire sur l’historique local des 90 derniers jours | aucune transmission ni nouveau fichier |
 | Dernière destination guidée | préférences locales | sert à proposer « Reprendre le guidage » |

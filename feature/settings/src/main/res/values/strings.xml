@@ -477,4 +477,7 @@
     <string name="logbook_undo">Annuler</string>
     <string name="settings_backup_exported_logbook">Carnet du véhicule : échéances %1$d, pleins %2$d.</string>
     <string name="settings_backup_imported_logbook">Carnet du véhicule importé : échéances %1$d, pleins %2$d.</string>
+    <string name="settings_voice_target">« Je veux arriver avant 18 h 35 »</string>
+    <string name="settings_voice_reminder">« Préviens-moi dix minutes avant l’arrivée »</string>
+    <string name="settings_voice_return">« Coût aller-retour »</string>
 </resources>

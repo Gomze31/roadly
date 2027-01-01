@@ -192,4 +192,6 @@
     <string name="trip_summary_smooth_rate">Soit ≈ %1$s pour 100 km.</string>
     <string name="trip_summary_smooth_note">Estimation d\'après la vitesse GPS, pas une mesure du véhicule.</string>
     <string name="trip_summary_close">Fermer</string>
+    <string name="nav_end_left">Destination à gauche</string>
+    <string name="nav_end_right">Destination à droite</string>
 </resources>

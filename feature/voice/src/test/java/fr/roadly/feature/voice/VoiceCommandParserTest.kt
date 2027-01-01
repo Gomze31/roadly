@@ -10,6 +10,9 @@ import org.junit.Test
 class VoiceCommandParserTest {
     @Test fun trafficAndDetours() {
         org.junit.Assert.assertEquals(VoiceIntent.Traffic, VoiceCommandParser.parse("Combien de retard ?"))
+        check(VoiceCommandParser.parse("Je veux arriver avant 18 h 35") == VoiceIntent.Deadline(1115))
+        check(VoiceCommandParser.parse("Coût aller-retour") == VoiceIntent.ReturnCost)
+        check(VoiceCommandParser.parse("Préviens-moi dix minutes avant l’arrivée") == VoiceIntent.Reminder(true))
         check(VoiceCommandParser.parse("Ajoute une boulangerie sur ma route") is VoiceIntent.FindStop)
         check(VoiceCommandParser.parse("Confirme l’étape") == VoiceIntent.ConfirmStop)
         check(VoiceCommandParser.parse("Trouve-moi une station-service sur mon trajet") is VoiceIntent.FindStop)

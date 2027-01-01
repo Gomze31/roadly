@@ -37,7 +37,7 @@ import fr.roadly.core.model.ManeuverType
 
 /** D5 : feuille « Trajet complet » : toutes les manœuvres du tracé, les passées estompées, la prochaine en marque, ouverte sur la prochaine. */
 @Composable
-fun TripDetailsSheet(state: NavigationUiState, destinationName: String?, onDismiss: () -> Unit) {
+fun TripDetailsSheet(state: NavigationUiState, destinationName: String?, onDismiss: () -> Unit, companion: (@Composable () -> Unit)? = null) {
     val route = state.route ?: return
     val next = state.progress?.nextManeuverIndex ?: 0
     val steps = remember(route.id, next) { tripSteps(route, next) }
@@ -49,6 +49,7 @@ fun TripDetailsSheet(state: NavigationUiState, destinationName: String?, onDismi
             Text(destinationName ?: stringResource(R.string.nav_trip_title_fallback), style = MaterialTheme.typography.titleLarge, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(stringResource(R.string.nav_trip_summary, state.remainingDistance, state.remainingDuration, state.etaClock), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
             Spacer(Modifier.height(RoadlySpacing.m))
+            companion?.invoke()
             val listState = rememberLazyListState(initialFirstVisibleItemIndex = next.coerceIn(0, (steps.size - 1).coerceAtLeast(0)))
             // Paysage : la feuille borne la colonne ; la liste prend la place restante (`weight`, sans remplir) et « Fermer » reste visible dessous.
             LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 420.dp), state = listState) {

@@ -19,7 +19,8 @@ internal val LocalImmersion = staticCompositionLocalOf { false }
 /** Le curseur suit la position interpolée par la carte, même lors d’un recentrage. */
 @Composable
 internal fun RoadIndicator(map: MapController, night: Boolean, tip: List<fr.roadly.core.model.GeoPoint>, lights: List<fr.roadly.core.model.GeoPoint>, suv: Boolean = false,
-    location: fr.roadly.core.model.GeoPoint? = null) {
+    location: fr.roadly.core.model.GeoPoint? = null, paint: Int = 0xff2289ea.toInt(),
+    travel: Double = 0.0, side: Int = 0, wet: Boolean = false) {
     val overlay = androidx.compose.runtime.remember { DriveOverlay() }
     val tick = map.cameraTick.collectAsStateWithLifecycle()
     Canvas(Modifier.fillMaxSize()) {
@@ -76,7 +77,7 @@ internal fun RoadIndicator(map: MapController, night: Boolean, tip: List<fr.road
         drawCircle(ink.copy(alpha = 0.84f), r, p)
         drawCircle(ice, r, p, style = Stroke(1.5.dp.toPx()))
         if (suv) {
-            overlay.suv(drawContext.canvas.nativeCanvas, p.x, p.y, pose.degrees, density)
+            overlay.suv(drawContext.canvas.nativeCanvas, p.x, p.y, pose.degrees, density, map.cameraPosition()?.tilt ?: 48.0, paint, travel, side, wet)
             return@Canvas
         }
         rotate(pose.degrees, p) {

@@ -18,6 +18,7 @@ import kotlin.math.hypot
 internal data class RoadRibbon(
     val line: List<GeoPoint>, val heading: Float?, val turn: List<GeoPoint>,
     val lights: List<GeoPoint>, val approach: Float,
+    val travel: Double = 0.0, val side: Int = 0, val wet: Boolean = false,
 ) {
     companion object {
         fun from(g: NavigationState.Guiding): RoadRibbon? {
@@ -40,7 +41,8 @@ internal data class RoadRibbon(
                 } }.toList()
             val heading = if (g.junction?.phase?.visible == true) p.bearingDeg
                 else RoadAhead.look(p.bearingDeg, speed, ahead((speed * 0.65).coerceIn(14.0, 70.0)))
-            return RoadRibbon(ahead((speed * 2.4).coerceIn(65.0, 260.0)), heading, turn, lights, ratio)
+            return RoadRibbon(ahead((speed * 2.4).coerceIn(65.0, 260.0)), heading, turn, lights, ratio,
+                p.distanceAlongM, fr.roadly.core.map.approachSide(type, p.distanceToNextManeuverM), g.raining == true)
         }
     }
 }
@@ -50,6 +52,7 @@ internal data class RoadRibbon(
 internal class CarRoadView(context: Context, private val map: MapController) : View(context) {
     private val overlay = fr.roadly.core.map.DriveOverlay()
     var suv = false
+    var bodyColor = 0xff2289ea.toInt()
     private val dp = resources.displayMetrics.density
     private val ink = 0xff061e3e.toInt()
     private val mint = 0xff61f9ea.toInt()
@@ -136,7 +139,7 @@ internal class CarRoadView(context: Context, private val map: MapController) : V
         canvas.drawArc(-23f,-23f,23f,23f,-90f,360f*road.approach,false,paint)
         if (suv) {
             canvas.restore()
-            overlay.suv(canvas, car.x, car.y, car.degrees, dp)
+            overlay.suv(canvas, car.x, car.y, car.degrees, dp, map.cameraPosition()?.tilt ?: 48.0, bodyColor, road.travel, road.side, road.wet)
             return
         }
         canvas.rotate(car.degrees)
