@@ -138,3 +138,11 @@ Tester ensuite le même trajet avec le profil Ford puis le profil flèche. Pour 
 5. Contrôler une séquence de virages, une sortie de rond-point puis la perte et la reprise GPS. Noter les écarts entre indications reçues et affichées. Refaire le même parcours sur Ford avec un passager chargé des observations, puis avec Sillaxe. Tester séparément micro Android Auto et bouton du volant.
 
 Les essais logiciels ne reproduisent pas le firmware SYNC ni la sélection de l’application par Gemini.
+
+## Essai 4.0.2 sur EcoSport 2018
+
+À l’arrêt, ouvrez Roadly sur Android Auto en dernier, puis choisissez **Réglages → Android Auto → Ford EcoSport · SYNC → SYNC · enchaînement** sur le téléphone. Reconnectez Android Auto. Le profil enregistré s’applique dès le premier envoi. Il transmet jusqu’à deux manœuvres en mètres avec pictogrammes, sans schéma de voies. L’angle de sortie du giratoire est calculé si les caps sont connus.
+
+1. Essayez le micro de l’écran, puis le bouton du volant avec la même demande, par exemple « Lance le guidage vers dix rue de la Paix à Paris sans péages avec Roadly ». Vérifiez le lieu proposé. Une recherche seule doit laisser le guidage en cours accessible avec Retour.
+2. Comparez les compteurs avant et après chaque essai. Si rien ne change, vérifiez quel GPS s’est ouvert. Roadly ne peut pas intercepter une demande remise à une autre application.
+3. En cas de guidage actif sans flèche, comparez sur le même trajet les profils **SYNC · enchaînement** et **Ford SYNC 3**, puis les autres profils. Confirmez uniquement les flèches vues derrière le volant. Le journal décrit les envois à Android Auto et ne reçoit aucune preuve d’affichage du combiné.

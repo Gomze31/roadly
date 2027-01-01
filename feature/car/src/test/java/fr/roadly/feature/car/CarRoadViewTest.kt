@@ -20,6 +20,32 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w800dp-h480dp-mdpi")
 class CarRoadViewTest {
+    @Test fun elevatedDeckProjectsInPerspectiveAndFallsBackOnBadData() {
+        val origin = GeoPoint(43.0, 1.0)
+        val path = listOf(origin, GeoPoint(43.001, 1.0))
+        fun deck(samples: List<Double>) = fr.roadly.core.map.RoadDeck.build(path, samples, 30.0, 0.0, 180.0)
+        assertNull(deck(listOf(0.0, -32768.0)))
+        assertNull(deck(listOf(1.0, 100.0)))
+        val pitch = Math.toRadians(55.0)
+        val project: (GeoPoint) -> PointF = { point ->
+            val x = (point.lon - 1) * 111195 * kotlin.math.cos(Math.toRadians(43.0))
+            val y = (point.lat - 43) * 111195
+            PointF((400 + 4*x/(1+.005*y)).toFloat(), (340 - 4*y*kotlin.math.cos(pitch)/(1+.005*y)).toFloat())
+        }
+        fun render(z: Double): Bitmap {
+            val bmp = Bitmap.createBitmap(800, 480, Bitmap.Config.ARGB_8888)
+            val mesh = requireNotNull(deck(List(6) { it * z }))
+            val camera = fr.roadly.core.map.CameraSnapshot(43.0,1.0,17.0,0.0,55.0)
+            val overlay = fr.roadly.core.map.DriveOverlay()
+            assertFalse(mesh.draw(Canvas(bmp), camera.copy(tilt = 0.0), project, overlay, 1f, false, emptyList(), 180.0))
+            assertTrue(mesh.draw(Canvas(bmp), camera, project, overlay, 1f, false, emptyList(), 180.0))
+            return bmp
+        }
+        val rising = render(3.0)
+        assertFalse(rising.sameAs(render(-3.0)))
+        assertNotEquals(0, rising.getPixel(400, 290))
+    }
+
     @Test fun onlyKnownLanesBeforeIntersectionArePainted() {
         val bmp = Bitmap.createBitmap(800, 480, Bitmap.Config.ARGB_8888)
         val overlay = fr.roadly.core.map.DriveOverlay()

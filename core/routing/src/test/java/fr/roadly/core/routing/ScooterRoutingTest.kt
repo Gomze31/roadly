@@ -105,7 +105,7 @@ class ScooterRoutingTest {
         val scooterBody = json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
         assertEquals("auto", carBody["costing"]!!.jsonPrimitive.content)
         assertEquals("0", carBody["costing_options"]!!.jsonObject["auto"]!!.jsonObject["use_tolls"]!!.jsonPrimitive.content)
-        assertEquals("100", carBody["elevation_interval"]!!.jsonPrimitive.content)
+        assertEquals("30", carBody["elevation_interval"]!!.jsonPrimitive.content)
         assertEquals("bicycle", scooterBody["costing"]!!.jsonPrimitive.content)
     }
 

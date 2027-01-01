@@ -23,10 +23,27 @@ enum class CarDirections { IDLE, WAITING, SENT, INTERRUPTED }
 class CarScreenPresence @Inject constructor() {
     // Un seul destinataire au premier plan. Pas de file d'attente ni de rejeu après déconnexion.
     private var phoneReceiver: ((String) -> Unit)? = null
-    fun bindNavigation(receiver: (String) -> Unit) { phoneReceiver = receiver }
+    private var phoneSearch: ((String) -> Unit)? = null
+    fun bindNavigation(receiver: (String) -> Unit, search: ((String) -> Unit)? = null) {
+        phoneReceiver = receiver
+        phoneSearch = search
+    }
+
+    /** VIEW sans intention de navigation reste une recherche. Aucun remplacement du trajet. */
+    fun handOffSearch(action: String?, data: String?): Boolean {
+        val receive = phoneSearch ?: return false
+        if (!active.value || action != "android.intent.action.VIEW" || data == null || data.length > 2000 ||
+            data.any(Char::isISOControl) || !data.startsWith("geo:0,0?")) return false
+        val params = data.substringAfter('?').split('&')
+        if ("entry=assistant" !in params || params.any { it.substringBefore('=') !in setOf("entry", "q", "z") } ||
+            params.count { it.startsWith("q=") && it.length > 2 } != 1) return false
+        receive(data)
+        return true
+    }
     fun unbindNavigation(receiver: (String) -> Unit): Boolean {
         if (phoneReceiver !== receiver) return false
         phoneReceiver = null
+        phoneSearch = null
         return true
     }
 

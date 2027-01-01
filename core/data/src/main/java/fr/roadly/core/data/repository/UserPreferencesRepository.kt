@@ -252,9 +252,11 @@ class DataStoreUserPreferencesRepository @Inject constructor(private val store: 
     override suspend fun setGarage(value: Garage) { store.edit { it[kGarage] = value.encode() } }
     private val kSuv = booleanPreferencesKey("map.suvMarker")
     private val kMinimal = booleanPreferencesKey("car.cluster.minimal")
+    private val kSequence = booleanPreferencesKey("car.cluster.sequence")
     private val kArrow = booleanPreferencesKey("car.cluster.arrow")
     override val clusterProfile = store.data.map {
         when {
+            it[kSequence] == true -> 4
             it[kArrow] == true -> 3
             it[kMinimal] == true -> 2
             it[kFord] == true -> 1
@@ -263,8 +265,8 @@ class DataStoreUserPreferencesRepository @Inject constructor(private val store: 
     }
     override val minimalCluster = store.data.map { it[kMinimal] == true }
     override suspend fun setClusterProfile(profile: Int) {
-        require(profile in 0..3)
-        store.edit { it[kFord] = profile == 1; it[kMinimal] = profile == 2; it[kArrow] = profile == 3 }
+        require(profile in 0..4)
+        store.edit { it[kFord] = profile == 1; it[kMinimal] = profile == 2; it[kArrow] = profile == 3; it[kSequence] = profile == 4 }
     }
     override val fordCompact = store.data.map { it[kFord] == true }
     override suspend fun setFordCompact(value: Boolean) = setClusterProfile(if (value) 1 else 0)

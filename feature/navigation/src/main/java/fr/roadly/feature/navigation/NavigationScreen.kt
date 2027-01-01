@@ -315,10 +315,15 @@ private fun NavigationContent(
                 if (route == null || progress == null || state.gpsLost || state.rerouting) emptyList()
                 else fr.roadly.core.map.RoadAhead.slice(route.geometry, progress.segmentIndex, progress.snapped, 180.0)
             }
+            val deck = remember(line, route?.id, progress, state.tunnel) {
+                if (state.tunnel || route == null || progress == null) null else
+                    fr.roadly.core.map.RoadDeck.build(line, route.elevationM, route.elevationIntervalM,
+                        progress.distanceAlongM, progress.distanceToNextManeuverM)
+            }
             RoadIndicator(map, isDark, if (line.isEmpty()) emptyList() else tip, if (line.isEmpty()) emptyList() else lights, suv, progress?.snapped, palette.vehicleColor,
                 progress?.distanceAlongM ?: 0.0, fr.roadly.core.map.approachSide(approach?.type,
                     progress?.distanceToNextManeuverM ?: Double.MAX_VALUE), state.raining == true, line, garage, state.speedKmh,
-                lanes = if (state.showLanes) state.lanes else emptyList(), distance = progress?.distanceToNextManeuverM ?: 0.0,
+                deck = deck, lanes = if (state.showLanes) state.lanes else emptyList(), distance = progress?.distanceToNextManeuverM ?: 0.0,
                 terrainEnabled = vm.terrain.collectAsStateWithLifecycle(false).value,
                 grade = fr.roadly.core.map.RoadAhead.grade(route?.elevationM, route?.elevationIntervalM, progress?.distanceAlongM ?: 0.0),
                 weather = state.weatherCode, tunnel = state.tunnel)

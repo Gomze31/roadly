@@ -11,6 +11,8 @@ import androidx.car.app.navigation.model.Trip
 import fr.roadly.core.navigation.NavigationState
 import fr.roadly.core.navigation.CarDirections
 import java.util.TimeZone
+import androidx.car.app.navigation.model.Maneuver as HostTurn
+import kotlin.math.roundToInt
 import fr.roadly.core.model.ManeuverType
 
 /** La session reste active même quand la carte de guidage est fermée. */
@@ -27,8 +29,8 @@ internal class CarTripPublisher(
     private var lastSentAt: Long? = null
 
     /** Résumé pour le combiné et les notifications de l’hôte. */
-    fun update(g: NavigationState.Guiding, force: Boolean = false, simple: Boolean = false, legacy: Boolean = false, arrow: Boolean = false) {
-        val mode = when { legacy -> 2; arrow -> 3; simple -> 1; else -> 0 }
+    fun update(g: NavigationState.Guiding, force: Boolean = false, simple: Boolean = false, legacy: Boolean = false, arrow: Boolean = false, sequence: Boolean = false) {
+        val mode = when { sequence -> 4; legacy -> 2; arrow -> 3; simple -> 1; else -> 0 }
         if (mode != requestedMode) {
             requestedMode = mode
             compact = false
@@ -40,7 +42,8 @@ internal class CarTripPublisher(
         val minimalPacket = compact || simple || legacy || arrow
         // SYNC peut ne pas restituer les unités à décimales. Donner directement les mètres.
         val meters = model?.distanceToCurrentM?.toLong()
-        val key = if (minimalPacket && meters != null) summary to (meters / 10) else summary
+        val key = if ((minimalPacket || sequence) && meters != null)
+            summary to (meters / if (meters <= 100) 2 else 10) else summary
         val now = deps.clock.nowMs()
         // Rafraîchir les longues lignes droites même si la distance arrondie reste identique.
         if (!force && key == sentTripKey && lastSentAt?.let { now - it in 0L until 10_000L } == true) return
@@ -50,7 +53,7 @@ internal class CarTripPublisher(
             val speedMps = ((g.speedKmh ?: 0.0) / 3.6).coerceAtLeast(MIN_STEP_SPEED_MPS)
             val seconds = (model.distanceToCurrentM / speedMps).coerceAtMost(model.remainingDurationS)
             val stepEta = now + (seconds * 1000).toLong()
-            val stepDistance = if (minimal) Distance.create(model.distanceToCurrentM.toLong().toDouble(), Distance.UNIT_METERS)
+            val stepDistance = if (minimal || sequence) Distance.create(model.distanceToCurrentM.toLong().toDouble(), Distance.UNIT_METERS)
                 else distance(CarDistances.maneuver(model.distanceToCurrentM))
             val stepEstimate = TravelEstimate.Builder(stepDistance, DateTimeWithZone.create(stepEta, TimeZone.getDefault()))
                 .setRemainingTimeSeconds((stepEta - now) / 1000)
@@ -61,8 +64,18 @@ internal class CarTripPublisher(
                 return Trip.Builder().addStep(basic, stepEstimate).build()
             }
             val destination = Destination.Builder().setName(deps.guidance.destinationName ?: carContext.getString(R.string.car_destination)).build()
+            fun instruction(s: CarStep, index: Int): Step {
+                if (!sequence || minimal) return step(s, if (withIcon) emptyList() else model.lanes, minimal && !withIcon)
+                val route = g.route.maneuvers
+                val m = route.getOrNull(index)
+                val exit = route.getOrNull(index + 1)?.takeIf { it.type == ManeuverType.ROUNDABOUT_EXIT }
+                val angle = if (m?.type == ManeuverType.ROUNDABOUT_ENTER && exit != null)
+                    circulationAngle(m.bearingBeforeDeg, exit.bearingAfterDeg) else null
+                val road = s.road ?: exit?.streetName?.takeIf { m?.type == ManeuverType.ROUNDABOUT_ENTER && it.isNotBlank() }
+                return step(s.copy(road = road), circulation = angle)
+            }
             Trip.Builder()
-                .addStep(step(model.current, if (withIcon) emptyList() else model.lanes, minimal && !withIcon), stepEstimate)
+                .addStep(instruction(model.current, g.progress.nextManeuverIndex), stepEstimate)
                 .apply {
                     // L'entrée de rond-point peut déjà inclure la sortie. Ne pas la compter deux fois.
                     if (!minimal && model.next != null) {
@@ -77,7 +90,9 @@ internal class CarTripPublisher(
                             val delay = minOf(model.remainingDurationS, seconds + legs.sumOf { it.durationSeconds })
                             if (meters.isFinite() && meters > model.distanceToCurrentM && delay.isFinite() && delay >= seconds) {
                                 val eta = DateTimeWithZone.create(now + (delay * 1000).toLong(), TimeZone.getDefault())
-                                addStep(step(model.next), TravelEstimate.Builder(distance(CarDistances.maneuver(meters)), eta)
+                                val nextDistance = if (sequence) Distance.create(meters.toLong().toDouble(), Distance.UNIT_METERS)
+                                    else distance(CarDistances.maneuver(meters))
+                                addStep(if (sequence) instruction(model.next, end) else step(model.next), TravelEstimate.Builder(nextDistance, eta)
                                     .setRemainingTimeSeconds(delay.toLong()).build())
                             }
                         }
@@ -103,7 +118,7 @@ internal class CarTripPublisher(
                 buildTrip(true).also(navigationManager::updateTrip)
             }
             if (!trip.isLoading && model != null) {
-                val kind = if (legacy) "minimal" else if (arrow && !compact) "flèche" else if (simple || compact) "simplifié" else "complet"
+                val kind = if (sequence && !compact) "enchaînement" else if (legacy) "minimal" else if (arrow && !compact) "flèche" else if (simple || compact) "simplifié" else "complet"
                 val turn = model.current
                 val label = when {
                     turn.roundaboutExit != null -> "Rond-point · sortie ${turn.roundaboutExit}"
@@ -113,7 +128,8 @@ internal class CarTripPublisher(
                     turn.type == ManeuverType.CONTINUE -> "Tout droit"
                     else -> turn.type.name
                 }
-                deps.carScreen.packetSent("Mode $kind · $label · ${model.distanceToCurrentM.toInt()} m",
+                val count = if (trip.steps.size > 1) " · 2 étapes" else ""
+                deps.carScreen.packetSent("Mode $kind · $label · ${model.distanceToCurrentM.toInt()} m$count",
                     "$kind/${g.progress.nextManeuverIndex}/${turn.type}/$label")
             }
             lastSentAt = now
@@ -168,10 +184,21 @@ internal fun fordDirection(g: NavigationState.Guiding): CarGuidanceModel? {
         distanceToCurrentM = distance, next = null, junction = null)
 }
 
+/** Angle parcouru sur un anneau antihoraire, calculé à partir des deux caps routiers. */
+internal fun circulationAngle(entry: Int?, exit: Int?): Int? {
+    if (entry == null || exit == null || entry !in 0..359 || exit !in 0..359) return null
+    val turn = fr.roadly.core.model.normalizeSignedDeg((exit - entry).toDouble())
+    return (180 - turn.roundToInt()).takeIf { it in 1..359 }
+}
+
 /** [lanes] : voies à l'approche (étape courante seulement) — la bibliothèque exige les voies et leur image ensemble. */
-internal fun step(s: CarStep, lanes: List<fr.roadly.core.model.Lane> = emptyList(), minimal: Boolean = false): Step {
+internal fun step(s: CarStep, lanes: List<fr.roadly.core.model.Lane> = emptyList(), minimal: Boolean = false, circulation: Int? = null): Step {
     // Numéro de sortie posé seulement sur un type qui l'accepte (sinon la bibliothèque lève une exception).
-    val maneuver = CarGuidanceMapper.maneuverBuilder(s).apply {
+    val builder = if (circulation != null && s.type == ManeuverType.ROUNDABOUT_ENTER && (s.roundaboutExit ?: 0) > 0) {
+        HostTurn.Builder(HostTurn.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CCW_WITH_ANGLE)
+            .setRoundaboutExitNumber(requireNotNull(s.roundaboutExit)).setRoundaboutExitAngle(circulation)
+    } else CarGuidanceMapper.maneuverBuilder(s)
+    val maneuver = builder.apply {
         if (!minimal) setIcon(CarIcons.maneuver(s.type))
     }.build()
     val cue = s.cue.ifBlank { s.road.orEmpty() }

@@ -44,6 +44,45 @@ class CarSessionTest {
 
     private fun world(permission: LocationPermissionState = LocationPermissionState.GRANTED) = CarTestWorld(permission).also { world = it }
 
+    @Test fun sequenceProfileIsUsedOnTheFirstPacketAndSurvivesSerialization() {
+        val w = world()
+        kotlinx.coroutines.runBlocking { w.prefs.setClusterProfile(4) }
+        w.startGuidance()
+        w.session()
+        val first = w.nav.tripsSent.first()
+        assertEquals(2, first.steps.size)
+        assertTrue(first.steps.all { it.maneuver?.icon != null && it.lanes.isEmpty() })
+        assertTrue(first.stepTravelEstimates.all { it.remainingDistance?.displayUnit == androidx.car.app.model.Distance.UNIT_METERS })
+        assertTrue(w.deps.carScreen.packet.value.orEmpty().contains("enchaînement"))
+        assertEquals(90, circulationAngle(350, 80))
+        assertEquals(270, circulationAngle(80, 350))
+        assertNull(circulationAngle(null, 80))
+        val s = CarStep(fr.roadly.core.model.ManeuverType.ROUNDABOUT_ENTER, 0, 3, "Sortie 3", "D14")
+        val packet = step(s, circulation = 270)
+        val restored = androidx.car.app.serialization.Bundleable.create(packet).get() as androidx.car.app.navigation.model.Step
+        assertEquals(270, restored.maneuver?.roundaboutExitAngle)
+        assertEquals(3, restored.maneuver?.roundaboutExitNumber)
+    }
+
+    @Test fun voiceAddressWithAvoidanceAndPhoneSearchAreDistinct() {
+        val w = world()
+        w.location.lastKnown = w.fixAtPoint(0)
+        w.results = listOf(w.address())
+        w.session(navigate("geo:0,0?q=" + Uri.encode("Hey Gemini, lance le guidage vers dix rue de la Paix Toulouse sans péages et sans autoroutes avec Roadly") + "&entry=assistant"))
+        assertEquals("10 rue de la Paix Toulouse", w.searches.single())
+        assertTrue(w.routeRequests.single().preferences.avoidTolls)
+        val link = w.deps.carScreen
+        assertFalse(link.handOffSearch(Intent.ACTION_VIEW, "geo.action:?act=exit_navigation"))
+        assertTrue(link.handOffSearch(Intent.ACTION_VIEW, "geo:0,0?q=parking&entry=assistant"))
+        w.idle()
+        assertTrue(w.screens.top is CarSearchScreen)
+        assertEquals(1, w.routeRequests.size)
+        assertTrue(w.navigation.state.value is NavigationState.Guiding)
+        w.screens.pop()
+        w.idle()
+        assertTrue(w.screens.top is CarGuidanceScreen)
+    }
+
     @Test fun cameraOpensForQueuesButKeepsAnImmediateTurn() {
         val turn = fr.roadly.core.model.ManeuverType.TURN_RIGHT
         fun shot(distance: Double, queue: Boolean) = CarCameraPolicy.guidance(12.0, distance, turn, null, queued = queue)

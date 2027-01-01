@@ -454,7 +454,8 @@ private fun SettingsPageContent(page: SettingsPage, state: SettingsUiState, vm: 
                 val profiles = listOf("Standard" to "Deux manœuvres, images et voies disponibles.",
                     "Ford SYNC 3" to "Une manœuvre, la rue et la distance en mètres.",
                     "Minimal" to "Une seule indication sans image, voie ou destination.",
-                    "Flèche et mètres" to "Une manœuvre avec pictogramme, rue et distance entière, sans voies.")
+                    "Flèche et mètres" to "Une manœuvre avec pictogramme, rue et distance entière, sans voies.",
+                    "SYNC · enchaînement" to "Deux manœuvres en mètres avec flèches, sans voies. Angle de sortie si connu.")
                 ListRow("Calibrer à l’arrêt", subtitle = "Démarrez un guidage. Essayez les profils dans cet ordre. Gardez celui qui affiche la flèche et la distance au combiné. Le choix reste enregistré.", subtitleLines = 6, chevron = false)
                 profiles.forEachIndexed { index, item ->
                     ListRow(item.first, subtitle = (if (selected == index) "Sélectionné. " else "") + item.second, subtitleLines = 4, chevron = false,

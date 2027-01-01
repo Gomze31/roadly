@@ -88,3 +88,9 @@ Dans les réglages d’affichage, sous Repère de navigation, activer **Relief �
 - Les voies sont indicatives. De deux à six voies documentées, le turquoise matérialise les recommandations sur l’approche. La bande de trafic sur Android Auto s’étend de la position actuelle à l’arrivée. Gris signifie sans mesure. Les ralentissements habituels sont des observations locales, jamais une fermeture confirmée.
 - Dans les réglages Android Auto, les prévisions facultatives signalent les conditions prévues aux points échantillonnés. Un soleil bas est estimé à partir du cap et de l’heure de passage. La caméra s’élargit près des bouchons mesurés. Les effets les plus coûteux sont réduits en économie d’énergie ou en cas de chauffe.
 - À l’arrêt, l’option OBD2 permet dix relevés au maximum par connexion. Le suivi s’arrête si la vitesse est inconnue ou non nulle, si le panneau passe en arrière-plan ou à votre demande. Débit, vitesse et codes dépendent du véhicule et de l’adaptateur.
+
+## Chaussée en relief dans la version 4.0.2
+
+Pendant le guidage en perspective, la chaussée devant le véhicule est maillée en trois dimensions sur téléphone et Android Auto. Les hauteurs fournies par Valhalla sont demandées tous les 30 m en voiture, puis interpolées le long du trajet. Les sections relient les bords, le centre et les flancs du tablier. Les chevrons suivent cette surface.
+
+Le relief relatif est limité à 7 m et se raccorde progressivement au fond de carte. Les largeurs et épaisseurs sont illustratives. Les routes voisines restent sur le fond MapLibre. Une vue verticale, un tunnel ou des altitudes insuffisantes conservent le tracé au sol. Recalculez un ancien itinéraire pour obtenir le nouvel échantillonnage.
