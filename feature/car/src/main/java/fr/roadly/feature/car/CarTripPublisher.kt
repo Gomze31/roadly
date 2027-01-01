@@ -25,18 +25,18 @@ internal class CarTripPublisher(
     private var lastSentAt: Long? = null
 
     /** Résumé pour le combiné et les notifications de l’hôte. */
-    fun update(g: NavigationState.Guiding, force: Boolean = false, simple: Boolean = false, legacy: Boolean = false) {
+    fun update(g: NavigationState.Guiding, force: Boolean = false, simple: Boolean = false, legacy: Boolean = false, arrow: Boolean = false) {
         val model = CarGuidanceMapper.map(g)
         // Même étape, mêmes textes, même minute d'arrivée : l'hôte a déjà ce résumé (l'état est émis à chaque position).
         val summary = CarGuidanceMapper.tripKey(g.route.id, g.progress.nextManeuverIndex, model, deps.guidance.destinationName)
-        val minimalPacket = compact || simple || legacy
+        val minimalPacket = compact || simple || legacy || arrow
         // SYNC peut ne pas restituer les unités à décimales. Donner directement les mètres.
         val meters = model?.distanceToCurrentM?.toLong()
         val key = if (minimalPacket && meters != null) summary to (meters / 10) else summary
         val now = deps.clock.nowMs()
         // Rafraîchir les longues lignes droites même si la distance arrondie reste identique.
         if (!force && key == sentTripKey && lastSentAt?.let { now - it in 0L until 10_000L } == true) return
-        fun buildTrip(minimal: Boolean): Trip { return if (model == null || model.rerouting || model.gpsLost) {
+        fun buildTrip(minimal: Boolean, withIcon: Boolean = false): Trip { return if (model == null || model.rerouting || model.gpsLost) {
             Trip.Builder().setLoading(true).build()
         } else {
             val speedMps = ((g.speedKmh ?: 0.0) / 3.6).coerceAtLeast(MIN_STEP_SPEED_MPS)
@@ -54,7 +54,7 @@ internal class CarTripPublisher(
             }
             val destination = Destination.Builder().setName(deps.guidance.destinationName ?: carContext.getString(R.string.car_destination)).build()
             Trip.Builder()
-                .addStep(step(model.current, model.lanes, minimal), stepEstimate)
+                .addStep(step(model.current, if (withIcon) emptyList() else model.lanes, minimal && !withIcon), stepEstimate)
                 .apply {
                     // L'entrée de rond-point peut déjà inclure la sortie. Ne pas la compter deux fois.
                     if (!minimal && model.next != null) {
@@ -86,15 +86,15 @@ internal class CarTripPublisher(
                 needsStart = false
             }
             val trip = try {
-                buildTrip(minimalPacket).also(navigationManager::updateTrip)
+                buildTrip(minimalPacket, arrow && !compact).also(navigationManager::updateTrip)
             } catch (e: IllegalArgumentException) {
                 // Refus de sérialisation des images ou des voies. Conserver le type, la rue et la distance.
-                if (minimalPacket) throw e
+                if (minimalPacket && (!arrow || compact)) throw e
                 compact = true
                 buildTrip(true).also(navigationManager::updateTrip)
             }
             if (!trip.isLoading && model != null) {
-                val kind = if (legacy) "minimal" else if (simple || compact) "simplifié" else "complet"
+                val kind = if (legacy) "minimal" else if (arrow && !compact) "flèche" else if (simple || compact) "simplifié" else "complet"
                 deps.carScreen.packetSent("Mode $kind · " + (if (trip.steps.size == 1) "une manœuvre" else "deux manœuvres") +
                     " · " + model.distanceToCurrentM.toInt() + " m avant la prochaine")
             }

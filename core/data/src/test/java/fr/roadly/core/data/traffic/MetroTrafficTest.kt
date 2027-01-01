@@ -5,6 +5,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MetroTrafficTest {
+    @Test fun nantesRejectsUnknownTrafficAndSpeedsWithoutVehicles() {
+        val sample = """{"cha_id":5444,"cha_lib":"Pasteur P1","mf1_hd":"2027-01-01T19:32:00+00:00",
+            "mf1_debit":120,"mf1_vit":15,"etat_trafic":"Fluide",
+            "geo_shape":{"geometry":{"type":"LineString","coordinates":[[-1.58103,47.21286],[-1.57887,47.21225]]}}}"""
+        fun read(s: String) = MetroParser.parse(Metro.NANTES, "[$s]")
+        assertEquals(15.0, read(sample).single().kmh!!, .001)
+        assertNull(read(sample.replace(":120", ":0")).single().kmh)
+        assertTrue(read(sample.replace("Fluide", "Indéterminé")).isEmpty())
+    }
+
     private val row = """{"datetime":"2026-12-17T19:28:00+01:00","predefinedlocationreference":"10273_D",
         "averagevehiclespeed":23,"traveltimereliability":70,"trafficstatus":"congested",
         "geo_shape":{"geometry":{"type":"LineString","coordinates":[[-1.65156,48.04488],[-1.64886,48.04469]]}}}"""

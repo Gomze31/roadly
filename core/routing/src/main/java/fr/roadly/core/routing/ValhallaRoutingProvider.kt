@@ -103,6 +103,7 @@ class ValhallaRoutingProvider @Inject constructor(
             }
             val costingName = costingFor(request.vehicle?.type)
             put("costing", costingName)
+            put("elevation_interval", 100)
             putJsonObject("costing_options") {
                 putJsonObject(costingName) {
                     val prefs = request.preferences

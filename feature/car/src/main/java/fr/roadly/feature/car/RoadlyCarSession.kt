@@ -48,8 +48,7 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
     }
     private var sessionId = -1L
     private fun current() = deps.carScreen.ownsSession(sessionId)
-    private var simple = false
-    private var minimal = false
+    private var clusterProfile = 0
     private var publisher: CarTripPublisher? = null
     private var lastNav: NavigationState? = null
     private var lastFree: FreeDriveState? = null
@@ -60,6 +59,12 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
             if (deps.carScreen.unbindNavigation(phoneReceiver)) {
                 deps.carScreen.set(false)
                 deps.location.setCarDisplayActive(false)
+            }
+        }, onReconnect = {
+            val guiding = deps.navigation.state.value as? NavigationState.Guiding
+            if (current() && guiding != null) {
+                endNavigation()
+                if (current() && deps.navigation.state.value === guiding) publish(guiding, force = true)
             }
         }, onResend = {
             (deps.navigation.state.value as? NavigationState.Guiding)?.let { publish(it, force = true) }
@@ -140,11 +145,9 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
             deps.prefs.drivePalette(true).distinctUntilChanged().collect(renderer::setPalette)
         }
         lifecycleScope.launch(Dispatchers.Main) {
-            combine(deps.prefs.fordCompact, deps.prefs.minimalCluster) { ford, legacy -> ford to legacy }
-                .distinctUntilChanged().collect { (value, legacy) ->
-                if (simple != value || minimal != legacy) {
-                    simple = value
-                    minimal = legacy
+            deps.prefs.clusterProfile.collect { value ->
+                if (clusterProfile != value) {
+                    clusterProfile = value
                     (deps.navigation.state.value as? NavigationState.Guiding)?.let { publish(it, force = true) }
                 }
             }
@@ -201,7 +204,7 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
                 navigationManager.navigationStarted()
                 publisher = CarTripPublisher(carContext, deps, navigationManager)
             }
-            publisher?.update(state, force, simple, minimal)
+            publisher?.update(state, force, clusterProfile == 1, clusterProfile == 2, clusterProfile == 3)
         } catch (_: androidx.car.app.HostException) {
             deps.carScreen.report(fr.roadly.core.navigation.CarDirections.INTERRUPTED)
         } catch (_: IllegalStateException) {
@@ -217,6 +220,8 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
         try {
             navigationManager.navigationEnded()
         } catch (_: androidx.car.app.HostException) {
+            deps.carScreen.report(fr.roadly.core.navigation.CarDirections.INTERRUPTED)
+        } catch (_: IllegalStateException) {
             deps.carScreen.report(fr.roadly.core.navigation.CarDirections.INTERRUPTED)
         }
     }
@@ -305,6 +310,7 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
             }
             return
         }
+        deps.carScreen.requestDetails(params["entry"] == "assistant", params["intent"].orEmpty())
         val preview = params["intent"] == "directions"
         val add = params["intent"] == "add_a_stop"
         val avoid = params["avoid"].orEmpty()
@@ -326,7 +332,7 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
                     name = target.label ?: carContext.getString(R.string.car_destination),
                     address = null, point = target.point, kind = PlaceKind.COORDINATES, source = "android-auto",
                 )
-                is CarNavigateTarget.Query -> resolve(target.text, add, avoid, preview) ?: return@execute
+                is CarNavigateTarget.Query -> resolve(CarDestination.spoken(target.text), add, avoid, preview) ?: return@execute
             }
             // L'activité exportée ne peut pas certifier l'auteur de la demande.
             // Une application externe ne doit pas remplacer silencieusement un trajet en cours.
@@ -346,8 +352,8 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
 
     private suspend fun resolve(query: String, add: Boolean, avoid: String, preview: Boolean): Place? {
         val favorite = when (CarDestination.normalize(query)) {
-            "maison", "domicile", "chez moi", "home" -> deps.favorites.observeHome()
-            "travail", "bureau", "work" -> deps.favorites.observeWork()
+            "maison", "domicile", "chez moi", "home", "la maison", "rentre chez moi", "rentrer chez moi", "mon domicile" -> deps.favorites.observeHome()
+            "travail", "bureau", "work", "mon travail", "mon bureau" -> deps.favorites.observeWork()
             else -> null
         }
         if (favorite != null) {

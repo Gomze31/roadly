@@ -128,14 +128,15 @@ class DriveOverlay {
         val si = sin(pitch).toFloat()
         val co = cos(pitch).toFloat()
         for (i in body.indices step 3) {
-            val z = body[i+1]
-            val h = body[i+2] - 6f
+            // Silhouette EcoSport européen, dimensions hors tout ramenées à 20 unités de large.
+            val z = (body[i+1] + .5f) * (4096f / 1816f * 20f / 33f)
+            val h = body[i+2] * (1653f / 1816f * 20f / 14f) - 7f
             val k = 95f / (95f - z * si - h * co)
             px[i/3] = body[i] * k
             py[i/3] = (z * co - h * si) * k
         }
         brush.color = if (wet) 0x604483ac else 0x70001028
-        canvas.drawOval(-13f, -12f, 13f, 14f + shade * 5, brush)
+        canvas.drawOval(-12f, -21f * co, 12f, 21f * co + shade * 5, brush)
         fun face(a: Int, b: Int, c: Int, d: Int, color: Int) {
             polygon.rewind()
             polygon.moveTo(px[a], py[a]); polygon.lineTo(px[b], py[b])
@@ -161,8 +162,13 @@ class DriveOverlay {
         if (si > .25f) {
             brush.color = lit(.54f)
             canvas.drawRoundRect(-8.2f, py[17]-1.2f, 8.2f, py[17]+.3f, .5f,.5f,brush)
-            brush.color = 0xfff74654.toInt()
+            brush.color = if (brake) 0xffff4358.toInt() else 0xff9f1931.toInt()
             canvas.drawRoundRect(-3.2f, py[17]-.8f, 3.2f, py[17], .3f,.3f,brush)
+            // Essuie-glace arrière et charnière latérale du hayon.
+            brush.strokeWidth = .55f
+            brush.color = 0xff101c2c.toInt()
+            canvas.drawLine(1f, py[17] - 1f, -4.8f, py[17] - 1.65f, brush)
+            canvas.drawRoundRect(7.5f, py[21] + 3f, 8.6f, py[21] + 4f, .3f, .3f, brush)
             brush.color = 0xff202f43.toInt()
             canvas.drawRoundRect(-8.6f,py[20]-1.8f,8.6f,py[20]+.5f,.9f,.9f,brush)
             brush.color = 0xffb7ccdb.toInt()

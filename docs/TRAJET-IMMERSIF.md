@@ -4,7 +4,7 @@
 - Les chevrons matérialisent la trajectoire sur la carte. La caméra s’élève progressivement dans les 150 derniers mètres. Les feux du SUV illustrent une décélération estimée par GPS.
 - Dans la comparaison des itinéraires, consultez cinq horaires de départ. Le retard mesuré dépend des tronçons couverts. Les durées habituelles nécessitent un historique local. Les détours tiennent compte de la distance, du coût et des virages difficiles.
 - Pour préparer une balade, recherchez des villages ou des sites, puis choisissez de 30 à 120 minutes. Les deux étapes sont présélectionnées à vol d’oiseau pour une voiture. Contrôlez le temps routier et les accès avant de lancer le trajet. Le retour est fixé à la position de départ.
-- Téléchargez séparément les données cartographiques, le réseau routier et les adresses. L’index local utilise la [Base Adresse Nationale](https://adresse.data.gouv.fr/outils/telechargements), Licence Ouverte 2.0, par département. Renouvelez les fichiers à la demande. Les zones routières inchangées peuvent être conservées si le serveur confirme leur validité. Une zone modifiée est téléchargée intégralement.
+- Téléchargez séparément les données cartographiques, le réseau routier et les adresses. L’index local utilise la [Base Adresse Nationale](https://adresse.data.gouv.fr/outils/telechargements), Licence Ouverte 2.0, par département. Renouvelez les fichiers à la demande. Les zones routières inchangées peuvent être conservées si le serveur confirme leur validité. Pour le réseau BRouter, Roadly demande le delta correspondant à la version locale, le reconstruit dans un fichier temporaire et contrôle son intégrité avant remplacement. Si ce delta manque ou échoue, le téléchargement complet reste disponible. Les tuiles d’affichage et les adresses suivent leur propre procédure.
 - Pour tester le recalcul local, préparez un trajet BRouter simple sans étapes ni options spécifiques, avec toutes les zones nécessaires. Les recherches touristiques en ligne et le trafic en direct restent dépendants de la connexion.
 - Pour une estimation d’autonomie, renseignez la capacité du réservoir et la consommation du véhicule. La lecture du niveau via OBD2 dépend de l’adaptateur et du véhicule. Gardez la jauge de bord comme référence.
 
@@ -49,3 +49,10 @@
 ### Suivi familial facultatif
 
 Les deux téléphones doivent utiliser le même [serveur communautaire](BACKEND.md) avec le module de suivi. À l’arrêt, ouvrir la fiche du trajet pendant le guidage puis la vue passager. Choisir **Partager pendant 30 min** et envoyer le code à un proche. Sur le second téléphone, aller dans **Réglages → Communauté → Suivre un proche**. Le code donne accès à la dernière position approximative et à l’heure d’arrivée estimée. Ne pas le publier. Le suivi peut être arrêté dans la fiche du trajet. L’affichage peut être interrompu si le téléphone met Roadly en veille.
+
+### Compléments du guidage
+
+- Dans la comparaison, le profil altimétrique apparaît lorsque Valhalla fournit des altitudes. Il présente le relief du parcours et ses extrêmes. Le fond de carte reste indépendant.
+- Les données de circulation de Nantes Métropole complètent les flux de Rennes et Bordeaux. Les relevés urbains de plus de quinze minutes sont écartés. Un tronçon sans mesure ne permet pas de déduire une circulation fluide.
+- La lecture ponctuelle OBD2 reconnaît aussi les réponses moteur simples avec en-tête CAN 7E8 ou 18DAF110. Les réponses contradictoires sont ignorées.
+- La silhouette du SUV reprend les proportions générales de l’EcoSport européen. Le modèle est stylisé. Voir les [dimensions de référence](https://s3-eu-west-1.amazonaws.com/assetseu.izmocars.com/toolkitPDFs/2018/Ford/Ecosport/2018-Ford-Ecosport-SUV-1036.pdf#page=18).

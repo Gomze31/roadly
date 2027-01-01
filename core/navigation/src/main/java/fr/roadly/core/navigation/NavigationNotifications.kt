@@ -1,6 +1,7 @@
 package fr.roadly.core.navigation
 
 import android.Manifest
+import fr.roadly.core.model.ManeuverType
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -54,7 +55,22 @@ internal object NavigationNotifications {
     /** NAV-1 : service recréé par Android après l'arrêt du processus, le temps de recalculer l'itinéraire vers la destination mémorisée. */
     fun restoringContent(ctx: Context): Pair<String, String> = ctx.getString(R.string.nav_notif_restoring) to ""
 
-    fun build(ctx: Context, content: Pair<String, String>, guiding: Boolean): Notification {
+    fun icon(nav: NavigationState): Int {
+        if (nav !is NavigationState.Guiding || nav.gpsLost || nav.rerouting) return R.drawable.ic_stat_navigation
+        return when (nav.route.maneuvers.getOrNull(nav.progress.nextManeuverIndex)?.type) {
+            ManeuverType.TURN_RIGHT, ManeuverType.SHARP_RIGHT -> R.drawable.ic_nav_turn_right
+            ManeuverType.TURN_LEFT, ManeuverType.SHARP_LEFT -> R.drawable.ic_nav_turn_left
+            ManeuverType.SLIGHT_RIGHT -> R.drawable.ic_nav_bear_right
+            ManeuverType.SLIGHT_LEFT -> R.drawable.ic_nav_bear_left
+            ManeuverType.UTURN_LEFT -> R.drawable.ic_nav_u_left
+            ManeuverType.UTURN_RIGHT -> R.drawable.ic_nav_u_right
+            ManeuverType.ARRIVE -> R.drawable.ic_nav_flag
+            ManeuverType.CONTINUE -> R.drawable.ic_nav_forward
+            else -> R.drawable.ic_stat_navigation
+        }
+    }
+
+    fun build(ctx: Context, content: Pair<String, String>, guiding: Boolean, icon: Int = R.drawable.ic_stat_navigation): Notification {
         val open = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.apply {
             action = NavigationService.ACTION_OPEN_NAVIGATION
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -65,7 +81,7 @@ internal object NavigationNotifications {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         return NotificationCompat.Builder(ctx, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_navigation)
+            .setSmallIcon(icon)
             .setContentTitle(content.first)
             .setContentText(content.second)
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
@@ -78,7 +94,7 @@ internal object NavigationNotifications {
                     CarAppExtender.Builder()
                         .setContentTitle(content.first)
                         .setContentText(content.second)
-                        .setSmallIcon(R.drawable.ic_stat_navigation)
+                        .setSmallIcon(icon)
                         .setImportance(NotificationManagerCompat.IMPORTANCE_LOW)
                         .build()
                 )

@@ -142,9 +142,24 @@ private suspend fun readEngine(device: BluetoothDevice) = withContext(Dispatcher
 internal fun engineReading(reply: String, pid: String): Int? {
     if (pid !in setOf("0C", "05", "42", "2F", "5E", "0D")) return null
     val length = if (pid in setOf("0C", "42", "5E")) 8 else 6
-    val line = reply.lineSequence().map { it.replace(" ", "").uppercase() }.firstOrNull {
-        it.length == length && it.startsWith("41$pid") && it.all { c -> c in "0123456789ABCDEF" }
-    } ?: return null
+    // Certains adaptateurs conservent les en-têtes CAN. Privilégier la réponse moteur 7E8.
+    val matches = reply.lineSequence().mapNotNull { raw ->
+        val frame = raw.filterNot(Char::isWhitespace).uppercase()
+        if (frame.any { it !in "0123456789ABCDEF" }) return@mapNotNull null
+        val header = when {
+            frame.startsWith("7E8") -> 3
+            frame.startsWith("18DAF110") -> 8
+            else -> 0
+        }
+        val payload = if (header == 0) frame else {
+            val bytes = frame.drop(header)
+            if (bytes.length % 2 != 0 || bytes.length !in (length + 2)..16 ||
+                bytes.take(2).toIntOrNull(16) != length / 2) return@mapNotNull null
+            bytes.drop(2).take(length)
+        }
+        payload.takeIf { it.length == length && it.startsWith("41$pid") }
+    }.distinct().toList()
+    val line = matches.singleOrNull() ?: return null
     val raw = line.substring(4).toInt(16)
     return when (pid) { "0C" -> raw / 4; "05" -> raw - 40; else -> raw }
 }

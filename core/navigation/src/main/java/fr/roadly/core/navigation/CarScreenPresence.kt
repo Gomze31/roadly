@@ -39,7 +39,8 @@ class CarScreenPresence @Inject constructor() {
             action == "android.intent.action.VIEW" && data.startsWith("geo:") &&
                 data.substringAfter('?', "").split('&').filter { it.startsWith("intent=") }.singleOrNull() in
                     setOf("intent=navigation", "intent=add_a_stop", "intent=directions") -> data
-            action == "android.intent.action.VIEW" && data.startsWith("google.navigation:") ->
+            action in setOf("android.intent.action.VIEW", "androidx.car.app.action.NAVIGATE", "android.intent.action.NAVIGATE") &&
+                data.startsWith("google.navigation:") ->
                 "geo:0,0?" + data.substringAfter(':').removePrefix("?")
             else -> return false
         }
@@ -56,7 +57,7 @@ class CarScreenPresence @Inject constructor() {
     }
     fun clearHistory() { _events.value = emptyList(); received(CarRequest.NONE) }
     fun diagnostic() = (listOf("Roadly · Android Auto", "Envois ${sent.value} · interruptions ${interruptions.value}") +
-        events.value + "Affichage Ford à confirmer visuellement.").joinToString("\n")
+        listOf("Surface secondaire active · ${cluster.value > 0}", packet.value ?: "Aucune manœuvre") + events.value + "Affichage Ford à confirmer visuellement.").joinToString("\n")
 
     private val _phoneCommand = MutableStateFlow(false)
     val phoneCommand = _phoneCommand.asStateFlow()
@@ -102,6 +103,23 @@ class CarScreenPresence @Inject constructor() {
     // Seule la session principale la plus récente peut piloter le guidage.
     private var generation = 0L
     private var revoke: (() -> Unit)? = null
+    private var reconnect: (() -> Unit)? = null
+    fun reconnectDirections() {
+        if (active.value && directions.value != CarDirections.IDLE) {
+            record("Resynchronisation demandée")
+            reconnect?.invoke()
+        }
+    }
+
+    fun requestDetails(assistant: Boolean, kind: String) {
+        record((if (assistant) "Entrée assistant déclarée" else "Entrée externe") + " · " +
+            when (kind) {
+                "directions" -> "aperçu"
+                "add_a_stop" -> "étape"
+                else -> "navigation"
+            })
+    }
+
     private var resend: (() -> Unit)? = null
     private val _packet = MutableStateFlow<String?>(null)
     val packet = _packet.asStateFlow()
@@ -113,14 +131,16 @@ class CarScreenPresence @Inject constructor() {
         if (!ownsSession(id)) return
         revoke = null
         resend = null
+        reconnect = null
     }
 
-    fun startSession(onReplaced: () -> Unit = {}, onResend: () -> Unit = {}): Long {
+    fun startSession(onReplaced: () -> Unit = {}, onResend: () -> Unit = {}, onReconnect: () -> Unit = {}): Long {
         generation++
         record("Nouvelle session")
         revoke?.invoke()
         revoke = onReplaced
         resend = onResend
+        reconnect = onReconnect
         _packet.value = null
         received(CarRequest.NONE)
         _sent.value = 0

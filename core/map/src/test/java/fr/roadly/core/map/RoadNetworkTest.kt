@@ -11,6 +11,36 @@ class RoadNetworkTest {
         check(RoadNetwork.tile(GeoPoint(-21.1, 55.5)) == "E55_S25")
     }
 
+    @Test fun binaryPatchReconstructsTheNewIndex() = kotlinx.coroutines.runBlocking {
+        val dir = java.nio.file.Files.createTempDirectory("roadly-delta").toFile()
+        try {
+            // RD5 minimal avec 25 sous-zones vides, en-têtes de deux millésimes différents.
+            fun emptySegment(name: String, version: Long) = File(dir, name).also { f ->
+                java.io.DataOutputStream(f.outputStream()).use { stream ->
+                    repeat(25) { stream.writeLong(if (it == 0) (version shl 48) or 200L else 200L) }
+                }
+            }
+            val old = emptySegment("old.rd5", 1)
+            val latest = emptySegment("new.rd5", 2)
+            val patch = File(dir, "change.df5")
+            val result = File(dir, "result.rd5")
+            btools.mapaccess.Rd5DiffTool.diff2files(old, latest, patch)
+            RoadNetwork.applyPatch(old, patch, result) {}
+            check(result.readBytes().contentEquals(latest.readBytes()))
+        } finally { dir.deleteRecursively() }
+    }
+
+    @Test fun corruptPatchNeverChangesTheOriginal() = kotlinx.coroutines.runBlocking {
+        val dir = java.nio.file.Files.createTempDirectory("roadly-test").toFile()
+        try {
+            val original = File(dir, "base.rd5").apply { writeBytes(ByteArray(240)) }
+            val patch = File(dir, "bad.df5").apply { writeText("broken") }
+            val out = File(dir, "candidate.rd5")
+            check(runCatching { RoadNetwork.applyPatch(original, patch, out) {} }.isFailure)
+            check(original.readBytes().contentEquals(ByteArray(240)))
+        } finally { dir.deleteRecursively() }
+    }
+
     @Test fun toulouseWithLocalData() {
         val path = System.getenv("ROADLY_RD5_TEST")
         org.junit.Assume.assumeTrue(!path.isNullOrBlank())

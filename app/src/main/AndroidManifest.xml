@@ -30,6 +30,7 @@
                 <action android:name="android.intent.action.NAVIGATE" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="geo" />
+                <data android:scheme="google.navigation" />
             </intent-filter>
             <!-- Autres applications et Assistant : « geo:lat,lon?q=… » ; les coordonnées 0,0 avec q= ouvrent la recherche. -->
             <intent-filter>
