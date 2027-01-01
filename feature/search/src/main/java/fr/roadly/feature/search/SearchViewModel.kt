@@ -264,13 +264,26 @@ class SearchViewModel @Inject constructor(
     }
 
     /** Puce « Sur mon trajet » (proposée pendant un guidage). */
-    fun scenicLoop(places: List<Place>, minutes: Int): Place? {
+    data class Excursion(val end: Place, val stops: List<Place>, val minutes: Int, val cafe: Boolean)
+    suspend fun excursion(places: List<Place>, minutes: Int, coffee: Boolean, kind: PoiCategory): Excursion? {
         val here = location.lastKnown?.point ?: return null
-        val repository = trip ?: return null
-        val stops = scenicStops(here, places, minutes)
-        if (stops.isEmpty()) return null
-        repository.setPendingStops(here, stops)
-        return Place("loop:$minutes", "Retour au départ", null, here, fr.roadly.core.model.PlaceKind.COORDINATES, "local")
+        val more = if (minutes > 30) nearby.nearbyWithin(kind, here, 50, 50) else null
+        val candidates = places + (more as? Outcome.Success)?.value.orEmpty()
+        val pair = scenicStops(here, candidates, minutes)
+        if (pair.size != 2) return null
+        val cafe = if (!coffee) null else {
+            val result = nearby.nearbyWithin(PoiCategory.CAFE, pair.first().point, 3, 10)
+            (result as? Outcome.Success)?.value.orEmpty().filter { it.point.distanceTo(pair.first().point) in 60.0..3000.0 }
+                .minByOrNull { it.point.distanceTo(pair.first().point) }
+        }
+        val destination = Place("loop:$minutes", "Retour au départ", null, here, fr.roadly.core.model.PlaceKind.COORDINATES, "local")
+        return Excursion(destination, listOfNotNull(pair.first(), cafe, pair.last()), minutes, cafe != null)
+    }
+
+    fun acceptExcursion(plan: Excursion): Boolean {
+        val repository = trip ?: return false
+        repository.setPendingStops(plan.end.point, plan.stops)
+        return true
     }
 
     fun onAlongRoute(on: Boolean) { alongRoute.value = on }
