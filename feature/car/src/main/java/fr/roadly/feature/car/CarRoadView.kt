@@ -23,6 +23,7 @@ internal data class RoadRibbon(
     val curve: Double = 0.0, val grade: Double = 0.0,
     val lanes: List<fr.roadly.core.model.Lane> = emptyList(), val distance: Double = 0.0,
     val weather: Int? = null, val tunnel: Boolean = false, val bridge: Boolean = false,
+    val deck: fr.roadly.core.map.RoadDeck? = null,
 ) {
     companion object {
         fun from(g: NavigationState.Guiding): RoadRibbon? {
@@ -51,7 +52,9 @@ internal data class RoadRibbon(
             return RoadRibbon(corridor, heading, turn, lights, ratio,
                 p.distanceAlongM, fr.roadly.core.map.approachSide(type, p.distanceToNextManeuverM), g.raining == true, g.speedKmh,
                 RoadAhead.curvature(corridor), RoadAhead.grade(g.route.elevationM, g.route.elevationIntervalM, p.distanceAlongM),
-                g.lanes, p.distanceToNextManeuverM, g.atmosphere?.code, structure?.tunnel == true, structure?.tunnel == false)
+                g.lanes, p.distanceToNextManeuverM, g.atmosphere?.code, structure?.tunnel == true, structure?.tunnel == false,
+                if (structure?.tunnel == true) null else fr.roadly.core.map.RoadDeck.build(corridor,
+                    g.route.elevationM, g.route.elevationIntervalM, p.distanceAlongM, p.distanceToNextManeuverM, structure?.tunnel == false))
         }
     }
 }
@@ -119,8 +122,10 @@ internal class CarRoadView(context: Context, private val map: MapController) : V
         val car = map.indicator() ?: return
         overlay.sky(canvas, width.toFloat(), height.toFloat(), road.line.firstOrNull(), road.wet, road.weather, road.tunnel)
         if (!road.tunnel) terrain?.draw(canvas, map.cameraPosition(), position.value)
-        overlay.guide(canvas, road.line, dp, road.wet, map::toScreen, road.bridge, road.grade)
-        overlay.lanes(canvas, road.line, road.lanes, road.distance, dp, map::toScreen)
+        if (road.deck?.draw(canvas, map.cameraPosition(), map::toScreen, overlay, dp, road.wet, road.lanes, road.distance) != true) {
+            overlay.guide(canvas, road.line, dp, road.wet, map::toScreen, road.bridge, road.grade)
+            overlay.lanes(canvas, road.line, road.lanes, road.distance, dp, map::toScreen)
+        }
         drawRoad(canvas, car, road, map::toScreen)
     }
 

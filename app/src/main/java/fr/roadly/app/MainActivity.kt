@@ -143,7 +143,7 @@ class MainActivity : ComponentActivity() {
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
         if (intent.action == NavigationService.ACTION_OPEN_NAVIGATION) { openNavigation.value = true; return }
-        if (carScreen.handOff(intent.action, intent.dataString)) {
+        if (carScreen.handOff(intent.action, intent.dataString) || carScreen.handOffSearch(intent.action, intent.dataString)) {
             external.value = null
             return
         }

@@ -1,6 +1,7 @@
 package fr.roadly.feature.car
 
 import android.content.Intent
+import kotlinx.coroutines.flow.catch
 import android.content.res.Configuration
 import androidx.car.app.AppManager
 import androidx.car.app.CarContext
@@ -48,7 +49,7 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
     }
     private var sessionId = -1L
     private fun current() = deps.carScreen.ownsSession(sessionId)
-    private var clusterProfile = 0
+    private var clusterProfile = -1
     private var publisher: CarTripPublisher? = null
     private var recoveryAt: Long? = null
     private var lastNav: NavigationState? = null
@@ -98,7 +99,9 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
                 // Après un changement d’écran, renvoyer aussi une manœuvre inchangée.
                 if (returning) (deps.navigation.state.value as? NavigationState.Guiding)?.let { publish(it, force = true) }
                 returning = false
-                deps.carScreen.bindNavigation(phoneReceiver)
+                deps.carScreen.bindNavigation(phoneReceiver, search = { uri ->
+                    handleIntent(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(uri)), fromPhone = true)
+                })
                 deps.carScreen.set(true)
                 deps.location.setCarDisplayActive(true)
                 // État relu : une autorisation donnée dans les réglages du téléphone depuis le dernier affichage est prise en compte.
@@ -163,7 +166,9 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
             deps.prefs.drivePalette(true).distinctUntilChanged().collect(renderer::setPalette)
         }
         lifecycleScope.launch(Dispatchers.Main) {
-            deps.prefs.clusterProfile.collect { value ->
+            deps.prefs.clusterProfile.catch { cause ->
+                if (cause is java.io.IOException) emit(0) else throw cause
+            }.collect { value ->
                 if (clusterProfile != value) {
                     clusterProfile = value
                     (deps.navigation.state.value as? NavigationState.Guiding)?.let { publish(it, force = true) }
@@ -216,13 +221,14 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
     }
 
     private fun publish(state: NavigationState.Guiding, force: Boolean = false) {
-        if (!current()) return
+        // Attendre la première lecture du profil avant le premier paquet de reconnexion.
+        if (!current() || clusterProfile < 0) return
         try {
             if (publisher == null) {
                 navigationManager.navigationStarted()
                 publisher = CarTripPublisher(carContext, deps, navigationManager)
             }
-            publisher?.update(state, force, clusterProfile == 1, clusterProfile == 2, clusterProfile == 3)
+            publisher?.update(state, force, clusterProfile == 1, clusterProfile == 2, clusterProfile == 3, clusterProfile == 4)
         } catch (_: androidx.car.app.HostException) {
             deps.carScreen.report(fr.roadly.core.navigation.CarDirections.INTERRUPTED)
         } catch (_: IllegalStateException) {
@@ -322,6 +328,13 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
     private var lastHostUri: String? = null
     private var lastHostAt = 0L
 
+    private fun prepareSearch() {
+        val guiding = deps.navigation.state.value is NavigationState.Guiding
+        if (guiding && screens.top is CarGuidanceScreen) return
+        screens.popToRoot()
+        if (guiding) screens.push(CarGuidanceScreen(carContext, deps, renderer))
+    }
+
     private fun handleIntent(intent: Intent, fromPhone: Boolean = false) {
         if (!current()) return
         val raw = intent.dataString?.takeIf { it.length <= CarNavigateIntent.MAX_URI && it.none(Char::isISOControl) } ?: return
@@ -372,17 +385,18 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
             val query = params["q"]?.trim()?.takeIf { it.isNotEmpty() }?.take(CarNavigateIntent.MAX_TEXT) ?: return
             execute {
                 deps.carScreen.received(CarRequest.SEARCH)
-                screens.popToRoot()
-                screens.push(CarSearchScreen(carContext, deps, renderer, initialQuery = query))
+                prepareSearch()
+                screens.push(CarSearchScreen(carContext, deps, renderer, initialQuery = CarDestination.spoken(query)))
             }
             return
         }
         deps.carScreen.requestDetails(params["entry"] == "assistant", params["intent"].orEmpty())
         val preview = params["intent"] == "directions"
-        val stopQuery = if (!fromPhone && !preview && target is CarNavigateTarget.Query)
-            CarDestination.stop(target.text) else null
+        val address = (target as? CarNavigateTarget.Query)?.let { CarDestination.address(it.text) }
+        val stopQuery = if (!fromPhone && !preview && address != null)
+            CarDestination.stop(address.first) else null
         val add = params["intent"] == "add_a_stop" || stopQuery != null
-        val avoid = params["avoid"].orEmpty()
+        val avoid = params["avoid"].orEmpty() + address?.second.orEmpty()
         execute {
             if (params["mode"].orEmpty() !in setOf("", "d") ||
                 params["intent"].orEmpty() !in setOf("", "navigation", "add_a_stop", "directions") ||
@@ -407,7 +421,7 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
                     name = target.label ?: carContext.getString(R.string.car_destination),
                     address = null, point = target.point, kind = PlaceKind.COORDINATES, source = "android-auto",
                 )
-                is CarNavigateTarget.Query -> resolve(stopQuery ?: CarDestination.spoken(target.text), add, avoid, preview) ?: return@execute
+                is CarNavigateTarget.Query -> resolve(stopQuery ?: requireNotNull(address).first, add, avoid, preview) ?: return@execute
             }
             // L'activité exportée ne peut pas certifier l'auteur de la demande.
             // Une application externe ne doit pas remplacer silencieusement un trajet en cours.
@@ -488,7 +502,7 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
 
     private suspend fun resolve(query: String, add: Boolean, avoid: String, preview: Boolean): Place? {
         val favorite = when (CarDestination.normalize(query)) {
-            "maison", "domicile", "chez moi", "home", "la maison", "rentre chez moi", "rentrer chez moi", "mon domicile" -> deps.favorites.observeHome()
+            "maison", "domicile", "chez moi", "home", "la maison", "rentre chez moi", "rentrer chez moi", "mon domicile", "rentre a la maison", "ramene moi chez moi", "retour maison" -> deps.favorites.observeHome()
             "travail", "bureau", "work", "mon travail", "mon bureau" -> deps.favorites.observeWork()
             else -> null
         }
@@ -513,7 +527,7 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
         }
         CarDestination.resolve(query, places)?.let { return it }
         deps.carScreen.received(if (places.isEmpty()) CarRequest.FAILED else CarRequest.CHOOSE)
-        screens.popToRoot()
+        prepareSearch()
         screens.push(CarSearchScreen(carContext, deps, renderer, initialQuery = query, initialResults = places,
             onDestination = { chosen ->
                 execute { if (preview) showPreview(chosen, avoid) else navigate(chosen, add, avoid) }

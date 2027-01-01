@@ -103,7 +103,7 @@ class ValhallaRoutingProvider @Inject constructor(
             }
             val costingName = costingFor(request.vehicle?.type)
             put("costing", costingName)
-            put("elevation_interval", 100)
+            put("elevation_interval", ELEVATION_INTERVAL_M)
             putJsonObject("costing_options") {
                 putJsonObject(costingName) {
                     val prefs = request.preferences
@@ -232,12 +232,30 @@ class ValhallaRoutingProvider @Inject constructor(
         val maneuvers = ArrayList<Maneuver>()
         val elevation = ArrayList<Double>()
         var elevationInterval: Double? = null
+        var validProfile = true
+        var distanceBefore = 0.0
         trip.legs.forEachIndexed { legIndex, leg ->
-            leg.elevation?.takeIf { it.isNotEmpty() }?.let { e ->
-                elevationInterval = leg.elevationInterval
-                if (elevation.isNotEmpty()) elevation.addAll(e.drop(1)) else elevation.addAll(e)
-            }
             val pts = Polyline6.decode(leg.shape)
+            val e = leg.elevation
+            val interval = leg.elevationInterval
+            if (e == null || e.size < 2 || interval == null || interval !in 5.0..500.0 ||
+                (elevationInterval != null && interval != elevationInterval)) validProfile = false
+            else if (validProfile) {
+                elevationInterval = interval
+                if (trip.legs.size == 1) elevation.addAll(e)
+                else {
+                    // Chaque étape repart à zéro. Rééchantillonner sur la grille du trajet entier.
+                    var length = 0.0
+                    for (i in 1 until pts.size) length += pts[i-1].distanceTo(pts[i])
+                    if (kotlin.math.abs(length - e.lastIndex * interval) > interval * 1.5) validProfile = false
+                    while (validProfile && elevation.size * interval < distanceBefore + length) {
+                        val t = ((elevation.size * interval - distanceBefore) / interval).coerceIn(0.0, e.lastIndex.toDouble())
+                        val j = t.toInt().coerceAtMost(e.lastIndex - 1)
+                        elevation.add(e[j] + (e[j+1] - e[j]) * (t - j))
+                    }
+                    distanceBefore += length
+                }
+            }
             val offset = if (geometry.isEmpty()) 0 else geometry.size - 1
             if (geometry.isNotEmpty() && pts.isNotEmpty()) geometry.addAll(pts.drop(1)) else geometry.addAll(pts)
             leg.maneuvers.forEachIndexed { mi, m ->
@@ -276,8 +294,8 @@ class ValhallaRoutingProvider @Inject constructor(
             maneuvers = maneuvers,
             hasToll = trip.summary.hasToll || trip.legs.any { l -> l.maneuvers.any { it.toll } },
             providerId = id,
-            elevationM = elevation.takeIf { it.size >= 2 && elevationInterval != null },
-            elevationIntervalM = elevationInterval.takeIf { elevation.size >= 2 },
+            elevationM = elevation.takeIf { validProfile && it.size >= 2 && elevationInterval != null },
+            elevationIntervalM = elevationInterval.takeIf { validProfile && elevation.size >= 2 },
         )
     }
 

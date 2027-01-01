@@ -16,12 +16,38 @@ internal object CarDestination {
         .replace(marks, "").replace(separator, " ").trim()
 
     // Les requêtes NAVIGATE contiennent parfois toute la phrase, y compris le nom du GPS.
-    private val request = Regex("""^(?:s'il te plaît[, ]+)?(?:navigue(?:r)? (?:à|au|vers|jusqu['’]à)|emm[eè]ne[- ]moi (?:à|au|vers)|conduis[- ]moi (?:à|au|vers)|guide[- ]moi (?:à|au|vers)|itinéraire (?:vers|pour))\s+""", RegexOption.IGNORE_CASE)
+    private val request = Regex("""^(?:s'il te plaît[, ]+)?(?:lance (?:un itinéraire|le guidage|la navigation) (?:vers|pour)|va (?:à|au|vers)|navigue(?:r)? (?:à|au|vers|jusqu['’]à)|emm[eè]ne[- ]moi (?:à|au|vers)|conduis[- ]moi (?:à|au|vers)|guide[- ]moi (?:à|au|vers)|itinéraire (?:vers|pour))\s+""", RegexOption.IGNORE_CASE)
     private val appSuffix = Regex("""\s+(?:avec|dans|sur) roadly[.!]?$""", RegexOption.IGNORE_CASE)
     fun spoken(text: String): String {
-        val raw = text.trim().replace(Regex("""^(?:(?:ok|hey) google[, ]+)?(?:roadly[, ]+)?""", RegexOption.IGNORE_CASE), "")
-        val destination = raw.replace(request, "").replace(appSuffix, "").trim()
+        val raw = text.trim().replace(Regex("""^(?:(?:ok|hey) (?:google|gemini)[, ]+)?(?:roadly[, ]+)?""", RegexOption.IGNORE_CASE), "")
+        val destination = raw.replace(appSuffix, "").replace(request, "").trim().trimEnd('.', '!', '?')
         return destination.ifBlank { text.trim() }
+    }
+
+    private val constraints = Regex("""[, ]+(?:et )?sans (?:les? )?(péages?|peages?|autoroutes?|ferr(?:y|ies))$""", RegexOption.IGNORE_CASE)
+    private val civic = Regex("""^([\p{L}-]+) (rue|avenue|boulevard|route|place|chemin|allée|impasse|quai) (.+)$""", RegexOption.IGNORE_CASE)
+    private val units = listOf("zero","un","deux","trois","quatre","cinq","six","sept","huit","neuf",
+        "dix","onze","douze","treize","quatorze","quinze","seize","dix-sept","dix-huit","dix-neuf","vingt")
+
+    fun address(text: String): Pair<String, String> {
+        var query = spoken(text)
+        var avoid = ""
+        while (true) {
+            val suffix = constraints.find(query) ?: break
+            if (suffix.range.first < 2) break
+            avoid += when (suffix.groupValues[1].first().lowercaseChar()) {
+                'p' -> "t"
+                'a' -> "h"
+                else -> "f"
+            }
+            query = query.take(suffix.range.first).trim()
+        }
+        val m = civic.matchEntire(query)
+        if (m != null) {
+            val number = units.indexOf(m.groupValues[1].lowercase(Locale.ROOT))
+            if (number > 0) query = "$number " + query.substringAfter(' ')
+        }
+        return query to avoid
     }
 
     private val stopRequest = Regex("""^(?:ajoute|ajouter) (?:un arrêt|une étape) (?:à|au|vers|chez) (.+)$""", RegexOption.IGNORE_CASE)
