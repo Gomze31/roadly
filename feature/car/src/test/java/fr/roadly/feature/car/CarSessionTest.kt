@@ -44,6 +44,16 @@ class CarSessionTest {
 
     private fun world(permission: LocationPermissionState = LocationPermissionState.GRANTED) = CarTestWorld(permission).also { world = it }
 
+    @Test fun mixedLaneOnlyHighlightsActualTurn() {
+        val left = fr.roadly.core.model.LaneDirection.LEFT
+        val through = fr.roadly.core.model.LaneDirection.STRAIGHT
+        val lane = fr.roadly.core.model.Lane(setOf(left, through), true)
+        val turn = fr.roadly.core.model.ManeuverType.TURN_LEFT
+        assertTrue(CarLanes.indicated(lane, left, turn, false))
+        assertFalse(CarLanes.indicated(lane, through, turn, false))
+        assertFalse(CarLanes.indicated(lane.copy(valid = false), left, turn, false))
+    }
+
     @Test fun commandsNeverBecomeGeocodingRequests() {
         val w = world()
         val (session, _) = w.session()

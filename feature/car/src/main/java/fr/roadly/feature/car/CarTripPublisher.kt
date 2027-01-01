@@ -130,12 +130,12 @@ internal fun step(s: CarStep, lanes: List<fr.roadly.core.model.Lane> = emptyList
     }.build()
     val cue = s.cue.ifBlank { s.road.orEmpty() }
     // Une voie sans direction connue : pas de bloc de voies du tout (ni voies, ni image).
-    val carLanes = CarLanes.toCar(if (minimal) emptyList() else lanes)
+    val carLanes = CarLanes.toCar(if (minimal || lanes.size > 7) emptyList() else lanes, s.type)
     return Step.Builder(cue).setManeuver(maneuver).apply {
         s.road?.let { setRoad(it) }
         if (carLanes.isNotEmpty()) {
             carLanes.forEach(::addLane)
-            setLanesImage(CarVisuals.lanes(lanes))
+            setLanesImage(CarVisuals.lanes(lanes, s.type))
         }
     }.build()
 }
