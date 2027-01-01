@@ -449,7 +449,7 @@ private fun SettingsPageContent(page: SettingsPage, state: SettingsUiState, vm: 
                     "Minimal" to "Une seule indication sans image, voie ou destination.")
                 ListRow("Calibrer à l’arrêt", subtitle = "Démarrez un guidage. Essayez les profils dans cet ordre. Gardez celui qui affiche la flèche et la distance au combiné. Le choix reste enregistré.", subtitleLines = 6, chevron = false)
                 profiles.forEachIndexed { index, item ->
-                    ListRow(item.first, subtitle = item.second, subtitleLines = 3, chevron = false,
+                    ListRow(item.first, subtitle = (if (selected == index) "Sélectionné. " else "") + item.second, subtitleLines = 4, chevron = false,
                         onClick = { vm.profile(index) }, trailing = {
                             androidx.compose.material3.RadioButton(selected == index, onClick = null)
                         })

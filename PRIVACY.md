@@ -19,7 +19,10 @@ tiers peut se comporter autrement.
 | Trajets et leur tracé | base locale | exportables ; un trajet en cours est aussi sauvegardé dans un fichier local pour survivre à un arrêt de l'application |
 | Véhicule, fiches trottinette, réglages | base et préférences locales | |
 | Guidage préparé | fichier privé hors sauvegarde Android | Un seul tracé, ses instructions, le profil et les préférences sur demande. Utilisable 48 heures puis supprimé à la prochaine tentative de lecture, au remplacement ou dans Réglages → Données. |
-| OBD2 facultatif | mémoire temporaire | Liste des appareils Bluetooth associés sur demande, régime moteur, température du liquide de refroidissement, tension, niveau et débit de carburant, vitesse et codes défaut disponibles. Ni enregistrement ni envoi. |
+| OBD2 facultatif | mémoire temporaire | Liste des appareils Bluetooth associés sur demande, régime moteur, température du liquide de refroidissement, tension, niveau et débit de carburant, vitesse et codes défaut disponibles. Dix relevés au maximum dans le panneau en mémoire, sans transmission ni historique sur disque. |
+| Personnalisation | téléphone | Les réglages du véhicule, sa plaque fictive et la capacité du réservoir restent locaux. |
+| Diagnostic Android Auto | mémoire temporaire | Les 32 derniers événements peuvent être exportés à votre initiative. |
+| Adresses hors ligne | téléphone | Le téléchargement demande le fichier du département à adresse.data.gouv.fr. Les adresses indexées restent sur le téléphone jusqu’à suppression. |
 | Photo du stationnement | préférences privées | Sur demande, l’appareil photo renvoie une vignette. Roadly la réencode en JPEG et la supprime au changement de place, à la suppression de la photo ou à l’oubli du véhicule. |
 | Réseau routier | stockage privé hors sauvegarde | Sur demande, brouter.de reçoit une requête pour la zone de 5° choisie et voit votre adresse IP. Suppression par zone dans Réglages → Données. |
 | Calcul local | moteur BRouter intégré | Le calcul sur les zones installées reste sur le téléphone. Si le calcul interne échoue, le bouton de calcul local sur le téléphone peut transmettre les deux points à l’application BRouter installée. |

@@ -73,7 +73,7 @@ Références Google [déclaration des commandes](https://developer.android.com/d
 
 ## Essai comparatif sur EcoSport 2018
 
-À l’arrêt, lancer le guidage vers une adresse publique et regarder les envois dans Réglages → Android Auto. Si des envois sont comptabilisés sans flèche au combiné, essayer **Ford EcoSport · SYNC → Indications simplifiées**. Le guidage actif est réémis immédiatement avec la manœuvre principale, sa distance, sa rue et son heure estimée. Les images et les voies sont retirées du résumé du combiné. La carte et les instructions de l’écran central restent disponibles. Désactiver l’option pour revenir au format complet.
+À l’arrêt, lancer le guidage vers une adresse publique. Dans Réglages → Android Auto, essayer Standard puis Ford SYNC 3 puis Minimal. Standard transmet jusqu’à deux manœuvres, les images et les voies disponibles. Ford conserve une seule manœuvre avec rue et distance en mètres. Minimal réduit encore le résumé. Vérifier la flèche et la distance sur le combiné à chaque essai. Revenir au profil qui fonctionne et vérifier après reconnexion.
 
 Comparer sur le même trajet les deux réglages, puis débrancher et rebrancher à l’arrêt. Relever les compteurs avant chaque déconnexion. Une surface secondaire absente ne permet pas de conclure à l’absence de flèches. L’hôte reste responsable de l’affichage. Ce profil est expérimental et ne reprogramme aucun module Ford.
 
@@ -85,4 +85,10 @@ L’option OBD2 se teste moteur à l’arrêt ou véhicule immobilisé selon les
 
 Effectuer les manipulations à l’arrêt. Ouvrir Roadly dans Android Auto, puis demander « Navigue vers » avec une adresse complète et unique. Comparer le résultat avec la même demande depuis le microphone à l’écran. « Itinéraire vers » peut demander un aperçu (intent=directions) qui attend le choix d’un trajet. Une demande explicite VIEW avec intent=navigation ou add_a_stop reçue par le téléphone peut rejoindre la session visible. Une simple recherche ne déclenche aucun guidage.
 
-En guidage avec GPS disponible, ouvrir **Réglages → Android Auto → Renvoyer la manœuvre**. Observer le compteur des envois et la flèche derrière le volant. Essayer aussi **Indications simplifiées** pour transmettre une seule étape en mètres entiers sans image. Une session remplacée ne peut plus arrêter le guidage de la nouvelle. Le compteur indique une transmission à l’hôte, jamais une confirmation Ford. Le bouton physique et le choix du fournisseur restent gérés par le système.
+En guidage avec GPS disponible, ouvrir **Réglages → Android Auto → Renvoyer la manœuvre**. Observer le compteur des envois et la flèche derrière le volant. Essayer aussi **Ford SYNC 3** pour transmettre une seule étape en mètres entiers sans image. Une session remplacée ne peut plus arrêter le guidage de la nouvelle. Le compteur indique une transmission à l’hôte, jamais une confirmation Ford. Le bouton physique et le choix du fournisseur restent gérés par le système.
+
+### Essai comparatif sur EcoSport 2018
+
+1. Relever les versions de SYNC et Android Auto. À l’arrêt, démarrer Roadly sur l’écran central et effacer le journal. Lancer un trajet manuellement puis noter les indications réellement visibles derrière le volant.
+2. Arrêter ce trajet. Appuyer sur la commande vocale et demander « Navigue vers la gare de Toulouse Matabiau avec Roadly ». Vérifier le nom de l’application ouverte, la destination reçue et le démarrage effectif du guidage.
+3. En cas d’écart, exporter les événements avant de fermer Roadly. Un envoi enregistré ne prouve pas l’affichage. Si aucune demande ne parvient à Roadly, contrôler le fournisseur choisi par Android Auto. Refaire le même trajet avec Sillaxe dans les mêmes conditions, une seule navigation à la fois.

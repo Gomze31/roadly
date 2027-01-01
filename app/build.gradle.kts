@@ -23,7 +23,10 @@ val roadlyVersionCode = (findProperty("roadly.versionCode") as String?)?.toIntOr
 val roadlyVersionBase: Int? = (findProperty("roadly.versionBase") as String?)?.trim()?.takeIf { it.isNotEmpty() }?.let {
     it.toIntOrNull() ?: throw GradleException("roadly.versionBase doit être un entier (reçu : « $it »).")
 }
+// Le code reste monotone, y compris lors de la transition entre les séries 1 et 2.
+val roadlyV2Base = providers.gradleProperty("roadly.versionTwoBase").get().toInt()
 fun defaultVersionName(code: Int): String {
+    if (code >= roadlyV2Base) return "2.0.${code - roadlyV2Base}"
     val base = roadlyVersionBase ?: return "0.1.$code"
     if (code < base) throw GradleException("roadly.versionBase ($base) dépasse le code de version ($code) : le nom de version serait négatif.")
     return "1.0.${code - base}"
