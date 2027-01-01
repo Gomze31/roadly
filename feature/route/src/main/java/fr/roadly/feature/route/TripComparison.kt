@@ -54,6 +54,12 @@ internal fun TripComparisonSheet(s: RouteUiState.Content, vm: RouteViewModel, cl
                     else data.label + " · couverture $percent %")
                 Text("Virages serrés ou demi-tours · $turns   /   Incidents connus · " + s.traffic[r.id].orEmpty().size)
                 option.cost?.let { Text("Énergie estimée · " + Formatters.euros(it.fuelEur) + " hors péages") }
+                val observed = result?.windows.orEmpty().mapNotNull { (start, usual) -> usual?.let { start to it } }
+                val earliest = observed.minByOrNull { (start, usual) -> start + usual.medianS * 1000L }
+                if (observed.size >= 2 && earliest != null) {
+                    Text("Arrivée habituelle la plus tôt · " + Formatters.clockTime(earliest.first + earliest.second.medianS * 1000L, zone) +
+                        " en partant à " + Formatters.clockTime(earliest.first, zone), color = colors.brandBright)
+                }
                 result?.windows?.forEach { (start, typical) ->
                     if (typical != null) Text("Départ " + Formatters.clockTime(start, zone) +
                         " · durée habituelle " + Formatters.duration(typical.medianS.toDouble()) + " sur " + typical.count + " trajets")

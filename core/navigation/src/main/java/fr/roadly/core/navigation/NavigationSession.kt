@@ -1114,10 +1114,18 @@ class NavigationSession @Inject constructor(
                     if (baseline.seconds < 180 || other.measuredM < baseline.measuredM * .5) return@launch
                     val avoid = baseline.avoidAtM ?: return@launch
                     if (tracker.pointAt(avoid).distanceTo(point) > 80) return@launch
+                    val extra = projected.remainingDistanceM - current.remainingDistanceM
+                    val euros = vehicle?.let { extra / 100000 * it.consumptionPer100 * it.fuelPriceEur } ?: 0.0
+                    fun difficult(r: Route, start: Int) = r.maneuvers.drop(start.coerceAtLeast(0)).count {
+                        it.type.name.startsWith("SHARP_") || it.type.name.startsWith("UTURN_")
+                    }
+                    val turns = difficult(candidate, projected.nextManeuverIndex) - difficult(route, current.nextManeuverIndex)
                     val gain = detourGain(current.remainingDurationS + baseline.seconds,
-                        projected.remainingDurationS + other.seconds, candidate.hasToll && !route.hasToll) ?: return@launch
+                        projected.remainingDurationS + other.seconds, candidate.hasToll && !route.hasToll,
+                        extra, turns, euros) ?: return@launch
                     if (apply && (automatic || accepted)) {
                         installRoute(candidate, RouteTracker(candidate), fix)
+                        nextSearchMs = clock.elapsedMs() + 600_000L
                         samples = otherSpeeds
                         publish(guiding(tracker.lastProgress ?: tracker.initialProgress(), clock.nowMs(), false))
                         say("Détour choisi. Gain estimé de $gain minutes.", routeId = candidate.id)

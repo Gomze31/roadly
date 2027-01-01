@@ -9,6 +9,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TrafficDelayTest {
+    @Test fun detourBalancesDistanceDifficultyAndPrice() {
+        check(detourGain(900.0, 660.0, false) == 4)
+        check(detourGain(900.0, 660.0, false, extraMeters = 4000.0) == null)
+        check(detourGain(900.0, 660.0, false, extraTurns = 6) == null)
+        check(detourGain(900.0, 660.0, false, extraCost = 1.5) == null)
+        check(detourGain(Double.NaN, 400.0, false) == null)
+    }
+
     private val route = TestRoutes.straight()
     private val tracker = RouteTracker(route)
 

@@ -105,7 +105,7 @@ class RouteViewModel @Inject constructor(
             kotlinx.coroutines.withTimeoutOrNull(9000) { traffic.speeds(route.geometry) }.orEmpty()
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptyList() }
         val measured = fr.roadly.core.navigation.estimateTraffic(fr.roadly.core.navigation.RouteTracker(route), samples, 0.0, now)
-        val windows = if (history == null) emptyList() else listOf(0, 60, 120).map { offset ->
+        val windows = if (history == null) emptyList() else listOf(0, 15, 30, 60, 120).map { offset ->
             val start = maxOf(now, departure) + offset * 60000L
             val usual = try { fr.roadly.core.navigation.usualJourney(history, route, start) }
             catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
