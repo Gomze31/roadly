@@ -103,3 +103,13 @@ internal object CarCameraPolicy {
         )
     }
 }
+
+/** Plafonds de rendu. La cadence finale reste celle que négocie Android Auto. */
+internal object CarFramePolicy {
+    fun limit(cluster: Boolean, speed: Double?, saving: Boolean, thermal: Int): Int = when {
+        thermal >= android.os.PowerManager.THERMAL_STATUS_SEVERE -> 15
+        saving || thermal >= android.os.PowerManager.THERMAL_STATUS_MODERATE -> 24
+        cluster || speed == null || !speed.isFinite() || speed < 4.0 -> 30
+        else -> 60
+    }
+}

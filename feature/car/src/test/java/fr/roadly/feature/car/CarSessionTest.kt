@@ -44,6 +44,13 @@ class CarSessionTest {
 
     private fun world(permission: LocationPermissionState = LocationPermissionState.GRANTED) = CarTestWorld(permission).also { world = it }
 
+    @Test fun frameLimitRespectsHeatAndSecondaryDisplay() {
+        assertEquals(60, CarFramePolicy.limit(false, 80.0, false, 0))
+        assertEquals(30, CarFramePolicy.limit(true, 80.0, false, 0))
+        assertEquals(24, CarFramePolicy.limit(false, 10.0, true, 0))
+        assertEquals(15, CarFramePolicy.limit(false, 110.0, false, 3))
+    }
+
     @Test fun mixedLaneOnlyHighlightsActualTurn() {
         val left = fr.roadly.core.model.LaneDirection.LEFT
         val through = fr.roadly.core.model.LaneDirection.STRAIGHT

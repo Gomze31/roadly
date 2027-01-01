@@ -19,9 +19,9 @@ tiers peut se comporter autrement.
 | Trajets et leur tracé | base locale | exportables ; un trajet en cours est aussi sauvegardé dans un fichier local pour survivre à un arrêt de l'application |
 | Véhicule, fiches trottinette, réglages | base et préférences locales | |
 | Guidage préparé | fichier privé hors sauvegarde Android | Un seul tracé, ses instructions, le profil et les préférences sur demande. Utilisable 48 heures puis supprimé à la prochaine tentative de lecture, au remplacement ou dans Réglages → Données. |
-| OBD2 facultatif | mémoire temporaire | Liste des appareils Bluetooth associés sur demande, régime moteur, température du liquide de refroidissement, tension, niveau et débit de carburant, vitesse et codes défaut disponibles. Dix relevés au maximum dans le panneau en mémoire, sans transmission ni historique sur disque. |
+| OBD2 facultatif | mémoire temporaire | Liste des appareils Bluetooth associés sur demande, régime moteur, température du liquide de refroidissement, tension, niveau et débit de carburant, vitesse et codes défaut disponibles. Dix relevés au maximum dans le panneau. Sur demande, le comparateur peut utiliser une estimation locale d’autonomie pendant 30 minutes. La recherche de stations interroge le fournisseur de prix autour d’un point de la route. Aucun relevé moteur ne lui est envoyé. |
 | Personnalisation | téléphone | Les réglages du véhicule, sa plaque fictive et la capacité du réservoir restent locaux. |
-| Diagnostic Android Auto | mémoire temporaire | Les 32 derniers événements peuvent être exportés à votre initiative. |
+| Diagnostic Android Auto | mémoire temporaire | La version de SYNC saisie et vos confirmations restent sur le téléphone. Les 32 derniers événements peuvent être exportés à votre initiative. |
 | Adresses hors ligne | téléphone | Le téléchargement demande le fichier du département à adresse.data.gouv.fr. Les adresses indexées restent sur le téléphone jusqu’à suppression. |
 | Photo du stationnement | préférences privées | Sur demande, l’appareil photo renvoie une vignette. Roadly la réencode en JPEG et la supprime au changement de place, à la suppression de la photo ou à l’oubli du véhicule. |
 | Réseau routier | stockage privé hors sauvegarde | Sur demande, brouter.de reçoit une requête pour la zone de 5° choisie et voit votre adresse IP. Suppression par zone dans Réglages → Données. |
@@ -54,7 +54,7 @@ distance et la vitesse.
 | Prix des carburants (data.economie.gouv.fr) | cercles autour de soi ou le long du tracé | stations-service |
 | Base nationale des points de recharge (data.gouv.fr) | zones le long du tracé | bornes rapides (voiture électrique) |
 | Bison Futé, base des ZFE | fichiers nationaux téléchargés | incidents, ZFE |
-| Rennes Métropole, Bordeaux Métropole, Nantes Métropole | adresse IP et métropole concernée, téléchargement de son flux complet sans transmettre le tracé | circulation urbaine |
+| Rennes Métropole, Bordeaux Métropole, Nantes Métropole, Eurométropole de Strasbourg | adresse IP et métropole concernée, téléchargement de son flux complet sans transmettre le tracé | circulation urbaine |
 | Bison Futé QTV | fichier national de vitesses moyennes, sans coordonnées du véhicule | retard estimé |
 | Convoi facultatif | code du groupe, identifiant aléatoire par participation, message prédéfini et adresse IP auprès du serveur communautaire configuré | pas de position ni d’identité civile. Messages consultables pendant six heures, purgés au prochain envoi. Toute personne ayant le code peut participer. |
 | Bison Futé Traficolor | adresse IP et flux régionaux demandés selon les tronçons traversés. Les coordonnées et le tracé restent sur le téléphone pour cette comparaison | circulation mesurée pendant le guidage et comparaison des variantes |

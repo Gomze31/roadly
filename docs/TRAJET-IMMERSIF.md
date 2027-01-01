@@ -1,11 +1,31 @@
-## Roadly 2.0 · préparer un trajet
+# Roadly Horizon 3.0
+
+## Sur l’écran central
+
+La caméra s’adapte à la géométrie des prochains virages et aux altitudes disponibles. Les bâtiments s’estompent aux bifurcations et sur les ouvrages documentés. Les voies sont présentées dans le gabarit de navigation. En présence de plusieurs flèches sur une même voie, la direction qui correspond au virage est mise en avant lorsqu’elle est identifiable. Aucune localisation à la voie près n’est déduite du GPS.
+
+Le ciel tient compte de la lumière du jour et des observations disponibles de pluie, brouillard ou neige. Les températures proviennent d’Open-Meteo. Les données de trafic ont priorité sur la météo. Les plafonds de rendu vont de 15 à 60 images par seconde selon la température du téléphone, le mode économie, le mouvement et l’afficheur. Les performances réelles dépendent du matériel.
+
+Dans le garage, choisissez une finition, la peinture, le toit, les jantes, les vitres, les barres et la roue de secours. La silhouette stylisée suit la pente estimée du parcours. Elle ne constitue pas un relevé de votre véhicule.
+
+## Avant le départ
+
+1. Dans la recherche, ouvrez les sites, villages, espaces naturels ou monuments. Sélectionnez Pause café avant de choisir la durée. L’aperçu indique les lieux trouvés. Le temps de visite et de pause est à ajouter au calcul routier. Certains sites nécessitent un accès final à pied.
+2. Dans Comparer les trajets, préparez les données hors ligne. Les zones routières sont déterminées à partir des points du tracé. Ajoutez si nécessaire les zones voisines pour les détours. Le fond de carte du corridor et les adresses d’un département sont facultatifs. Conservez l’écran ouvert pendant les transferts.
+3. Le calcul BRouter intégré accepte jusqu’à dix étapes. L’évitement des péages, des autoroutes et des voies non revêtues est une préférence. Les exclusions des tunnels et ferries, les horaires imposés et les poids lourds restent hors périmètre de ce moteur local.
+4. Si vous utilisez un ELM327, à l’arrêt, effectuez une lecture et renseignez la capacité du réservoir. Choisissez explicitement de transmettre l’estimation au comparateur. Pendant 30 minutes, pour le même profil, un trajet sans étape dépassant 80 % de l’autonomie théorique propose une recherche de prix près d’un point en amont. Contrôlez la jauge et le détour avant de sélectionner une station. Il ne s’agit pas de télémétrie continue.
+5. Le détail du trafic distingue la mesure et la tendance au passage. La tendance repose sur deux observations et ne déclenche aucun détour. Les données SIRAC de Strasbourg excluent les tronçons cyclables et les états inconnus. La couverture reste partielle et aucune heure de résorption n’est garantie.
+
+[Essai du volant et du combiné](GEMINI-AUTO.md)
+
+## Préparer un trajet
 
 - Avant de partir, personnalisez le SUV dans les réglages d’apparence. Utilisez une plaque fictive. Solar et Titanium rejoignent les couleurs de tracé, avec un choix indépendant sur le téléphone et dans Android Auto. Le mode Focus du téléphone réduit les indications secondaires aux intersections.
 - Les chevrons matérialisent la trajectoire sur la carte. La caméra s’élève progressivement dans les 150 derniers mètres. Les feux du SUV illustrent une décélération estimée par GPS.
 - Dans la comparaison des itinéraires, consultez cinq horaires de départ. Le retard mesuré dépend des tronçons couverts. Les durées habituelles nécessitent un historique local. Les détours tiennent compte de la distance, du coût et des virages difficiles.
 - Pour préparer une balade, recherchez des villages ou des sites, puis choisissez de 30 à 120 minutes. Les deux étapes sont présélectionnées à vol d’oiseau pour une voiture. Contrôlez le temps routier et les accès avant de lancer le trajet. Le retour est fixé à la position de départ.
-- Téléchargez séparément les données cartographiques, le réseau routier et les adresses. L’index local utilise la [Base Adresse Nationale](https://adresse.data.gouv.fr/outils/telechargements), Licence Ouverte 2.0, par département. Renouvelez les fichiers à la demande. Les zones routières inchangées peuvent être conservées si le serveur confirme leur validité. Pour le réseau BRouter, Roadly demande le delta correspondant à la version locale, le reconstruit dans un fichier temporaire et contrôle son intégrité avant remplacement. Si ce delta manque ou échoue, le téléchargement complet reste disponible. Les tuiles d’affichage et les adresses suivent leur propre procédure.
-- Pour tester le recalcul local, préparez un trajet BRouter simple sans étapes ni options spécifiques, avec toutes les zones nécessaires. Les recherches touristiques en ligne et le trafic en direct restent dépendants de la connexion.
+- Téléchargez séparément les données cartographiques, le réseau routier et les adresses. L’index local utilise la [Base Adresse Nationale](https://adresse.data.gouv.fr/outils/telechargements), Licence Ouverte 2.0, par département. Renouvelez les fichiers à la demande. Les zones routières inchangées peuvent être conservées si le serveur confirme leur validité. Pour le réseau BRouter, Roadly demande le delta correspondant à la version locale, le reconstruit dans un fichier temporaire et contrôle son intégrité avant remplacement. Si ce delta manque ou échoue, le téléchargement complet reste disponible. La carte et les adresses sont des fichiers séparés, téléchargeables depuis le même panneau.
+- Pour tester le recalcul local, préparez un trajet BRouter en voiture, éventuellement avec des étapes, avec toutes les zones nécessaires. Les recherches touristiques en ligne et le trafic en direct restent dépendants de la connexion.
 - Pour une estimation d’autonomie, renseignez la capacité du réservoir et la consommation du véhicule. La lecture du niveau via OBD2 dépend de l’adaptateur et du véhicule. Gardez la jauge de bord comme référence.
 
 # Guidage et trajet immersif

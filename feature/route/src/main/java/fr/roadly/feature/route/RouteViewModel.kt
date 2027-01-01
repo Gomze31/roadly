@@ -91,6 +91,7 @@ class RouteViewModel @Inject constructor(
     private val history: fr.roadly.core.data.repository.TripRepository? = null,
     private val prepared: fr.roadly.core.navigation.PreparedRoute? = null,
     private val fuelSource: fr.roadly.core.data.fuel.FuelStationProvider? = null,
+    internal val addressIndex: fr.roadly.core.data.OfflineAddresses? = null,
 ) : ViewModel() {
     fun usableRange(now: Long): Int? = fr.roadly.core.navigation.FuelReserve.reading.value?.usefulRange(computedVehicle, now)
 

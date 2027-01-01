@@ -105,6 +105,21 @@ internal class CarMapRenderer(
     /** Cadrage calculé par l'écran (guidage, conduite libre) ; null = celui du profil. */
     private var camera: CarCamera? = null
     private var detail = MapDetail.REDUCED
+    private var thermalCheck = -1L
+    private var powerSave = false
+    private var thermal = 0
+
+    private fun adaptFrames(speed: Double?) {
+        val surface = host ?: return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (thermalCheck < 0 || now - thermalCheck >= 5_000) {
+            thermalCheck = now
+            val power = carContext.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
+            powerSave = power?.isPowerSaveMode == true
+            thermal = power?.currentThermalStatus ?: 0
+        }
+        surface.frameLimit(CarFramePolicy.limit(cluster, speed, powerSave, thermal))
+    }
     private var night = true
     private var overview: List<GeoPoint>? = null
     /** Défilement manuel : la caméra ne suit plus jusqu'à [recenter]. */
@@ -185,6 +200,7 @@ internal class CarMapRenderer(
      * Hystérésis de [MapDetailPolicy] : pas de clignotement autour du seuil.
      */
     fun setSpeed(speedKmh: Double?) {
+        adaptFrames(speedKmh)
         val next = MapDetailPolicy.effective(MapDetail.NORMAL, speedKmh, detail)
         if (next == detail) return
         detail = next
@@ -261,6 +277,7 @@ internal class CarMapRenderer(
         releaseHost()
         val h = SurfaceMapHost(carContext, surface, surfaceContainer.width, surfaceContainer.height, surfaceContainer.dpi)
         host = h
+        adaptFrames(ribbon?.speed)
         if (cluster) {
             onClusterSurface(true)
             visible?.let(h::setVisibleArea)

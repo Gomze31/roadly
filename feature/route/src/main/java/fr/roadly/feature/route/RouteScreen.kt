@@ -437,7 +437,7 @@ fun RouteScreen(
         if (suggestion != null) BreakSheet(suggestion, content?.stops.orEmpty(),ZoneId.systemDefault(), onAdd = { breakShown = false; vm.addRestArea(it) }, onDismiss = { breakShown = false }) else breakShown = false
     }
 
-    if (compare && phase is RouteUiState.Content) TripComparisonSheet(phase, vm) { compare = false }
+    if (compare && phase is RouteUiState.Content) TripComparisonSheet(phase, vm, state.styleUrl, offlineDownloader) { compare = false }
     if (showTimePicker) {
         val now = Instant.now().atZone(ZoneId.systemDefault())
         val tp = rememberTimePickerState(initialHour = now.hour, initialMinute = now.minute, is24Hour = true)
