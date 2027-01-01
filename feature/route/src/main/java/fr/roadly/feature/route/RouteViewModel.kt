@@ -90,7 +90,25 @@ class RouteViewModel @Inject constructor(
     private val nearbyPoi: fr.roadly.core.geocoding.NearbyPoiProvider? = null,
     private val history: fr.roadly.core.data.repository.TripRepository? = null,
     private val prepared: fr.roadly.core.navigation.PreparedRoute? = null,
+    private val fuelSource: fr.roadly.core.data.fuel.FuelStationProvider? = null,
 ) : ViewModel() {
+    fun usableRange(now: Long): Int? = fr.roadly.core.navigation.FuelReserve.reading.value?.usefulRange(computedVehicle, now)
+
+    suspend fun planFuel(route: fr.roadly.core.model.Route): List<Place> {
+        val range = usableRange(android.os.SystemClock.elapsedRealtime()) ?: return emptyList()
+        val point = fr.roadly.core.navigation.FuelReserve.searchCenter(route.geometry, range) ?: return emptyList()
+        val fuel = computedVehicle?.fuel ?: return emptyList()
+        val answer = fuelSource?.nearby(point, radiusKm = 8) ?: return emptyList()
+        val now = System.currentTimeMillis()
+        return (answer as? Outcome.Success)?.value.orEmpty().mapNotNull { station ->
+            val price = station.price(fuel) ?: return@mapNotNull null
+            if (price.updatedAtEpochMs?.let { now - it in 0L..604800000L } != true ||
+                price.eurPerLitre <= 0.0 || !price.eurPerLitre.isFinite()) return@mapNotNull null
+            val label = String.format(java.util.Locale.FRANCE, "%.3f €/L · %s", price.eurPerLitre, station.name)
+            price.eurPerLitre to station.toPlace().copy(name = label)
+        }.sortedBy { it.first }.take(3).map { it.second }
+    }
+
     suspend fun prepareOffline(id: String): Boolean {
         val content = computed.value as? RouteUiState.Content ?: return false
         if (content.stops.isNotEmpty() || id.startsWith("offline-") || computedScooter != null) return false

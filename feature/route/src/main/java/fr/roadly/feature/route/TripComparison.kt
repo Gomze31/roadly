@@ -76,6 +76,7 @@ internal fun TripComparisonSheet(s: RouteUiState.Content, vm: RouteViewModel, cl
                     else data.label + " · couverture $percent %")
                 Text("Virages serrés ou demi-tours · $turns   /   Incidents connus · " + s.traffic[r.id].orEmpty().size)
                 option.cost?.let { Text("Énergie estimée · " + Formatters.euros(it.fuelEur) + " hors péages") }
+                if (s.activeId == r.id && s.stops.isEmpty()) FuelPlan(vm, r, close)
                 val observed = result?.windows.orEmpty().mapNotNull { (start, usual) -> usual?.let { start to it } }
                 val earliest = observed.minByOrNull { (start, usual) -> start + usual.medianS * 1000L }
                 if (observed.size >= 2 && earliest != null) {
@@ -109,5 +110,29 @@ internal fun TripComparisonSheet(s: RouteUiState.Content, vm: RouteViewModel, cl
             }
             TextButton(onClick = close) { Text("Retour à la carte") }
         }
+    }
+}
+
+@Composable
+private fun FuelPlan(vm: RouteViewModel, route: fr.roadly.core.model.Route, close: () -> Unit) {
+    var now by remember { mutableStateOf(android.os.SystemClock.elapsedRealtime()) }
+    LaunchedEffect(Unit) {
+        while (true) { kotlinx.coroutines.delay(15000); now = android.os.SystemClock.elapsedRealtime() }
+    }
+    val range = vm.usableRange(now) ?: return
+    if (route.distanceMeters < range * 1000.0) return
+    val scope = rememberCoroutineScope()
+    var loading by remember(route.id) { mutableStateOf(false) }
+    var places by remember(route.id) { mutableStateOf<List<fr.roadly.core.model.Place>?>(null) }
+    Text("Plein à prévoir · $range km estimés avec une marge de 20 %. Vérifiez la jauge et le détour.")
+    OutlinedButton(enabled = !loading, onClick = {
+        scope.launch {
+            loading = true
+            try { places = vm.planFuel(route) } finally { loading = false }
+        }
+    }) { Text(if (loading) "Recherche…" else "Stations avant la réserve") }
+    if (places?.isEmpty() == true) Text("Aucun prix récent à proximité du point de recherche.")
+    places.orEmpty().forEach { station ->
+        TextButton(onClick = { vm.addStop(station); close() }) { Text("Ajouter · " + station.name) }
     }
 }

@@ -50,6 +50,7 @@ internal fun ObdPanel(profile: fr.roadly.core.model.VehicleProfile? = null) {
             val (text, data) = readEngine(device)
             if (data.values.any { it != null }) {
                 val timestamp = java.time.LocalTime.now().withNano(0).toString()
+                fr.roadly.core.navigation.FuelReserve.clear()
                 samples = (listOf(timestamp to data) + samples).take(10)
             }
             text
@@ -68,9 +69,16 @@ internal fun ObdPanel(profile: fr.roadly.core.model.VehicleProfile? = null) {
             if (samples.isNotEmpty()) {
                 samples.first().second["0D"]?.let { Text("Vitesse au relevé · $it km/h") }
                 if (profile != null && profile.fuel != fr.roadly.core.model.FuelType.ELECTRIC && samples.first().second["2F"] != null) {
-                    OutlinedTextField(capacity, { capacity = it.take(5) }, label = { Text("Capacité du réservoir en litres") }, singleLine = true)
+                    OutlinedTextField(capacity, { fr.roadly.core.navigation.FuelReserve.clear(); capacity = it.take(5) }, label = { Text("Capacité du réservoir en litres") }, singleLine = true)
                     estimatedRange(samples.first().second["2F"], capacity.replace(',', '.').toDoubleOrNull(), profile.consumptionPer100)?.let {
                         Text("Autonomie théorique · $it km selon le profil, sans marge de réserve.")
+                        val reading = it
+                        OutlinedButton(onClick = { fr.roadly.core.navigation.FuelReserve.use(profile, reading) }) {
+                            Text("Utiliser pour comparer les trajets · 30 min")
+                        }
+                        val active by fr.roadly.core.navigation.FuelReserve.reading.collectAsState()
+                        if (active?.rangeKm == reading) Text("Estimation transmise au comparateur · marge de 20 %")
+
                     }
                 }
                 samples.forEach { (at, data) ->
@@ -78,7 +86,7 @@ internal fun ObdPanel(profile: fr.roadly.core.model.VehicleProfile? = null) {
                     val rate = data["5E"]?.let { "${it / 20.0} L/h" }
                     if (level != null || rate != null) Text(listOfNotNull(at, level, rate).joinToString(" · "))
                 }
-                TextButton(onClick = { samples = emptyList(); capacity = ""; message = "" }) { Text("Effacer les relevés") }
+                TextButton(onClick = { samples = emptyList(); capacity = ""; message = ""; fr.roadly.core.navigation.FuelReserve.clear() }) { Text("Effacer les relevés") }
             }
             devices.forEach { device ->
                 TextButton(onClick = { selected = device; devices = emptyList() }) {
