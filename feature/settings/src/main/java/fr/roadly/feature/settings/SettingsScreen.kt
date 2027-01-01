@@ -441,12 +441,11 @@ private fun SettingsPageContent(page: SettingsPage, state: SettingsUiState, vm: 
         SettingsPage.ANDROID_AUTO -> {
             AndroidAutoGroup(vm.carScreen)
             SettingsGroup("Ford EcoSport · SYNC") {
-                val ford by vm.fordCompact.collectAsStateWithLifecycle(false)
-                val legacy by vm.minimalCluster.collectAsStateWithLifecycle(false)
-                val selected = if (legacy) 2 else if (ford) 1 else 0
+                val selected by vm.clusterProfile.collectAsStateWithLifecycle(0)
                 val profiles = listOf("Standard" to "Deux manœuvres, images et voies disponibles.",
                     "Ford SYNC 3" to "Une manœuvre, la rue et la distance en mètres.",
-                    "Minimal" to "Une seule indication sans image, voie ou destination.")
+                    "Minimal" to "Une seule indication sans image, voie ou destination.",
+                    "Flèche et mètres" to "Une manœuvre avec pictogramme, rue et distance entière, sans voies.")
                 ListRow("Calibrer à l’arrêt", subtitle = "Démarrez un guidage. Essayez les profils dans cet ordre. Gardez celui qui affiche la flèche et la distance au combiné. Le choix reste enregistré.", subtitleLines = 6, chevron = false)
                 profiles.forEachIndexed { index, item ->
                     ListRow(item.first, subtitle = (if (selected == index) "Sélectionné. " else "") + item.second, subtitleLines = 4, chevron = false,

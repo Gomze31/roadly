@@ -73,7 +73,7 @@ Références Google [déclaration des commandes](https://developer.android.com/d
 
 ## Essai comparatif sur EcoSport 2018
 
-À l’arrêt, lancer le guidage vers une adresse publique. Dans Réglages → Android Auto, essayer Standard puis Ford SYNC 3 puis Minimal. Standard transmet jusqu’à deux manœuvres, les images et les voies disponibles. Ford conserve une seule manœuvre avec rue et distance en mètres. Minimal réduit encore le résumé. Vérifier la flèche et la distance sur le combiné à chaque essai. Revenir au profil qui fonctionne et vérifier après reconnexion.
+À l’arrêt, lancer le guidage vers une adresse publique. Dans Réglages → Android Auto, essayer Standard, Ford SYNC 3, Minimal puis Flèche et mètres. Standard transmet jusqu’à deux manœuvres, les images et les voies disponibles. Ford conserve une seule manœuvre avec rue et distance en mètres. Minimal réduit encore le résumé. Flèche et mètres propose une seule manœuvre avec pictogramme, rue et distance entière, sans voies. Vérifier la flèche et la distance sur le combiné à chaque essai. Revenir au profil qui fonctionne et vérifier après reconnexion.
 
 Comparer sur le même trajet les deux réglages, puis débrancher et rebrancher à l’arrêt. Relever les compteurs avant chaque déconnexion. Une surface secondaire absente ne permet pas de conclure à l’absence de flèches. L’hôte reste responsable de l’affichage. Ce profil est expérimental et ne reprogramme aucun module Ford.
 
@@ -92,3 +92,19 @@ En guidage avec GPS disponible, ouvrir **Réglages → Android Auto → Renvoyer
 1. Relever les versions de SYNC et Android Auto. À l’arrêt, démarrer Roadly sur l’écran central et effacer le journal. Lancer un trajet manuellement puis noter les indications réellement visibles derrière le volant.
 2. Arrêter ce trajet. Appuyer sur la commande vocale et demander « Navigue vers la gare de Toulouse Matabiau avec Roadly ». Vérifier le nom de l’application ouverte, la destination reçue et le démarrage effectif du guidage.
 3. En cas d’écart, exporter les événements avant de fermer Roadly. Un envoi enregistré ne prouve pas l’affichage. Si aucune demande ne parvient à Roadly, contrôler le fournisseur choisi par Android Auto. Refaire le même trajet avec Sillaxe dans les mêmes conditions, une seule navigation à la fois.
+
+### Distinguer une panne de commande d’une panne d’affichage
+
+Ouvrir Roadly en dernier dans le lanceur Android Auto et garder la voiture immobilisée. Utiliser une adresse publique et comparer le bouton du volant au micro de l’écran central. La mention « Entrée assistant déclarée » signifie que la requête contenait le paramètre correspondant. Elle ne permet pas d’authentifier Gemini.
+
+| Observation | Vérification suivante |
+| --- | --- |
+| Aucune entrée dans les deux cas | Vérifier le GPS ouvert par Android Auto et que Roadly figure dans le lanceur. |
+| Le micro fonctionne, le volant ne transmet rien | Vérifier si le bouton lance la voix de SYNC ou l’assistant du téléphone. |
+| Demande reçue, choix proposé | Contrôler les homonymes, le numéro de rue et la ville. |
+| Guidage démarré, flèche absente | Essayer les profils puis Renvoyer la manœuvre. Si nécessaire, utiliser Resynchroniser le combiné. |
+| La notification évolue mais aucune flèche au combiné | Relever la version de SYNC et le profil, puis partager le diagnostic depuis les réglages. |
+
+La resynchronisation annonce une fin puis un nouveau début de navigation à Android Auto et republie le trajet actif. Elle conserve le calcul et les étapes dans Roadly. La notification affiche la direction quand le type le permet, et reprend le symbole neutre pendant un recalcul ou une perte du GPS. Aucun de ces canaux ne confirme ce que SYNC a affiché.
+
+[Navigation et combiné Android Auto](https://developer.android.com/training/cars/apps/navigation) · [Formats de demande de l’assistant](https://developer.android.com/develop/devices/assistant/intents-assistant-nav-app)

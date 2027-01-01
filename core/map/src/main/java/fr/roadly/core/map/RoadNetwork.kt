@@ -63,11 +63,80 @@ object RoadNetwork {
         try { transfer(context, area, progress) } finally { transfers.unlock() }
     }
 
+    // Le nom du delta est défini par BRouter. Ce condensat identifie la version locale.
+    internal suspend fun applyPatch(base: File, patch: File, output: File, progress: (Int) -> Unit) {
+        val scope = currentCoroutineContext()
+        scope.ensureActive()
+        btools.mapaccess.Rd5DiffTool.recoverFromDelta(base, patch, output, object : btools.util.ProgressListener {
+            override fun isCanceled() = !scope.isActive
+            override fun updateProgress(task: String?, percent: Int) = progress(40 + percent.coerceIn(0, 100) / 2)
+        })
+        scope.ensureActive()
+        check(output.length() in 200L..1_500_000_000L)
+        check(PhysicalFile.checkFileIntegrity(output) == null)
+    }
+
+    private suspend fun updateFromPatch(file: File, tmp: File, progress: (Int) -> Unit): Boolean {
+        if (!file.isFile) return false
+        val directory = requireNotNull(file.parentFile)
+        val patch = File.createTempFile("delta-", ".part", directory)
+        try {
+            val hash = btools.mapaccess.Rd5DiffManager.getMD5(file)
+            val url = "https://brouter.de/brouter/segments4/diff/${file.nameWithoutExtension}/$hash.df5"
+            val request = Request.Builder().url(url).build()
+            client.newCall(request).execute().use { reply ->
+                if (reply.code != 200) return false
+                val body = requireNotNull(reply.body)
+                val size = body.contentLength()
+                if (size == 0L) {
+                    progress(100)
+                    return true
+                }
+                if (size !in 1 until file.length() || directory.usableSpace < file.length() + size + 100_000_000) return false
+                val scope = currentCoroutineContext()
+                body.byteStream().use { input ->
+                    patch.outputStream().use { out ->
+                        val buffer = ByteArray(65536)
+                        var done = 0L
+                        var last = -1
+                        while (true) {
+                            scope.ensureActive()
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            done += n
+                            check(done <= size)
+                            out.write(buffer, 0, n)
+                            val percent = (40 * done / size).toInt()
+                            if (percent != last) { progress(percent); last = percent }
+                        }
+                        check(done == size)
+                    }
+                }
+            }
+            applyPatch(file, patch, tmp, progress)
+            // Ne pas substituer une date de téléchargement au Last-Modified du fichier complet.
+            tmp.setLastModified(0L)
+            currentCoroutineContext().ensureActive()
+            lock.withLock {
+                check(file.isFile)
+                Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            }
+            progress(100)
+            return true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            currentCoroutineContext().ensureActive()
+            return false
+        } finally { patch.delete() }
+    }
+
     private suspend fun transfer(context: Context, area: String, progress: (Int) -> Unit) = withContext(Dispatchers.IO) {
         val file = segment(context, area)
         file.parentFile!!.mkdirs()
         val tmp = File.createTempFile("rd5-", ".part", file.parentFile)
         try {
+            if (updateFromPatch(file, tmp, progress)) return@withContext
             val request = Request.Builder().url("https://brouter.de/brouter/segments4/$area.rd5").apply {
                 if (file.isFile && file.lastModified() > 0) {
                     val stamp = java.time.Instant.ofEpochMilli(file.lastModified()).atZone(java.time.ZoneOffset.UTC)
@@ -101,7 +170,7 @@ object RoadNetwork {
                     }
                 }
             }
-            PhysicalFile.checkFileIntegrity(tmp)
+            check(PhysicalFile.checkFileIntegrity(tmp) == null)
             tmp.setLastModified(modified)
             ensureActive()
             lock.withLock { Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING) }

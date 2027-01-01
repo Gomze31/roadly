@@ -30,6 +30,7 @@ class NavigationService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var collector: Job? = null
     private var lastGuiding = false
+    private var lastIcon = 0
     private var lastContent: Pair<String, String>? = null
     /** NAV-1 : une seule tentative de reprise par création du service, quoi qu'il arrive ensuite. */
     private var restoreAttempted = false
@@ -57,7 +58,8 @@ class NavigationService : Service() {
         val content = currentContent(nav, freeDrive.state.value, carScreen.active.value)
         // startForeground dans les 5 s suivant startForegroundService : immédiatement, avant toute autre chose.
         val foreground = try {
-            ServiceCompat.startForeground(this, NavigationNotifications.NOTIFICATION_ID, NavigationNotifications.build(this, content, nav is NavigationState.Guiding), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            lastIcon = NavigationNotifications.icon(nav)
+            ServiceCompat.startForeground(this, NavigationNotifications.NOTIFICATION_ID, NavigationNotifications.build(this, content, nav is NavigationState.Guiding, lastIcon), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
             lastGuiding = nav is NavigationState.Guiding
             lastContent = content
             true
@@ -112,10 +114,12 @@ class NavigationService : Service() {
             return
         }
         val content = currentContent(nav, free, car)
-        if (content == lastContent && lastGuiding == (nav is NavigationState.Guiding)) return
+        val icon = NavigationNotifications.icon(nav)
+        if (content == lastContent && lastGuiding == (nav is NavigationState.Guiding) && icon == lastIcon) return
+        lastIcon = icon
         lastGuiding = nav is NavigationState.Guiding
         lastContent = content
-        NavigationNotifications.notify(this, NavigationNotifications.build(this, content, nav is NavigationState.Guiding))
+        NavigationNotifications.notify(this, NavigationNotifications.build(this, content, nav is NavigationState.Guiding, lastIcon))
     }
 
     override fun onDestroy() {

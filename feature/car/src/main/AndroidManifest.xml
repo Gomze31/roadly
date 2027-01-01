@@ -29,6 +29,7 @@
                 <action android:name="android.intent.action.NAVIGATE" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="geo" />
+                <data android:scheme="google.navigation" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

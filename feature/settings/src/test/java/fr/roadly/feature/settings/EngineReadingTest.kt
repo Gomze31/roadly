@@ -10,6 +10,14 @@ class EngineReadingTest {
         check(estimatedRange(255, 45.0, 0.0) == null)
     }
 
+    @Test fun engineHeadersAndAmbiguity() {
+        check(engineReading("7E8 04 41 0C 0F A0 00 00 00", "0C") == 1000)
+        check(engineReading("18 DA F1 10 03 41 05 7D", "05") == 85)
+        check(engineReading("7E8 03 41 0C 0F A0", "0C") == null)
+        check(engineReading("7E9 03 41 2F FF", "2F") == null)
+        check(engineReading("412FFF\r412F0D", "2F") == null)
+    }
+
     @Test fun readOnlyElmFrames() {
         check(engineReading("010C\r41 0C 0F A0\r", "0C") == 1000)
         check(engineReading("41057D", "05") == 85)

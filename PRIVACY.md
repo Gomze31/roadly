@@ -54,7 +54,7 @@ distance et la vitesse.
 | Prix des carburants (data.economie.gouv.fr) | cercles autour de soi ou le long du tracé | stations-service |
 | Base nationale des points de recharge (data.gouv.fr) | zones le long du tracé | bornes rapides (voiture électrique) |
 | Bison Futé, base des ZFE | fichiers nationaux téléchargés | incidents, ZFE |
-| Rennes Métropole, Bordeaux Métropole | adresse IP et métropole concernée, téléchargement de son flux complet sans transmettre le tracé | circulation urbaine |
+| Rennes Métropole, Bordeaux Métropole, Nantes Métropole | adresse IP et métropole concernée, téléchargement de son flux complet sans transmettre le tracé | circulation urbaine |
 | Bison Futé QTV | fichier national de vitesses moyennes, sans coordonnées du véhicule | retard estimé |
 | Convoi facultatif | code du groupe, identifiant aléatoire par participation, message prédéfini et adresse IP auprès du serveur communautaire configuré | pas de position ni d’identité civile. Messages consultables pendant six heures, purgés au prochain envoi. Toute personne ayant le code peut participer. |
 | Bison Futé Traficolor | adresse IP et flux régionaux demandés selon les tronçons traversés. Les coordonnées et le tracé restent sur le téléphone pour cette comparaison | circulation mesurée pendant le guidage et comparaison des variantes |

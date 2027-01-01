@@ -100,6 +100,10 @@ class NavigationServiceTest {
         assertTrue(shadow.isLastForegroundNotificationAttached)
         val notification = shadow.lastForegroundNotification
         assertTrue(androidx.car.app.notification.CarAppExtender.isExtended(notification))
+        val icon = NavigationNotifications.icon(requireNotNull(w.guiding))
+        assertEquals(icon, notification.smallIcon.resId)
+        assertEquals(icon, androidx.car.app.notification.CarAppExtender(notification).smallIcon)
+        assertEquals(R.drawable.ic_stat_navigation, NavigationNotifications.icon(requireNotNull(w.guiding).copy(gpsLost = true)))
         assertEquals(title(s), androidx.car.app.notification.CarAppExtender(notification).contentTitle.toString())
         assertEquals(s.getString(R.string.nav_notif_gps_lost), NavigationNotifications.content(s, w.guiding!!.copy(gpsLost = true)).first)
         assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION, s.foregroundServiceType)

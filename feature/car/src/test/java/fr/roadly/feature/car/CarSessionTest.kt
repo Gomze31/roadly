@@ -44,6 +44,42 @@ class CarSessionTest {
 
     private fun world(permission: LocationPermissionState = LocationPermissionState.GRANTED) = CarTestWorld(permission).also { world = it }
 
+    @Test fun frenchAssistantRequestAndClusterRecovery() {
+        val w = world()
+        w.location.lastKnown = w.fixAtPoint(0)
+        w.results = listOf(w.address())
+        w.session(navigate("geo:0,0?q=Emm%C3%A8ne-moi+au+10+rue+de+la+Paix+Toulouse+avec+Roadly&entry=assistant"))
+        assertEquals(w.address().point, w.routeRequests.single().destination)
+        val link = w.deps.carScreen
+        assertTrue(link.diagnostic().contains("assistant"))
+        assertFalse(link.diagnostic().contains("Paix"))
+        kotlinx.coroutines.runBlocking { w.prefs.setClusterProfile(3) }
+        w.idle()
+        val before = w.nav.tripsSent.size
+        val current = w.navigation.state.value
+        link.reconnectDirections()
+        w.idle()
+        assertEquals(2, w.nav.navigationStartedCount)
+        assertEquals(1, w.nav.navigationEndedCount)
+        assertEquals(before + 1, w.nav.tripsSent.size)
+        val trip = w.nav.tripsSent.last()
+        assertNotNull(trip.steps.single().maneuver?.icon)
+        assertTrue(trip.steps.single().lanes.isEmpty())
+        assertEquals(androidx.car.app.model.Distance.UNIT_METERS, trip.stepTravelEstimates.single().remainingDistance?.displayUnit)
+        assertEquals(current, w.navigation.state.value)
+        assertEquals(1, w.routeRequests.size)
+    }
+
+    @Test fun phoneAcceptsNavigationActionWithGoogleNavigationCoordinates() {
+        val w = world()
+        w.location.lastKnown = w.fixAtPoint(0)
+        w.session()
+        assertTrue(w.deps.carScreen.handOff(CarContext.ACTION_NAVIGATE, "google.navigation:q=43.61,1.45"))
+        w.idle()
+        assertEquals(1, w.routeRequests.size)
+        assertEquals(CarRequest.STARTED, w.deps.carScreen.request.value)
+    }
+
     @Test fun explicitPhoneNavigationStartsButAnOrdinaryMapLinkDoesNot() {
         val w = world()
         w.location.lastKnown = w.fixAtPoint(0)

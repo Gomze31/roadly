@@ -135,6 +135,11 @@ internal fun AndroidAutoGroup(carScreen: CarScreenPresence) {
             subtitle = "À l’arrêt, vérifiez le combiné après l’envoi. " + (packet ?: "En attente de la première direction."),
             subtitleLines = 5, chevron = false, onClick = carScreen::resendDirections,
         )
+        if (visible && directions != CarDirections.IDLE) ListRow(
+            "Resynchroniser le combiné",
+            subtitle = "À l’arrêt, si le renvoi ne suffit pas. Relance la transmission Android Auto sans recalculer la route.",
+            subtitleLines = 5, chevron = false, onClick = carScreen::reconnectDirections,
+        )
         if (sent > 0 || interruptions > 0) ListRow(
             "Dernière session Android Auto",
             subtitle = "Envois de guidage · $sent\nInterruptions · $interruptions\n" +

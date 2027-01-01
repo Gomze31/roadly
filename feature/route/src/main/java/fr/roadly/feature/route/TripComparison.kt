@@ -49,6 +49,28 @@ internal fun TripComparisonSheet(s: RouteUiState.Content, vm: RouteViewModel, cl
                 Text(option.label, style = MaterialTheme.typography.titleMedium, color = colors.brandBright)
                 Text(Formatters.clockTime(eta, zone) + "  ·  " + Formatters.duration(r.durationSeconds + seconds) +
                     "  ·  " + Formatters.distance(r.distanceMeters), style = MaterialTheme.typography.titleLarge)
+                val heights = r.elevationM
+                if (heights != null && heights.size > 1 && heights.all { it in -450.0..9000.0 }) {
+                    val low = heights.min()
+                    val high = heights.max()
+                    Text("Altitude du trajet · ${low.roundToInt()} à ${high.roundToInt()} m")
+                    val line = remember(heights) {
+                        androidx.compose.ui.graphics.Path().apply {
+                            heights.forEachIndexed { index, h ->
+                                val x = index.toFloat() / heights.lastIndex
+                                val y = (0.5 - (h - (high + low) / 2) / maxOf(20.0, high - low) * 0.86).toFloat()
+                                if (index == 0) moveTo(x, y) else lineTo(x, y)
+                            }
+                        }
+                    }
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(54.dp)) {
+                        val path = androidx.compose.ui.graphics.Path().apply {
+                            addPath(line)
+                            transform(androidx.compose.ui.graphics.Matrix().apply { scale(size.width, size.height) })
+                        }
+                        drawPath(path, colors.brandBright, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+                    }
+                }
                 val percent = ((data?.measuredM ?: 0.0) * 100 / r.distanceMeters.coerceAtLeast(1.0)).roundToInt().coerceIn(0,100)
                 Text(if (data == null) "Lecture du trafic…" else if (data.measuredM == 0.0) "Trafic non mesuré"
                     else data.label + " · couverture $percent %")
