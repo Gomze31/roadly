@@ -20,6 +20,7 @@ internal data class RoadRibbon(
     val line: List<GeoPoint>, val heading: Float?, val turn: List<GeoPoint>,
     val lights: List<GeoPoint>, val approach: Float,
     val travel: Double = 0.0, val side: Int = 0, val wet: Boolean = false, val speed: Double? = null,
+    val curve: Double = 0.0, val grade: Double = 0.0,
 ) {
     companion object {
         fun from(g: NavigationState.Guiding): RoadRibbon? {
@@ -42,8 +43,10 @@ internal data class RoadRibbon(
                 } }.toList()
             val heading = if (g.junction?.phase?.visible == true) p.bearingDeg
                 else RoadAhead.look(p.bearingDeg, speed, ahead((speed * 0.65).coerceIn(14.0, 70.0)))
-            return RoadRibbon(ahead((speed * 2.4).coerceIn(65.0, 260.0)), heading, turn, lights, ratio,
-                p.distanceAlongM, fr.roadly.core.map.approachSide(type, p.distanceToNextManeuverM), g.raining == true, g.speedKmh)
+            val corridor = ahead((speed * 2.4).coerceIn(65.0, 260.0))
+            return RoadRibbon(corridor, heading, turn, lights, ratio,
+                p.distanceAlongM, fr.roadly.core.map.approachSide(type, p.distanceToNextManeuverM), g.raining == true, g.speedKmh,
+                RoadAhead.curvature(corridor), RoadAhead.grade(g.route.elevationM, g.route.elevationIntervalM, p.distanceAlongM))
         }
     }
 }

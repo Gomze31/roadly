@@ -70,8 +70,10 @@ internal object CarCameraPolicy {
     }
 
     /** Guidage : cadrage voulu pour cette position, rapproché de [previous] par paliers quand on s'éloigne d'une manœuvre. */
-    fun guidance(speedKmh: Double?, distanceToManeuverM: Double, type: ManeuverType, previous: CarCamera?, complex: Boolean = false): CarCamera {
-        val base = CarCamera(cruiseZoom(speedKmh), TILT_CRUISE, ANCHOR_CRUISE)
+    fun guidance(speedKmh: Double?, distanceToManeuverM: Double, type: ManeuverType, previous: CarCamera?, complex: Boolean = false, curve: Double = 0.0, grade: Double = 0.0): CarCamera {
+        val bend = curve.coerceIn(0.0, 1.0)
+        val base = CarCamera(cruiseZoom(speedKmh) - .42 * bend,
+            (TILT_CRUISE - 13 * bend - grade * .45).coerceIn(37.0, 59.0), ANCHOR_CRUISE - .08f * bend.toFloat())
         val approach = approachOf(type, speedKmh)
         val target = if (approach == null) base else {
             val t = approachProgress(distanceToManeuverM, approach)

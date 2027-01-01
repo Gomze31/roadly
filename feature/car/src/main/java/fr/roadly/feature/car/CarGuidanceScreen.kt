@@ -171,7 +171,7 @@ internal class CarGuidanceScreen(
         // Caméra : croisière selon la vitesse, puis glissement vers le cadrage de la manœuvre à son approche (rond-point, sortie).
         val type = route.maneuvers.getOrNull(next)?.type ?: fr.roadly.core.model.ManeuverType.CONTINUE
         val camera = CarCameraPolicy.guidance(g.speedKmh, p.distanceToNextManeuverM, type, renderer.currentCamera,
-            complex = g.junction?.phase?.visible == true)
+            complex = g.junction?.phase?.visible == true, curve = ribbon?.curve ?: 0.0, grade = ribbon?.grade ?: 0.0)
         renderer.setSpeed(g.speedKmh)
         renderer.follow(p.snapped, bearing, FollowProfile.GUIDANCE, camera)
         renderer.setHud(hud.copy(traffic = trafficLabel.takeUnless { g.gpsLost || g.rerouting }))
