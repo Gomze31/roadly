@@ -16,12 +16,12 @@ internal object CarDestination {
         .replace(marks, "").replace(separator, " ").trim()
 
     // Les requêtes NAVIGATE contiennent parfois toute la phrase, y compris le nom du GPS.
-    private val request = Regex("""^(?:s'il te plaît[, ]+)?(?:navigue(?:r)? (?:vers|jusqu['’]à)|emm[eè]ne[- ]moi (?:à|au|vers)|conduis[- ]moi (?:à|au|vers)|guide[- ]moi (?:à|au|vers)|itinéraire (?:vers|pour))\s+""", RegexOption.IGNORE_CASE)
+    private val request = Regex("""^(?:s'il te plaît[, ]+)?(?:navigue(?:r)? (?:à|au|vers|jusqu['’]à)|emm[eè]ne[- ]moi (?:à|au|vers)|conduis[- ]moi (?:à|au|vers)|guide[- ]moi (?:à|au|vers)|itinéraire (?:vers|pour))\s+""", RegexOption.IGNORE_CASE)
     private val appSuffix = Regex("""\s+(?:avec|dans|sur) roadly[.!]?$""", RegexOption.IGNORE_CASE)
     fun spoken(text: String): String {
-        val raw = text.trim()
+        val raw = text.trim().replace(Regex("""^(?:(?:ok|hey) google[, ]+)?(?:roadly[, ]+)?""", RegexOption.IGNORE_CASE), "")
         val destination = raw.replace(request, "").replace(appSuffix, "").trim()
-        return destination.ifBlank { raw }
+        return destination.ifBlank { text.trim() }
     }
 
     private fun words(text: String) = normalize(text).split(" ").filter { it.isNotBlank() && it !in ignored }

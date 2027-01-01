@@ -101,3 +101,7 @@ ce service.
 
 Toute évolution de ce document passe par une modification publique de ce fichier dans le dépôt. Une nouvelle fonction qui
 envoie une donnée à un nouveau service doit y être inscrite avant d'être publiée.
+
+## Relief à l’horizon
+
+Désactivé par défaut. En l’activant sur téléphone ou Android Auto, le guidage dans la zone de France métropolitaine (rectangle incluant des zones frontalières et la Corse) demande à s3.amazonaws.com des images d’altitudes Terrain Tiles. AWS reçoit l’adresse IP, l’heure et les numéros de tuiles de zoom 9, qui révèlent une zone de plusieurs dizaines de kilomètres. Les requêtes successives peuvent renseigner sur le trajet. Aucune adresse dictée ni coordonnée GPS exacte dans ces requêtes. Le cache de relief reste en mémoire. Désactiver le réglage pour arrêter les nouveaux téléchargements.

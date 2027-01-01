@@ -76,3 +76,7 @@ Les deux téléphones doivent utiliser le même [serveur communautaire](BACKEND.
 - Les données de circulation de Nantes Métropole complètent les flux de Rennes et Bordeaux. Les relevés urbains de plus de quinze minutes sont écartés. Un tronçon sans mesure ne permet pas de déduire une circulation fluide.
 - La lecture ponctuelle OBD2 reconnaît aussi les réponses moteur simples avec en-tête CAN 7E8 ou 18DAF110. Les réponses contradictoires sont ignorées.
 - La silhouette du SUV reprend les proportions générales de l’EcoSport européen. Le modèle est stylisé. Voir les [dimensions de référence](https://s3-eu-west-1.amazonaws.com/assetseu.izmocars.com/toolkitPDFs/2018/Ford/Ecosport/2018-Ford-Ecosport-SUV-1036.pdf#page=18).
+
+## Horizon 3.0.2
+
+Dans les réglages d’affichage, sous Repère de navigation, activer **Relief à l’horizon**. En guidage incliné sur téléphone et Android Auto, deux silhouettes translucides suivent le cap de la caméra. Le profil est échantillonné autour du véhicule environ tous les 480 m. Les hauteurs ne déforment pas les routes. En plaine, en tunnel, sans données ou à faible inclinaison, le relief peut être invisible. Le relief est indicatif, sans rôle dans les instructions de conduite.

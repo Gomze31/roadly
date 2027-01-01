@@ -127,17 +127,29 @@ class CarScreenPresence @Inject constructor() {
     fun resendDirections() { if (active.value) { record("Renvoi manuel"); resend?.invoke() } }
     fun ownsSession(id: Long) = id == generation && revoke != null
 
+    private var clusterNavigation: ((String) -> Unit)? = null
+
+    fun fromCluster(uri: String) {
+        if (!active.value || uri.length > 2000 || uri.any(Char::isISOControl) ||
+            !(uri.startsWith("geo:") || uri.startsWith("google.navigation:"))) return
+        val receive = clusterNavigation ?: return
+        record("Navigation relayée depuis la session du combiné")
+        receive(uri)
+    }
+
     fun closeSession(id: Long) {
         if (!ownsSession(id)) return
+        clusterNavigation = null
         revoke = null
         resend = null
         reconnect = null
     }
 
-    fun startSession(onReplaced: () -> Unit = {}, onResend: () -> Unit = {}, onReconnect: () -> Unit = {}): Long {
+    fun startSession(onReplaced: () -> Unit = {}, onResend: () -> Unit = {}, onReconnect: () -> Unit = {}, onClusterNavigation: ((String) -> Unit)? = null): Long {
         generation++
         record("Nouvelle session")
         revoke?.invoke()
+        clusterNavigation = onClusterNavigation
         revoke = onReplaced
         resend = onResend
         reconnect = onReconnect
@@ -148,6 +160,8 @@ class CarScreenPresence @Inject constructor() {
         _directions.value = CarDirections.IDLE
         return generation
     }
+
+    fun fallback() = record("Refus de l’hôte · nouvel essai sans images ni voies")
 
     fun report(value: CarDirections) {
         if (value == CarDirections.SENT) _sent.value++

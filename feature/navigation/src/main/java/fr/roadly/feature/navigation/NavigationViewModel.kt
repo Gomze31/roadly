@@ -277,6 +277,7 @@ class NavigationViewModel @Inject constructor(
     val garage = prefs.garage
     val suvMarker = prefs.suvMarker.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val palette = prefs.drivePalette(false).stateIn(viewModelScope, SharingStarted.Eagerly, DrivePalette.DEFAULT)
+    val terrain = prefs.terrainEnabled
     val map3d: StateFlow<Boolean> = prefs.map3dEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, GuidanceDefaults.MAP_3D)
 
     /** E2 : vue au départ (3D / 2D ; suit `map.3d` tant qu'elle n'a pas été choisie) et rotation automatique (non = nord en haut). */

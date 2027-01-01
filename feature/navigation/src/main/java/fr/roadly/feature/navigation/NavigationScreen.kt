@@ -315,9 +315,12 @@ private fun NavigationContent(
                 if (route == null || progress == null || state.gpsLost || state.rerouting) emptyList()
                 else fr.roadly.core.map.RoadAhead.slice(route.geometry, progress.segmentIndex, progress.snapped, 180.0)
             }
-            RoadIndicator(map, isDark, tip, lights, suv, progress?.snapped, palette.vehicleColor,
+            RoadIndicator(map, isDark, if (line.isEmpty()) emptyList() else tip, if (line.isEmpty()) emptyList() else lights, suv, progress?.snapped, palette.vehicleColor,
                 progress?.distanceAlongM ?: 0.0, fr.roadly.core.map.approachSide(approach?.type,
-                    progress?.distanceToNextManeuverM ?: Double.MAX_VALUE), state.raining == true, line, garage, state.speedKmh)
+                    progress?.distanceToNextManeuverM ?: Double.MAX_VALUE), state.raining == true, line, garage, state.speedKmh,
+                terrainEnabled = vm.terrain.collectAsStateWithLifecycle(false).value,
+                grade = fr.roadly.core.map.RoadAhead.grade(route?.elevationM, route?.elevationIntervalM, progress?.distanceAlongM ?: 0.0),
+                weather = state.weatherCode, tunnel = state.tunnel)
         }
         androidx.compose.runtime.CompositionLocalProvider(LocalImmersion provides immersive) {
             if (landscape) {

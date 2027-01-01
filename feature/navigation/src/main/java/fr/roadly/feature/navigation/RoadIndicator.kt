@@ -21,14 +21,22 @@ internal val LocalImmersion = staticCompositionLocalOf { false }
 @Composable
 internal fun RoadIndicator(map: MapController, night: Boolean, tip: List<fr.roadly.core.model.GeoPoint>, lights: List<fr.roadly.core.model.GeoPoint>, suv: Boolean = false,
     location: fr.roadly.core.model.GeoPoint? = null, paint: Int = 0xff2289ea.toInt(),
-    travel: Double = 0.0, side: Int = 0, wet: Boolean = false, line: List<fr.roadly.core.model.GeoPoint> = emptyList(), garage: Garage = Garage(), speed: Double? = null) {
+    travel: Double = 0.0, side: Int = 0, wet: Boolean = false, line: List<fr.roadly.core.model.GeoPoint> = emptyList(), garage: Garage = Garage(), speed: Double? = null,
+    terrainEnabled: Boolean = false, grade: Double = 0.0, weather: Int? = null, tunnel: Boolean = false) {
+    val terrain = if (terrainEnabled && !tunnel && line.isNotEmpty()) {
+        val point = androidx.compose.runtime.rememberUpdatedState(location)
+        androidx.compose.runtime.remember {
+            fr.roadly.core.map.Terrain.observe(androidx.compose.runtime.snapshotFlow { point.value })
+        }.collectAsStateWithLifecycle(null)
+    } else null
     val overlay = androidx.compose.runtime.remember { DriveOverlay() }
     val tick = map.cameraTick.collectAsStateWithLifecycle()
     Canvas(Modifier.fillMaxSize()) {
         tick.value
         val pose = map.indicator() ?: return@Canvas
         if (!pose.x.isFinite() || !pose.y.isFinite() || !pose.degrees.isFinite()) return@Canvas
-        overlay.sky(drawContext.canvas.nativeCanvas, size.width, size.height, location, wet)
+        overlay.sky(drawContext.canvas.nativeCanvas, size.width, size.height, location, wet, weather, tunnel)
+        terrain?.value?.draw(drawContext.canvas.nativeCanvas, map.cameraPosition(), location)
         overlay.guide(drawContext.canvas.nativeCanvas, line, density, wet, map::toScreen)
         val r = 24.dp.toPx()
         val p = Offset(pose.x, pose.y)
@@ -79,7 +87,7 @@ internal fun RoadIndicator(map: MapController, night: Boolean, tip: List<fr.road
         drawCircle(ink.copy(alpha = 0.84f), r, p)
         drawCircle(ice, r, p, style = Stroke(1.5.dp.toPx()))
         if (suv) {
-            overlay.suv(drawContext.canvas.nativeCanvas, p.x, p.y, pose.degrees, density, map.cameraPosition()?.tilt ?: 48.0, garage.paint.rgb ?: paint, travel, side, wet, garage, speed)
+            overlay.suv(drawContext.canvas.nativeCanvas, p.x, p.y, pose.degrees, density, map.cameraPosition()?.tilt ?: 48.0, garage.paint.rgb ?: paint, travel, side, wet, garage, speed, grade)
             return@Canvas
         }
         rotate(pose.degrees, p) {

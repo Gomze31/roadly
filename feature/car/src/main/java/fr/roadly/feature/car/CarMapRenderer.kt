@@ -64,6 +64,11 @@ internal class CarMapRenderer(
         road?.bodyColor = value.vehicleColor
         host?.controller?.let(::applyPalette)
     }
+    private var terrainEnabled = false
+    fun setTerrain(enabled: Boolean) {
+        terrainEnabled = enabled
+        road?.terrainEnabled = enabled
+    }
     private var buildings = true
     fun setBuildings(enabled: Boolean) {
         buildings = enabled
@@ -88,10 +93,17 @@ internal class CarMapRenderer(
     private var traversed: Pair<Int, GeoPoint?>? = null
     private var trafficJson = fr.roadly.core.map.TrafficFeatures.EMPTY
 
+    private var trafficVisible = true
+    private fun displayedTraffic() = if (trafficVisible) trafficJson else fr.roadly.core.map.TrafficFeatures.EMPTY
+    fun showTraffic(enabled: Boolean) {
+        trafficVisible = enabled
+        host?.controller?.setTraffic(displayedTraffic())
+    }
+
     fun setTraffic(json: String) {
         if (trafficJson == json) return
         trafficJson = json
-        host?.controller?.setTraffic(json)
+        host?.controller?.setTraffic(displayedTraffic())
     }
 
     private var arrow: String = ManeuverArrowBuilder.EMPTY
@@ -283,6 +295,7 @@ internal class CarMapRenderer(
             visible?.let(h::setVisibleArea)
         } else {
             val indicator = CarRoadView(h.overlay.context, h.controller)
+            indicator.terrainEnabled = terrainEnabled
             indicator.garage = garageStyle
             indicator.suv = suv
             indicator.bodyColor = palette.vehicleColor
@@ -305,7 +318,7 @@ internal class CarMapRenderer(
         h.controller.setRoutes(routes, activeRouteId)
         h.controller.setMarkers(destinationMarkers())
         setTraversed(traversed?.first, traversed?.second)
-        h.controller.setTraffic(trafficJson)
+        h.controller.setTraffic(displayedTraffic())
         h.controller.setManeuverArrow(arrow)
         h.controller.setDangerZones(danger)
         h.controller.setUserLocation(user, 0)
