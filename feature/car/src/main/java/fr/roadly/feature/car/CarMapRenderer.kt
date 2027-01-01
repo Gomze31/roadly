@@ -71,7 +71,7 @@ internal class CarMapRenderer(
     }
 
     fun setRibbon(value: RoadRibbon?) {
-        host?.controller?.setApproachDepth(maxOf(value?.approach ?: 0f, value?.curve?.toFloat() ?: 0f))
+        host?.controller?.setApproachDepth(if (value?.tunnel == true || value?.bridge == true) 1f else maxOf(value?.approach ?: 0f, value?.curve?.toFloat() ?: 0f))
         ribbon = value
         road?.update(value)
         host?.controller?.setAhead(value?.line.orEmpty(), value != null)

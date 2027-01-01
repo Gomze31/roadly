@@ -17,15 +17,21 @@ class DriveOverlay {
     private val atmosphere = Paint()
     private var minute = -1L
     private var lastHeight = 0f
+    private var skyCode: Int? = null
 
-    fun sky(canvas: Canvas, width: Float, height: Float, location: GeoPoint?, wet: Boolean = false) {
+    fun sky(canvas: Canvas, width: Float, height: Float, location: GeoPoint?, wet: Boolean = false, weather: Int? = null, tunnel: Boolean = false) {
         if (location == null || height <= 0f) return
         val now = System.currentTimeMillis()
         val edge = height * .21f
-        if (lastHeight != height || minute != now / 60000) {
+        val code = if (tunnel) -1 else weather
+        if (lastHeight != height || minute != now / 60000 || skyCode != code) {
+            skyCode = code
             val elevation = SunTimes.solarElevationDegrees(location.lat, location.lon, now)
             shade = (1.0 - elevation.coerceIn(0.0, 70.0) / 80.0).toFloat()
             val color = when {
+                tunnel -> 0xe509101c.toInt()
+                code == 45 || code == 48 -> if (elevation < -6) 0x80657991.toInt() else 0x93d4dde2.toInt()
+                code in 71..77 || code == 85 || code == 86 -> if (elevation < -6) 0x86506c98.toInt() else 0x85e2f5ff.toInt()
                 elevation < -6 -> 0x8204183d.toInt()
                 elevation < 6 -> 0x5aff9860
                 else -> 0x4d79cbff
@@ -35,7 +41,7 @@ class DriveOverlay {
             minute = now / 60000
         }
         canvas.drawRect(0f, 0f, width, edge, atmosphere)
-        if (wet) {
+        if (wet && !tunnel) {
             brush.color = 0x2266788d
             canvas.drawRect(0f, 0f, width, edge * .45f, brush)
         }

@@ -35,6 +35,7 @@ sealed interface NavigationState {
         val activeZone: RouteHazard? = null,
         /** Pluie détectée (Open-Meteo) ; null = inconnue. */
         val raining: Boolean? = null,
+        val atmosphere: DrivingWeather? = null,
         /** `speedLimitKmh` a été abaissé pour la pluie (option). */
         val limitLoweredByRain: Boolean = false,
         /** `speedLimitKmh` a été abaissé pour le permis probatoire (option). */
