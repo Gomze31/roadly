@@ -56,6 +56,20 @@ internal class CarHudView(context: Context) : View(context) {
         // Signal perdu : dit en haut de la zone libre, sous la pastille de zone s'il y en a une (la vitesse, elle, disparaît).
         if (model.gpsLost) drawGpsLost(canvas, a, (zoneBottom ?: a.top.toFloat()) + margin)
         if (!model.gpsLost && model.zone == null) model.traffic?.let { drawTraffic(canvas, it, a, margin) }
+        if (!model.gpsLost && model.zone == null && model.sections.isNotEmpty() &&
+            model.remaining > 0 && a.width >= 220 * dp && a.height >= 195 * dp) {
+            val left = a.left + margin
+            val right = a.right - margin
+            val y = a.top + 2 * dp
+            fun x(m: Double) = left + (right-left) * ((m-model.along) / model.remaining).coerceIn(0.0,1.0).toFloat()
+            fill.color = 0x996c7889.toInt()
+            canvas.drawRect(left, y, right, y + 4*dp, fill)
+            for (span in model.sections) {
+                if (span.endM <= model.along) continue
+                fill.color = android.graphics.Color.parseColor(span.level.color)
+                canvas.drawRect(x(span.startM), y, x(span.endM), y + 4*dp, fill)
+            }
+        }
         val availableStart = drawSpeed(canvas, a, margin)
         model.roadName?.let { drawRoadName(canvas, it, a, margin, availableStart) }
     }

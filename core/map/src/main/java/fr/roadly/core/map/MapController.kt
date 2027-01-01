@@ -367,13 +367,23 @@ class MapController(internal val context: Context, private val routePreview: Boo
     }
 
     /** Bâtiments extrudés (guidage 3D) sous le premier calque d'étiquettes ; seulement si le style a la source OpenMapTiles. */
+    private fun facade(): Expression {
+        val base = android.graphics.Color.parseColor(buildingsColor)
+        fun shade(scale: Double) = Expression.rgba(
+            (android.graphics.Color.red(base) * scale).toInt().coerceAtMost(255),
+            (android.graphics.Color.green(base) * scale).toInt().coerceAtMost(255),
+            (android.graphics.Color.blue(base) * scale).toInt().coerceAtMost(255), 1)
+        return Expression.interpolate(Expression.linear(), coalesce(get("render_height"), literal(0f)),
+            stop(0, shade(.92)), stop(15, shade(1.0)), stop(65, shade(1.13)))
+    }
+
     private fun installBuildings(style: Style) {
         if (style.getSource(MapIds.STYLE_SRC_OPENMAPTILES) == null) return
         val layer = FillExtrusionLayer(MapIds.LYR_BUILDINGS_3D, MapIds.STYLE_SRC_OPENMAPTILES).withSourceLayer(MapIds.STYLE_LYR_BUILDING).withProperties(
             fillExtrusionHeight(coalesce(get("render_height"), literal(0f))),
             fillExtrusionBase(coalesce(get("render_min_height"), literal(0f))),
             fillExtrusionOpacity(buildingOpacity),
-            fillExtrusionColor(buildingsColor),
+            fillExtrusionColor(facade()),
             visibility(if (buildings3d) Property.VISIBLE else Property.NONE),
         )
         layer.minZoom = 15f
@@ -433,7 +443,7 @@ class MapController(internal val context: Context, private val routePreview: Boo
     private fun applyBuildings(style: Style) {
         (style.getLayer(MapIds.LYR_BUILDINGS_3D) as? FillExtrusionLayer)?.setProperties(
             // Sur les photos aériennes, les toits réels sont visibles : des volumes gris par-dessus brouilleraient l'image.
-            fillExtrusionOpacity(buildingOpacity), fillExtrusionColor(buildingsColor), visibility(if (buildings3d && !aerial) Property.VISIBLE else Property.NONE),
+            fillExtrusionOpacity(buildingOpacity), fillExtrusionColor(facade()), visibility(if (buildings3d && !aerial) Property.VISIBLE else Property.NONE),
         )
     }
 

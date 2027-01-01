@@ -18,7 +18,7 @@ import fr.roadly.core.designsystem.component.SettingsGroup
 import kotlinx.coroutines.*
 import java.util.UUID
 
-// Lecture ponctuelle uniquement. Pas de balayage, de commande constructeur ni de mémoire des appareils.
+// Lecture ponctuelle ou série bornée à l’arrêt. Pas de balayage, de commande constructeur ni de mémoire des appareils.
 internal fun estimatedRange(level: Int?, liters: Double?, per100: Double?): Int? {
     if (level == null || level !in 0..255 || liters == null || liters !in 5.0..200.0 ||
         per100 == null || per100 !in 1.0..60.0) return null
@@ -28,6 +28,7 @@ internal fun estimatedRange(level: Int?, liters: Double?, per100: Double?): Int?
 @SuppressLint("MissingPermission")
 @Composable
 internal fun ObdPanel(profile: fr.roadly.core.model.VehicleProfile? = null) {
+    var series by remember { mutableStateOf(false) }
     var capacity by remember { mutableStateOf("") }
     var samples by remember { mutableStateOf(emptyList<Pair<String, Map<String, Int?>>>()) }
     val context = LocalContext.current
@@ -43,23 +44,43 @@ internal fun ObdPanel(profile: fr.roadly.core.model.VehicleProfile? = null) {
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         if (it) paired() else message = "Accès Bluetooth refusé."
     }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+                if (selected != null) message = "Lecture interrompue en arrière-plan"
+                selected = null
+            }
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
     LaunchedEffect(selected) {
         val device = selected ?: return@LaunchedEffect
         message = "Lecture du moteur…"
-        message = try {
-            val (text, data) = readEngine(device)
-            if (data.values.any { it != null }) {
-                val timestamp = java.time.LocalTime.now().withNano(0).toString()
-                fr.roadly.core.navigation.FuelReserve.clear()
-                samples = (listOf(timestamp to data) + samples).take(10)
+        try {
+            readEngine(device, if (series) 10 else 1) { text, data ->
+                if (data.values.any { it != null }) {
+                    val timestamp = java.time.LocalTime.now().withNano(0).toString()
+                    fr.roadly.core.navigation.FuelReserve.clear()
+                    samples = (listOf(timestamp to data) + samples).take(10)
+                }
+                message = text
             }
-            text
         } catch (e: CancellationException) { throw e }
-        catch (_: Exception) { "Lecture impossible. Vérifiez le contact et l’adaptateur." }
+        catch (_: Exception) { message = "Lecture impossible. Vérifiez le contact et l’adaptateur." }
         selected = null
     }
     SettingsGroup("OBD2 · Lecture à l’arrêt", footer = "Adaptateur ELM327 Bluetooth classique déjà associé. Dix relevés maximum en mémoire jusqu’à la fermeture du panneau. Ne sélectionnez pas SYNC.") {
         Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Switch(checked = series, enabled = selected == null, onCheckedChange = { series = it })
+                Text("Série de 10 relevés à l’arrêt", Modifier.padding(start = 12.dp))
+            }
+            if (selected != null) OutlinedButton(onClick = {
+                selected = null
+                message = "Lecture arrêtée"
+            }) { Text("Arrêter la lecture") }
             Button(onClick = {
                 if (Build.VERSION.SDK_INT >= 31 && context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED)
                     permission.launch(Manifest.permission.BLUETOOTH_CONNECT)
@@ -67,6 +88,10 @@ internal fun ObdPanel(profile: fr.roadly.core.model.VehicleProfile? = null) {
             }, enabled = selected == null) { Text("Afficher les appareils associés") }
             if (message.isNotBlank()) Text(message)
             if (samples.isNotEmpty()) {
+                val rate = samples.first().second["5E"]?.let { it / 20.0 }
+                val price = profile?.fuelPriceEur
+                if (rate != null && price != null && price > 0 && profile.fuel != fr.roadly.core.model.FuelType.ELECTRIC)
+                    Text("Coût au débit actuel · " + fr.roadly.core.common.Formatters.euros(rate * price) + "/h")
                 samples.first().second["0D"]?.let { Text("Vitesse au relevé · $it km/h") }
                 if (profile != null && profile.fuel != fr.roadly.core.model.FuelType.ELECTRIC && samples.first().second["2F"] != null) {
                     OutlinedTextField(capacity, { fr.roadly.core.navigation.FuelReserve.clear(); capacity = it.take(5) }, label = { Text("Capacité du réservoir en litres") }, singleLine = true)
@@ -93,16 +118,17 @@ internal fun ObdPanel(profile: fr.roadly.core.model.VehicleProfile? = null) {
                     Text(runCatching { device.name }.getOrNull() ?: "Appareil sans nom")
                 }
             }
-            if (selected != null) TextButton(onClick = { selected = null; message = "Lecture annulée" }) { Text("Annuler") }
+
         }
     }
 }
 
 @SuppressLint("MissingPermission")
-private suspend fun readEngine(device: BluetoothDevice) = withContext(Dispatchers.IO) {
+private suspend fun readEngine(device: BluetoothDevice, count: Int,
+    deliver: (String, Map<String, Int?>) -> Unit) = withContext(Dispatchers.IO) {
     val socket = device.createRfcommSocketToServiceRecord(UUID.fromString("00001101-0000-1000-8000-00805F9B34FB"))
     val watchdog = launch(start = CoroutineStart.UNDISPATCHED) {
-        try { delay(25000) } finally { runCatching { socket.close() } }
+        try { delay(25000L + (count - 1) * 6500L) } finally { runCatching { socket.close() } }
     }
     try {
         socket.connect()
@@ -118,29 +144,37 @@ private suspend fun readEngine(device: BluetoothDevice) = withContext(Dispatcher
             }
             error("Réponse trop longue")
         }
-        val values = listOf("0C", "05", "42", "2F", "5E", "0D").associateWith { pid ->
-            engineReading(request("01$pid"), pid)
-        }
-        val faults = storedCodes(request("03"))
-        buildList {
-            fun number(v: Double) = String.format(java.util.Locale.FRANCE, "%.2f", v)
-            values["0C"]?.let { add("Moteur · $it tr/min") }
-            values["05"]?.let { add("Refroidissement · $it °C") }
-            values["42"]?.let { add("Calculateur · " + number(it / 1000.0) + " V") }
-            values["2F"]?.let { add("Carburant · " + (100 * it / 255) + " %") }
-            values["5E"]?.let {
-                val rate = it / 20.0
-                add("Débit · " + number(rate) + " L/h")
-                val speed = values["0D"]
-                if (speed != null && speed > 5) add("Instantané · " + number(100 * rate / speed) + " L/100 km")
+        var faults: List<String>? = null
+        for (index in 0 until count) {
+            ensureActive()
+            val values = listOf("0C", "05", "42", "2F", "5E", "0D").associateWith { pid ->
+                engineReading(request("01$pid"), pid)
             }
-            if (isEmpty()) add("Aucune mesure moteur disponible.")
-            add(when {
-                faults == null -> "Codes défauts indisponibles"
-                faults.isEmpty() -> "Aucun code reçu"
-                else -> "Codes mémorisés · " + faults.joinToString()
-            })
-        }.joinToString("\n") to values
+            if (index == 0) faults = storedCodes(request("03"))
+            val codes = faults
+            val text = buildList {
+                fun number(v: Double) = String.format(java.util.Locale.FRANCE, "%.2f", v)
+                values["0C"]?.let { add("Moteur · $it tr/min") }
+                values["05"]?.let { add("Refroidissement · $it °C") }
+                values["42"]?.let { add("Calculateur · " + number(it / 1000.0) + " V") }
+                values["2F"]?.let { add("Carburant · " + (100 * it / 255) + " %") }
+                values["5E"]?.let {
+                    val rate = it / 20.0
+                    add("Débit · " + number(rate) + " L/h")
+                    val speed = values["0D"]
+                    if (speed != null && speed > 5) add("Instantané · " + number(100 * rate / speed) + " L/100 km")
+                }
+                if (isEmpty()) add("Aucune mesure moteur disponible.")
+                add(when {
+                    codes == null -> "Codes défauts indisponibles"
+                    codes.isEmpty() -> "Aucun code reçu"
+                    else -> "Codes mémorisés · " + codes.joinToString()
+                })
+            }.joinToString("\n")
+            withContext(Dispatchers.Main) { deliver(text, values) }
+            if (values["0D"] != 0 || index == count - 1) break
+            delay(5000L)
+        }
     } finally {
         watchdog.cancel()
         runCatching { socket.close() }

@@ -70,7 +70,7 @@ internal object CarCameraPolicy {
     }
 
     /** Guidage : cadrage voulu pour cette position, rapproché de [previous] par paliers quand on s'éloigne d'une manœuvre. */
-    fun guidance(speedKmh: Double?, distanceToManeuverM: Double, type: ManeuverType, previous: CarCamera?, complex: Boolean = false, curve: Double = 0.0, grade: Double = 0.0): CarCamera {
+    fun guidance(speedKmh: Double?, distanceToManeuverM: Double, type: ManeuverType, previous: CarCamera?, complex: Boolean = false, curve: Double = 0.0, grade: Double = 0.0, queued: Boolean = false): CarCamera {
         val bend = curve.coerceIn(0.0, 1.0)
         val base = CarCamera(cruiseZoom(speedKmh) - .42 * bend,
             (TILT_CRUISE - 13 * bend - grade * .45).coerceIn(37.0, 59.0), ANCHOR_CRUISE - .08f * bend.toFloat())
@@ -81,7 +81,12 @@ internal object CarCameraPolicy {
             val zoom = base.zoom + (maxOf(approach.zoom, base.zoom) - base.zoom) * t
             CarCamera(zoom, base.tilt + (approach.tilt - base.tilt) * t, (ANCHOR_CRUISE + (ANCHOR_APPROACH - ANCHOR_CRUISE) * t).toFloat())
         }
-        val context = if (complex) target.copy(zoom = minOf(target.zoom, base.zoom), tilt = minOf(target.tilt, 36.0)) else target
+        val context = when {
+            complex -> target.copy(zoom = minOf(target.zoom, base.zoom), tilt = minOf(target.tilt, 36.0))
+            queued && (approach == null || distanceToManeuverM > approach.startM) ->
+                base.copy(zoom = base.zoom - .75, tilt = minOf(39.0, base.tilt), anchorY = .64f)
+            else -> target
+        }
         val arrival = fr.roadly.core.map.GuidanceCameraPolicy.arrivalBlend(type, distanceToManeuverM)
         return eased(if (complex || arrival == 0.0) context else context.copy(
             tilt = context.tilt + (26 - context.tilt) * arrival,

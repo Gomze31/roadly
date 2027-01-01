@@ -44,6 +44,13 @@ class CarSessionTest {
 
     private fun world(permission: LocationPermissionState = LocationPermissionState.GRANTED) = CarTestWorld(permission).also { world = it }
 
+    @Test fun cameraOpensForQueuesButKeepsAnImmediateTurn() {
+        val turn = fr.roadly.core.model.ManeuverType.TURN_RIGHT
+        fun shot(distance: Double, queue: Boolean) = CarCameraPolicy.guidance(12.0, distance, turn, null, queued = queue)
+        assertTrue(shot(900.0, true).zoom < shot(900.0, false).zoom)
+        assertEquals(shot(24.0, false), shot(24.0, true))
+    }
+
     @Test fun frameLimitRespectsHeatAndSecondaryDisplay() {
         assertEquals(60, CarFramePolicy.limit(false, 80.0, false, 0))
         assertEquals(30, CarFramePolicy.limit(true, 80.0, false, 0))
@@ -192,6 +199,23 @@ class CarSessionTest {
         cluster.onNewIntent(navigate("geo:43.61,1.45"))
         w.idle()
         assertEquals(1, w.routeRequests.size)
+    }
+
+    @Test fun wheelControlsPreservePreviousAvoidanceAndDoNotGeocode() {
+        val w = world()
+        val (session, _) = w.session()
+        w.startGuidance()
+        session.onNewIntent(navigate("geo:0,0?q=Evite+les+peages"))
+        w.idle()
+        assertTrue(w.routeRequests.last().preferences.avoidTolls)
+        session.onNewIntent(Intent(Intent.ACTION_VIEW, Uri.parse("geo.action:?act=avoid_highways")))
+        w.idle()
+        assertTrue(w.routeRequests.last().preferences.avoidTolls)
+        assertTrue(w.routeRequests.last().preferences.avoidHighways)
+        assertTrue(w.searches.isEmpty())
+        assertEquals("la boulangerie", CarDestination.stop("Ajoute un arrêt à la boulangerie"))
+        assertNull(CarDestination.stop("Rue de la boulangerie"))
+        assertTrue(w.deps.carScreen.turns.value.isNotEmpty())
     }
 
     @Test fun questionsFromWheelKeepTheActiveRoute() {

@@ -124,6 +124,10 @@ internal fun TrafficCard(
             }
             data.usual?.let {
                 Text("Durée habituelle · ${Formatters.duration(it.medianS.toDouble())}", style = MaterialTheme.typography.titleMedium)
+                it.slowZones.firstOrNull { zone -> zone.atM > data.positionM }?.let { zone ->
+                    Text("Allure souvent lente dans " + Formatters.distance(zone.atM - data.positionM) +
+                        " · ${zone.slow} trajets sur ${zone.samples} sous 18 km/h en moyenne sur 500 m. Historique local, cause inconnue.")
+                }
                 data.usualDeltaS?.let { delta ->
                     val sign = if (delta > 0) "de plus" else "de moins"
                     Text(if (kotlin.math.abs(delta) < 60) "Arrivée prévue dans vos temps habituels"

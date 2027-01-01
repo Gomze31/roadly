@@ -132,6 +132,17 @@ class GuidanceActions @Inject constructor(
         else start(option, prefs.routePreferences.first(), vehicles.profile.first(), remainingStops().map { it.place })
     }
 
+    suspend fun changeAvoidance(kind: String, avoid: Boolean): Outcome<RouteOption> {
+        val prefs = session.activePreferences
+        val updated = when (kind) {
+            "tolls" -> prefs.copy(avoidTolls = avoid)
+            "highways" -> prefs.copy(avoidHighways = avoid)
+            "ferries" -> prefs.copy(avoidFerries = avoid)
+            else -> return Outcome.Failure(AppError.NoResult)
+        }
+        return reroute(remainingStops().map { it.place }, label = null, preferences = updated)
+    }
+
     suspend fun recalculate(): Outcome<RouteOption> = reroute(remainingStops().map { it.place }, label = null)
 
     /** Contraintes de la commande limitées au trajet demandé. */
@@ -144,7 +155,7 @@ class GuidanceActions @Inject constructor(
     suspend fun addNextStop(place: Place, avoid: String): Outcome<RouteOption> {
         val remaining = remainingStops().map { it.place }
         if (remaining.size >= StopOrdering.MAX_STOPS) return Outcome.Failure(AppError.Unknown("max_stops"))
-        return reroute(listOf(place) + remaining, "Via ${place.name}", prefs.routePreferences.first().withAvoid(avoid))
+        return reroute(listOf(place) + remaining, "Via ${place.name}", session.activePreferences.withAvoid(avoid))
     }
 
     suspend fun addStop(place: Place): Outcome<RouteOption> {

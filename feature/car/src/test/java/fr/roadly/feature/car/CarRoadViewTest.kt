@@ -20,6 +20,22 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w800dp-h480dp-mdpi")
 class CarRoadViewTest {
+    @Test fun onlyKnownLanesBeforeIntersectionArePainted() {
+        val bmp = Bitmap.createBitmap(800, 480, Bitmap.Config.ARGB_8888)
+        val overlay = fr.roadly.core.map.DriveOverlay()
+        val path = listOf(GeoPoint(43.0, 1.0), GeoPoint(43.001, 1.0))
+        val right = fr.roadly.core.model.Lane(setOf(fr.roadly.core.model.LaneDirection.RIGHT), true, true)
+        val left = right.copy(valid = false, active = false)
+        fun paint(distance: Double) = overlay.lanes(Canvas(bmp), path, listOf(left, right), distance, 1f) {
+            PointF(400f, if (it == path.first()) 350f else 100f)
+        }
+        paint(8.0)
+        assertEquals(0, bmp.getPixel(402, 320))
+        paint(70.0)
+        assertTrue(Color.green(bmp.getPixel(402, 320)) > Color.green(bmp.getPixel(397, 320)))
+        assertEquals(0, bmp.getPixel(402, 115))
+    }
+
     @Test fun projectedIndicatorTurnAndLightOnWideDisplay() {
         val ctx = Robolectric.buildActivity(Activity::class.java).setup().get()
         val bmp = Bitmap.createBitmap(800, 480, Bitmap.Config.ARGB_8888)

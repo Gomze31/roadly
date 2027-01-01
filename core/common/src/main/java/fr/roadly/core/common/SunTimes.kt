@@ -9,7 +9,14 @@ import kotlin.math.sin
 object SunTimes {
     fun isNight(lat: Double, lon: Double, epochMs: Long): Boolean = solarElevationDegrees(lat, lon, epochMs) < -0.833
 
-    fun solarElevationDegrees(lat: Double, lon: Double, epochMs: Long): Double {
+    fun solarElevationDegrees(lat: Double, lon: Double, epochMs: Long): Double = position(lat, lon, epochMs).first
+
+    fun facingLowSun(lat: Double, lon: Double, epochMs: Long, course: Double): Boolean {
+        val (height, bearing) = position(lat, lon, epochMs)
+        return height in 1.0..12.0 && kotlin.math.abs((bearing - course + 180).mod(360.0) - 180) <= 23
+    }
+
+    private fun position(lat: Double, lon: Double, epochMs: Long): Pair<Double, Double> {
         val jd = epochMs / 86_400_000.0 + 2_440_587.5
         val n = jd - 2_451_545.0
         val meanLong = (280.460 + 0.9856474 * n).mod(360.0)
@@ -23,6 +30,8 @@ object SunTimes {
         val hourAngle = lst - ra
         val latR = Math.toRadians(lat)
         val sinElev = sin(latR) * sin(dec) + cos(latR) * cos(dec) * cos(hourAngle)
-        return Math.toDegrees(asin(sinElev.coerceIn(-1.0, 1.0)))
+        val east = -cos(dec) * sin(hourAngle)
+        val north = cos(latR) * sin(dec) - sin(latR) * cos(dec) * cos(hourAngle)
+        return Math.toDegrees(asin(sinElev.coerceIn(-1.0, 1.0))) to Math.toDegrees(atan2(east, north))
     }
 }

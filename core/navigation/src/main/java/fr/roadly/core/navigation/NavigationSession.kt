@@ -159,6 +159,7 @@ class NavigationSession @Inject constructor(
     @Volatile private var generation = 0
     private var lastOption: RouteOption? = null
     private var lastPreferences = RoutePreferences()
+    internal val activePreferences: RoutePreferences get() = lastPreferences
     private var lastVehicle: VehicleProfile? = null
     /** Nom de destination de la dernière course demandée : repris par [retry] pour ne pas l'effacer de `lastGuidance`. */
     private var lastDestinationName: String? = null

@@ -78,7 +78,10 @@ internal fun PassengerSheet(vm: NavigationViewModel, state: NavigationUiState, c
             if (traffic.routeId == route.id) Text(traffic.delay.label)
             forecast?.points?.filter { it.alongM >= (progress?.distanceAlongM ?: 0.0) }?.forEach { p ->
                 val label = if (p.isArrival) "Arrivée" else Formatters.clockTime(p.passingEpochMs, ZoneId.systemDefault())
-                val conditions = p.hazards.joinToString { it.label }
+                val conditions = (p.hazards.map { it.label } + listOfNotNull(
+                    "Soleil bas de face".takeIf { p.lowSun },
+                    p.crosswind?.takeIf { it >= 35 }?.let { "Vent latéral · $it km/h" }
+                )).joinToString()
                 Text(listOfNotNull(label, p.weather.temperatureC?.let { "${it.roundToInt()} °C" },
                     p.weather.precipitationMm?.let { "$it mm" }, conditions.ifBlank { null }).joinToString(" · "))
             }

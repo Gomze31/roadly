@@ -105,3 +105,7 @@ envoie une donnée à un nouveau service doit y être inscrite avant d'être pub
 ## Relief à l’horizon
 
 Désactivé par défaut. En l’activant sur téléphone ou Android Auto, le guidage dans la zone de France métropolitaine (rectangle incluant des zones frontalières et la Corse) demande à s3.amazonaws.com des images d’altitudes Terrain Tiles. AWS reçoit l’adresse IP, l’heure et les numéros de tuiles de zoom 9, qui révèlent une zone de plusieurs dizaines de kilomètres. Les requêtes successives peuvent renseigner sur le trajet. Aucune adresse dictée ni coordonnée GPS exacte dans ces requêtes. Le cache de relief reste en mémoire. Désactiver le réglage pour arrêter les nouveaux téléchargements.
+
+## Immersion 4.0
+
+Les prévisions Android Auto sont facultatives et désactivées par défaut. Elles adressent à Open-Meteo des points de l’itinéraire arrondis à deux décimales et des échéances de prévision. Leur combinaison peut révéler le trajet. L’analyse des allures habituelles utilise les trajets locaux déjà enregistrés, sans transfert supplémentaire. Les séries OBD2 restent en mémoire pendant la consultation et ne modifient pas les calculateurs.

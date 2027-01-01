@@ -123,6 +123,7 @@ internal class CarSearchScreen(
     initialQuery: String?,
     private val assign: CarSearchAssign? = null,
     initialResults: List<Place>? = null,
+    private val onCommand: ((String) -> Unit)? = null,
     private val onDestination: ((Place) -> Unit)? = null,
 ) : Screen(carContext) {
     private val model = CarSearchModel(initialQuery)
@@ -152,6 +153,13 @@ internal class CarSearchScreen(
     }
 
     private fun onTextFromHost(text: String, submitted: Boolean) {
+        if (submitted && onCommand != null && text.isNotBlank()) {
+            job?.cancel()
+            renderJob?.cancel()
+            screenManager.pop()
+            onCommand.invoke(text.trim().take(CarNavigateIntent.MAX_TEXT))
+            return
+        }
         if (submitted) gate.onSubmit() else gate.onText(SystemClock.elapsedRealtime())
         search(text, if (submitted) 0 else DEBOUNCE_MS)
         // Validation : afficher sans attendre (même si la liste n'a pas changé, le texte renvoyé doit être le dernier).

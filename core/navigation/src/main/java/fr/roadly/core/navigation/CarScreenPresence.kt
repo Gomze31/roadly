@@ -55,9 +55,9 @@ class CarScreenPresence @Inject constructor() {
         val time = java.time.LocalTime.now().withNano(0)
         _events.value = (_events.value + "$time  $text").takeLast(32)
     }
-    fun clearHistory() { _events.value = emptyList(); received(CarRequest.NONE) }
+    fun clearHistory() { lastTurn = null; _turns.value = emptyList(); _events.value = emptyList(); received(CarRequest.NONE) }
     fun diagnostic() = (listOf("Roadly · Android Auto", "Envois ${sent.value} · interruptions ${interruptions.value}") +
-        listOf("Surface secondaire active · ${cluster.value > 0}", packet.value ?: "Aucune manœuvre") + events.value + "Affichage Ford à confirmer visuellement.").joinToString("\n")
+        listOf("Surface secondaire active · ${cluster.value > 0}", packet.value ?: "Aucune manœuvre") + turns.value + events.value + "Affichage Ford à confirmer visuellement.").joinToString("\n")
 
     private val _phoneCommand = MutableStateFlow(false)
     val phoneCommand = _phoneCommand.asStateFlow()
@@ -123,7 +123,18 @@ class CarScreenPresence @Inject constructor() {
     private var resend: (() -> Unit)? = null
     private val _packet = MutableStateFlow<String?>(null)
     val packet = _packet.asStateFlow()
-    fun packetSent(description: String) { _packet.value = description }
+    private val _turns = MutableStateFlow<List<String>>(emptyList())
+    val turns = _turns.asStateFlow()
+    private var lastTurn: String? = null
+    fun packetSent(description: String, signature: String = description) {
+        _packet.value = description
+        if (signature != lastTurn) {
+            lastTurn = signature
+            _turns.value = (_turns.value + description).takeLast(6)
+        }
+    }
+    fun carHost(level: Int) = record("Android Auto · API voiture $level")
+    fun recovery() = record("Nouvelle synchronisation automatique après interruption")
     fun resendDirections() { if (active.value) { record("Renvoi manuel"); resend?.invoke() } }
     fun ownsSession(id: Long) = id == generation && revoke != null
 
@@ -153,6 +164,8 @@ class CarScreenPresence @Inject constructor() {
         revoke = onReplaced
         resend = onResend
         reconnect = onReconnect
+        lastTurn = null
+        _turns.value = emptyList()
         _packet.value = null
         received(CarRequest.NONE)
         _sent.value = 0

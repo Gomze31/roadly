@@ -21,6 +21,7 @@ internal data class RoadRibbon(
     val lights: List<GeoPoint>, val approach: Float,
     val travel: Double = 0.0, val side: Int = 0, val wet: Boolean = false, val speed: Double? = null,
     val curve: Double = 0.0, val grade: Double = 0.0,
+    val lanes: List<fr.roadly.core.model.Lane> = emptyList(), val distance: Double = 0.0,
     val weather: Int? = null, val tunnel: Boolean = false, val bridge: Boolean = false,
 ) {
     companion object {
@@ -50,7 +51,7 @@ internal data class RoadRibbon(
             return RoadRibbon(corridor, heading, turn, lights, ratio,
                 p.distanceAlongM, fr.roadly.core.map.approachSide(type, p.distanceToNextManeuverM), g.raining == true, g.speedKmh,
                 RoadAhead.curvature(corridor), RoadAhead.grade(g.route.elevationM, g.route.elevationIntervalM, p.distanceAlongM),
-                g.atmosphere?.code, structure?.tunnel == true, structure?.tunnel == false)
+                g.lanes, p.distanceToNextManeuverM, g.atmosphere?.code, structure?.tunnel == true, structure?.tunnel == false)
         }
     }
 }
@@ -118,7 +119,8 @@ internal class CarRoadView(context: Context, private val map: MapController) : V
         val car = map.indicator() ?: return
         overlay.sky(canvas, width.toFloat(), height.toFloat(), road.line.firstOrNull(), road.wet, road.weather, road.tunnel)
         if (!road.tunnel) terrain?.draw(canvas, map.cameraPosition(), position.value)
-        overlay.guide(canvas, road.line, dp, road.wet, map::toScreen)
+        overlay.guide(canvas, road.line, dp, road.wet, map::toScreen, road.bridge, road.grade)
+        overlay.lanes(canvas, road.line, road.lanes, road.distance, dp, map::toScreen)
         drawRoad(canvas, car, road, map::toScreen)
     }
 

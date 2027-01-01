@@ -104,6 +104,7 @@ internal fun WeatherSheet(report: RouteWeatherReport, zone: ZoneId, onDismiss: (
                 report.points.forEachIndexed { i, p ->
                     if (i > 0) RowDivider(inset = 0.dp)
                     WeatherRow(p, zone)
+                    if (p.lowSun) Text("Soleil bas possible face à la route", color = c.textSecondary)
                     p.crosswind?.let { Text("Vent latéral estimé · $it km/h", color = c.textSecondary) }
                     p.sunset?.let { Text("Coucher du soleil à destination · " + Formatters.clockTime(it, zone), color = c.textPrimary) }
                 }

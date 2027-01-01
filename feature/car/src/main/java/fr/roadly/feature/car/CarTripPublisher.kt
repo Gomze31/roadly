@@ -104,8 +104,17 @@ internal class CarTripPublisher(
             }
             if (!trip.isLoading && model != null) {
                 val kind = if (legacy) "minimal" else if (arrow && !compact) "flèche" else if (simple || compact) "simplifié" else "complet"
-                deps.carScreen.packetSent("Mode $kind · " + (if (trip.steps.size == 1) "une manœuvre" else "deux manœuvres") +
-                    " · " + model.distanceToCurrentM.toInt() + " m avant la prochaine")
+                val turn = model.current
+                val label = when {
+                    turn.roundaboutExit != null -> "Rond-point · sortie ${turn.roundaboutExit}"
+                    turn.type.name.endsWith("LEFT") -> "Gauche"
+                    turn.type.name.endsWith("RIGHT") -> "Droite"
+                    turn.type == ManeuverType.ARRIVE -> "Arrivée"
+                    turn.type == ManeuverType.CONTINUE -> "Tout droit"
+                    else -> turn.type.name
+                }
+                deps.carScreen.packetSent("Mode $kind · $label · ${model.distanceToCurrentM.toInt()} m",
+                    "$kind/${g.progress.nextManeuverIndex}/${turn.type}/$label")
             }
             lastSentAt = now
             sentTripKey = key

@@ -58,7 +58,7 @@ class DriveOverlay {
 
     /** Halo translucide et chevrons espacés en pixels écran, sans masquer le trafic sous-jacent. */
     fun guide(canvas: Canvas, points: List<GeoPoint>, dp: Float, wet: Boolean,
-              project: (GeoPoint) -> android.graphics.PointF?) {
+              project: (GeoPoint) -> android.graphics.PointF?, bridge: Boolean = false, grade: Double = 0.0) {
         if (points.size < 2) return
         ribbon.rewind()
         chevron.rewind()
@@ -91,6 +91,15 @@ class DriveOverlay {
             }
             last = p
         }
+        // Les ombres sont décalées, le tracé principal reste exactement sur la projection du fond.
+        if (bridge || abs(grade) >= 1.5) {
+            canvas.save()
+            canvas.translate(0f, (if (bridge) 5f else (abs(grade) * .55).toFloat()) * dp)
+            edgePaint.color = 0x48041931
+            edgePaint.strokeWidth = (if (bridge) 17f else 12f) * dp
+            canvas.drawPath(ribbon, edgePaint)
+            canvas.restore()
+        }
         edgePaint.strokeWidth = (if (wet) 18 else 14) * dp
         edgePaint.color = if (wet) 0x332999ee else 0x1f00dac9
         canvas.drawPath(ribbon, edgePaint)
@@ -100,6 +109,46 @@ class DriveOverlay {
         edgePaint.strokeWidth = 1.8f * dp
         edgePaint.color = Color.WHITE
         canvas.drawPath(chevron, edgePaint)
+    }
+
+    /** Faisceau indicatif. Aucune extrapolation après le carrefour ni sur une voie inconnue. */
+    fun lanes(canvas: Canvas, points: List<GeoPoint>, lanes: List<fr.roadly.core.model.Lane>,
+              distance: Double, dp: Float, project: (GeoPoint) -> android.graphics.PointF?) {
+        if (lanes.size !in 2..6 || distance !in 18.0..450.0 ||
+            lanes.any { it.directions.isEmpty() } || lanes.none { it.valid }) return
+        val active = lanes.any { it.active && it.valid }
+        var along = 0.0
+        var prev = points.firstOrNull()?.let(project) ?: return
+        val limit = minOf(distance - 6, 105.0)
+        for (i in 1 until minOf(points.size, 40)) {
+            val p = project(points[i]) ?: return
+            val span = points[i-1].distanceTo(points[i])
+            if (span < .01) continue
+            val dx = p.x - prev.x
+            val dy = p.y - prev.y
+            val len = hypot(dx, dy)
+            if (!len.isFinite() || len > canvas.width * 2f) return
+            val t = minOf(1.0, (limit - along) / span).toFloat()
+            val near = (1 - along / 150).toFloat() * 5.2f * dp
+            val far = (1 - (along + span*t) / 150).toFloat() * 5.2f * dp
+            if (len > .1f) for (j in lanes.indices) {
+                val lane = lanes[j]
+                val offset = j - (lanes.size - 1) / 2f
+                val u = -dy / len * offset
+                val v = dx / len * offset
+                edgePaint.strokeWidth = (near + far) * .34f
+                edgePaint.color = when {
+                    lane.valid && (!active || lane.active) -> 0xd745ffe0.toInt()
+                    lane.valid -> 0x9de8f7ff.toInt()
+                    else -> 0x800e2539.toInt()
+                }
+                canvas.drawLine(prev.x + u * near, prev.y + v * near,
+                    prev.x + t * dx + u * far, prev.y + t * dy + v * far, edgePaint)
+            }
+            along += span
+            if (along >= limit) break
+            prev = p
+        }
     }
 
     private var shade = .5f
@@ -194,6 +243,17 @@ class DriveOverlay {
             brush.color = 0xffb7ccdb.toInt()
             canvas.drawRoundRect(-5.4f,py[20]-.8f,5.4f,py[20]+.2f,.4f,.4f,brush)
         }
+        if (si > .25f) {
+            // Vitre de hayon, dégivrage et réflecteurs des protections arrière.
+            brush.strokeWidth = .34f
+            brush.color = 0x6683bfda
+            for (j in 1..3) {
+                val y = py[13] + (py[17] - py[13]) * j / 4
+                canvas.drawLine(-6f,y,6f,y,brush)
+            }
+            brush.color = if (brake) 0xffff5965.toInt() else 0xffad263a.toInt()
+            for (i in -1..1 step 2) canvas.drawRoundRect(i*6f-1f,py[20]-1f,i*6f+1f,py[20],.4f,.4f,brush)
+        }
         val wheelPhase = (travel / .33 % (2 * PI)).toFloat()
         for (i in -1..1 step 2) {
             val j = if (i == -1) 9 else 10
@@ -208,7 +268,11 @@ class DriveOverlay {
                 val hubX = 9f*i
                 canvas.drawOval(hubX-1.6f,hubY-3f,hubX+1.6f,hubY+2f,brush)
                 brush.color = if (garage.darkRims) 0xff45526b.toInt() else 0xff9cbbd4.toInt()
-                canvas.drawLine(hubX,hubY,hubX+cos(wheelPhase),hubY+sin(wheelPhase)*1.6f,brush)
+                brush.strokeWidth = .44f
+                for (spoke in 0..4) {
+                    val a = wheelPhase + spoke * 1.256637f
+                    canvas.drawLine(hubX, hubY, hubX + cos(a) * 1.25f, hubY + sin(a) * 2.1f, brush)
+                }
             }
             brush.color = if (side == i) 0xffffb320.toInt() else if (brake) 0xffff4358.toInt() else 0xffb9253e.toInt()
             val tail = 6.7f * i

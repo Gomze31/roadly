@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.AltRoute
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -27,6 +28,8 @@ import fr.roadly.core.model.LocationFix
 import fr.roadly.core.navigation.NavigationState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 /**
@@ -56,16 +59,71 @@ internal class CarGuidanceScreen(
             return end.distanceTo(h.point) > HOME_SAME_DESTINATION_M
         }
 
+    private var forecast: fr.roadly.core.navigation.RouteWeatherReport? = null
+    private var forecastRoute: String? = null
+    private fun ahead(g: NavigationState.Guiding): String? {
+        if (forecastRoute != g.route.id) return null
+        for (p in forecast?.points.orEmpty()) {
+            val m = p.alongM - g.progress.distanceAlongM
+            if (m !in 500.0..25000.0 || kotlin.math.abs(p.passingEpochMs - deps.clock.nowMs()) > 3600000L) continue
+            val label = when {
+                p.hazards.isNotEmpty() -> p.hazards.first().label
+                (p.crosswind ?: 0) >= 35 -> "Vent latéral"
+                p.lowSun -> "Soleil bas de face"
+                else -> continue
+            }
+            return "Prévision · $label · " + fr.roadly.core.common.Formatters.distance(m)
+        }
+        return null
+    }
+    private var sections = emptyList<fr.roadly.core.model.TrafficSpan>()
+    private fun trafficHud(g: NavigationState.Guiding, hud: CarHudModel): CarHudModel {
+        if (g.gpsLost || g.rerouting || shownRouteId != g.route.id) return hud
+        val p = g.progress
+        val slow = g.usual?.slowZones?.firstOrNull { it.atM - p.distanceAlongM in 1.0..1500.0 }
+        val historical = slow?.let { "Allure lente habituelle · " +
+            fr.roadly.core.common.Formatters.distance(it.atM - p.distanceAlongM) }
+        return hud.copy(traffic = trafficLabel ?: conditions(g) ?: ahead(g) ?: historical,
+            sections = sections, along = p.distanceAlongM, remaining = p.remainingDistanceM)
+    }
+    private var queueRoute: String? = null
+    private var queueUntil = 0L
     private var trafficLabel: String? = null
 
     init {
+        lifecycleScope.launch {
+            lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                combine(deps.navigation.state, deps.prefs.carForecast) { nav, enabled ->
+                    (nav as? NavigationState.Guiding)?.route?.takeIf { enabled }
+                }.distinctUntilChanged().collectLatest { route ->
+                    forecast = null
+                    forecastRoute = route?.id
+                    while (route != null) {
+                        val g = deps.navigation.state.value as? NavigationState.Guiding ?: return@collectLatest
+                        if (g.route.id != route.id) return@collectLatest
+                        val elapsed = (route.durationSeconds - g.progress.remainingDurationS).coerceAtLeast(0.0)
+                        forecast = try { deps.forecasts?.along(route, deps.clock.nowMs() - (elapsed * 1000).toLong()) }
+                        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                        catch (_: Exception) { null }
+                        kotlinx.coroutines.delay(30 * 60_000L)
+                    }
+                }
+            }
+        }
         lifecycleScope.launch {
             lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
                 var painted: Pair<String?, List<fr.roadly.core.model.TrafficSpan>>? = null
                 routeTraffic(deps.navigation.state, deps.traffic).collect { data ->
                     val g = deps.navigation.state.value as? NavigationState.Guiding ?: return@collect
                     val valid = g.route.id == data.routeId && !g.gpsLost && !g.rerouting
+                    val queue = data.spans.firstOrNull {
+                        it.level >= fr.roadly.core.model.TrafficLevel.CONGESTED && it.startM <= data.positionM + 450 &&
+                            it.endM > data.positionM && data.now - it.measuredAtMs in 0L..900_000L
+                    }
+                    queueRoute = if (valid && queue != null) data.routeId else null
+                    queueUntil = (queue?.measuredAtMs ?: 0L) + 900_000L
                     val key = data.routeId to if (valid) data.spans else emptyList()
+                    sections = key.second
                     if (key != painted) {
                         val json = withContext(Dispatchers.Default) { TrafficFeatures.build(g.route.geometry, key.second) }
                         if (deps.navigation.state.value.let { (it as? NavigationState.Guiding)?.route } != g.route) return@collect
@@ -80,7 +138,7 @@ internal class CarGuidanceScreen(
                             ?: data.headline.takeIf { data.notices.isEmpty() && (data.deltaS ?: 0) >= 60 }
                     }
                     val current = deps.navigation.state.value as? NavigationState.Guiding ?: return@collect
-                    renderer.setHud(CarHudModel.from(current, toleranceKmh).copy(traffic = (trafficLabel ?: conditions(current)).takeIf { valid }))
+                    renderer.setHud(trafficHud(current, CarHudModel.from(current, toleranceKmh)))
                 }
             }
         }
@@ -95,6 +153,7 @@ internal class CarGuidanceScreen(
             }
             override fun onStop(owner: LifecycleOwner) {
                 trafficLabel = null
+                sections = emptyList()
                 renderer.clearRoutes()
                 renderer.setHud(CarHudModel.EMPTY)
             }
@@ -156,6 +215,7 @@ internal class CarGuidanceScreen(
         if (route.id != shownRouteId) {
             if (shownRouteId != null) {
                 trafficLabel = null
+                sections = emptyList()
                 renderer.setTraffic(TrafficFeatures.EMPTY)
             }
             shownRouteId = route.id
@@ -182,10 +242,11 @@ internal class CarGuidanceScreen(
         // Caméra : croisière selon la vitesse, puis glissement vers le cadrage de la manœuvre à son approche (rond-point, sortie).
         val type = route.maneuvers.getOrNull(next)?.type ?: fr.roadly.core.model.ManeuverType.CONTINUE
         val camera = CarCameraPolicy.guidance(g.speedKmh, p.distanceToNextManeuverM, type, renderer.currentCamera,
-            complex = g.junction?.phase?.visible == true || ribbon?.tunnel == true, curve = ribbon?.curve ?: 0.0, grade = ribbon?.grade ?: 0.0)
+            complex = g.junction?.phase?.visible == true || ribbon?.tunnel == true, curve = ribbon?.curve ?: 0.0, grade = ribbon?.grade ?: 0.0,
+            queued = queueRoute == route.id && deps.clock.nowMs() <= queueUntil && (g.speedKmh ?: 100.0) < 35.0)
         renderer.setSpeed(g.speedKmh)
         renderer.follow(p.snapped, bearing, FollowProfile.GUIDANCE, camera)
-        renderer.setHud(hud.copy(traffic = (trafficLabel ?: conditions(g)).takeUnless { g.gpsLost || g.rerouting }))
+        renderer.setHud(trafficHud(g, hud))
     }
 
     /** Ce qui change l'affichage du gabarit (distances arrondies comme à l'écran, minute d'arrivée). */
@@ -248,7 +309,13 @@ internal class CarGuidanceScreen(
                 addAction(CarActions.icon(Icons.Default.AltRoute) { deps.navigation.answerDetour(true) })
             }
         }
-        .apply { if (homeKnown) addAction(CarActions.icon(Icons.Default.Home) { goHome() }) }
+        .apply {
+            if (renderer.command != null) addAction(CarActions.icon(Icons.Default.Search) {
+                screenManager.push(CarSearchScreen(carContext, deps, renderer, initialQuery = null,
+                    onCommand = renderer.command))
+            })
+        }
+        .apply { if (homeKnown && ((state as? NavigationState.Guiding)?.detour == null || renderer.command == null)) addAction(CarActions.icon(Icons.Default.Home) { goHome() }) }
         .addAction(CarActions.text(carContext, R.string.car_stop) { deps.guidance.stop() })
         .build()
 

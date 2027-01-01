@@ -124,3 +124,17 @@ Un assistant peut répondre lui-même ou adresser une autre application. Aucun t
 Pendant le guidage, essayer « À quelle heure on arrive ? » ou « Quelle est la prochaine manœuvre ? ». Les réponses apparaissent sur l’écran central quand la demande est transmise. Les actions de trafic masquent ou rétablissent la coloration sur la carte, sans modifier le calcul. Le partage vocal natif du statut n’est pas activé sur Android Auto projeté.
 
 Tester ensuite le même trajet avec le profil Ford puis le profil flèche. Pour un départ ou une consigne rectiligne neutre de 120 m maximum, sans voie ni sortie signalée, ces modes peuvent anticiper une décision située à 250 m maximum, distance cumulée comprise. Les profils standard et minimal gardent la consigne d’origine. Un repli après refus d’image est indiqué au journal et réinitialisé au changement de profil. Relever séparément la commande reçue, le paquet transmis et la flèche réellement visible. Une transmission réussie ne confirme pas le dernier point.
+
+## Immersion 4.0 • Banc de test EcoSport
+
+À l’arrêt, relever la version dans les paramètres de SYNC et la saisir dans Roadly. La version est déclarative. Aucun accès aux calculateurs Ford n’est nécessaire. Dans le diagnostic, comparer les six dernières manœuvres distinctes et la distance au premier envoi à la consigne visible. Un paquet accepté par Android Auto ne confirme pas le rendu. Une interruption persistante provoque une tentative automatique de reprise au plus une fois par minute tant que le guidage reste actif.
+
+### Sur le PC
+
+1. Installer le Desktop Head Unit dans Android SDK Manager et activer le serveur de l’unité principale dans les options développeur Android Auto du téléphone de test. Brancher en USB, autoriser ADB et relever son numéro avec `adb devices`.
+2. Depuis PowerShell, exécuter `./tools/ford.ps1 -CheckOnly`, puis `./tools/ford.ps1 -Serial NUMERO`. Le premier scénario reproduit un écran 800 × 480 et les indications élémentaires du combiné.
+3. Fermer puis relancer avec `-Map` pour ajouter le scénario carte secondaire. Les deux sorties ont des capacités distinctes. Les dimensions du test sont un exemple.
+4. En guidage, essayer la loupe, puis la dictée si proposée par l’hôte. Vérifier « Ajoute un arrêt à la boulangerie », « Évite les péages », « Affiche le trajet complet » et « Arrête le guidage ». L’aperçu revient au suivi après 8,5 secondes ou plus tôt à l’approche d’une décision. Une préférence d’évitement demandée pendant le trajet ne change pas les réglages permanents.
+5. Contrôler une séquence de virages, une sortie de rond-point puis la perte et la reprise GPS. Noter les écarts entre indications reçues et affichées. Refaire le même parcours sur Ford avec un passager chargé des observations, puis avec Sillaxe. Tester séparément micro Android Auto et bouton du volant.
+
+Les essais logiciels ne reproduisent pas le firmware SYNC ni la sélection de l’application par Gemini.
