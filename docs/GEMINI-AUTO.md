@@ -35,7 +35,7 @@ La [documentation Google des commandes de navigation](https://developer.android.
 
 - `androidx.car.app.action.NAVIGATE` et `geo:` acceptent coordonnées, libellé et adresse. Une correspondance textuelle stricte, un favori enregistré ou des coordonnées permettent le départ direct. Une recherche incertaine propose les réponses à l’écran. La dernière destination demandée annule la résolution de la précédente.
 - `intent=add_a_stop` place l’arrêt en premier et conserve la destination. Les paramètres `avoid=t`, `h`, `f` concernent respectivement les péages, les autoroutes et les ferries. Ils peuvent se combiner. Les modes de déplacement incompatibles ne déclenchent pas une route automobile.
-- `android.intent.action.VIEW` avec `geo:0,0?q=…` reste une recherche. Les actions `geo.action:` prises en charge sont `mute`, `unmute`, `follow_mode` et `exit_navigation`. Pour les autres, Roadly indique la limite. Aucun partage supplémentaire de métadonnées vocales avec Gemini n’est activé.
+- `android.intent.action.VIEW` avec `geo:0,0?q=…` reste une recherche. Les actions `geo.action:` prises en charge sont `mute`, `unmute`, `follow_mode`, `exit_navigation`, `eta`, `query_destination`, `query_current_road`, `query_next_turn`, `distance_to_destination`, `distance_to_next_turn`, `time_to_destination`, `time_to_next_turn`, `show_traffic` et `hide_traffic`. Pour les autres, Roadly indique la limite. Aucun partage supplémentaire de métadonnées vocales avec Gemini n’est activé.
 
 ## Comparaison des parcours
 
@@ -116,3 +116,11 @@ Dans les réglages Android Auto, renseignez manuellement la version SYNC si vous
 Quand Android Auto transmet la phrase sous forme de demande de navigation à la session, Roadly reconnaît aussi « Quel est le retard », « Coupe le son », « Remets le son », « Évite les bouchons », « Parking à destination » et « Trouve-moi une station moins chère ». Les résultats de recherche sont à choisir sur l’écran central. Un parking remplace la destination, une station devient une étape si un trajet est en cours. Les prix de moins de sept jours sont triés pour le carburant du profil. La commande de détour indique le gain d’une offre déjà disponible, à confirmer sur l’écran.
 
 Un assistant peut répondre lui-même ou adresser une autre application. Aucun test logiciel ne prouve quel message le bouton physique enverra ni quelles informations le combiné affichera.
+
+## Essai ciblé 3.0.2 sur EcoSport 2018
+
+À l’arrêt, lancer Roadly en dernier dans Android Auto et demander « Navigue vers [adresse complète] ». Vérifier le journal des commandes sur le téléphone. Si rien n’arrive, refaire l’essai depuis le micro Android Auto puis depuis la recherche de Roadly. Comparer les trois résultats. Roadly ne peut ni capter directement le bouton Ford ni imposer le GPS choisi par Gemini. La session secondaire relaie les demandes NAVIGATE à la session principale active. Les commandes reçues hors session ne sont pas rejouées.
+
+Pendant le guidage, essayer « À quelle heure on arrive ? » ou « Quelle est la prochaine manœuvre ? ». Les réponses apparaissent sur l’écran central quand la demande est transmise. Les actions de trafic masquent ou rétablissent la coloration sur la carte, sans modifier le calcul. Le partage vocal natif du statut n’est pas activé sur Android Auto projeté.
+
+Tester ensuite le même trajet avec le profil Ford puis le profil flèche. Pour un départ ou une consigne rectiligne neutre de 120 m maximum, sans voie ni sortie signalée, ces modes peuvent anticiper une décision située à 250 m maximum, distance cumulée comprise. Les profils standard et minimal gardent la consigne d’origine. Un repli après refus d’image est indiqué au journal et réinitialisé au changement de profil. Relever séparément la commande reçue, le paquet transmis et la flèche réellement visible. Une transmission réussie ne confirme pas le dernier point.

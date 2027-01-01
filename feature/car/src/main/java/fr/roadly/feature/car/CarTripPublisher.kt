@@ -11,6 +11,7 @@ import androidx.car.app.navigation.model.Trip
 import fr.roadly.core.navigation.NavigationState
 import fr.roadly.core.navigation.CarDirections
 import java.util.TimeZone
+import fr.roadly.core.model.ManeuverType
 
 /** La session reste active même quand la carte de guidage est fermée. */
 internal class CarTripPublisher(
@@ -19,6 +20,7 @@ internal class CarTripPublisher(
     private val navigationManager: NavigationManager,
 ) {
     private var compact = false
+    private var requestedMode = -1
     private var needsStart = false
     private var sentTripKey: Any? = null
 
@@ -26,7 +28,13 @@ internal class CarTripPublisher(
 
     /** Résumé pour le combiné et les notifications de l’hôte. */
     fun update(g: NavigationState.Guiding, force: Boolean = false, simple: Boolean = false, legacy: Boolean = false, arrow: Boolean = false) {
-        val model = CarGuidanceMapper.map(g)
+        val mode = when { legacy -> 2; arrow -> 3; simple -> 1; else -> 0 }
+        if (mode != requestedMode) {
+            requestedMode = mode
+            compact = false
+            sentTripKey = null
+        }
+        val model = if (simple || arrow) fordDirection(g) else CarGuidanceMapper.map(g)
         // Même étape, mêmes textes, même minute d'arrivée : l'hôte a déjà ce résumé (l'état est émis à chaque position).
         val summary = CarGuidanceMapper.tripKey(g.route.id, g.progress.nextManeuverIndex, model, deps.guidance.destinationName)
         val minimalPacket = compact || simple || legacy || arrow
@@ -91,6 +99,7 @@ internal class CarTripPublisher(
                 // Refus de sérialisation des images ou des voies. Conserver le type, la rue et la distance.
                 if (minimalPacket && (!arrow || compact)) throw e
                 compact = true
+                deps.carScreen.fallback()
                 buildTrip(true).also(navigationManager::updateTrip)
             }
             if (!trip.isLoading && model != null) {
@@ -110,7 +119,10 @@ internal class CarTripPublisher(
             sentTripKey = null
             deps.carScreen.report(CarDirections.INTERRUPTED)
         } catch (e: androidx.car.app.HostException) {
-            compact = true
+            if (!compact && (!minimalPacket || arrow)) {
+                compact = true
+                deps.carScreen.fallback()
+            }
             needsStart = true
             sentTripKey = null
             deps.carScreen.report(CarDirections.INTERRUPTED)
@@ -120,6 +132,31 @@ internal class CarTripPublisher(
     private companion object {
         const val MIN_STEP_SPEED_MPS = 5.0
     }
+}
+
+/** SYNC à une seule flèche. Anticiper uniquement les tronçons neutres courts sans décision. */
+internal fun fordDirection(g: NavigationState.Guiding): CarGuidanceModel? {
+    val original = CarGuidanceMapper.map(g) ?: return null
+    if (g.gpsLost || g.rerouting || g.lanes.isNotEmpty() || g.junction?.phase?.visible == true) return original
+    val steps = g.route.maneuvers
+    var i = g.progress.nextManeuverIndex
+    var distance = original.distanceToCurrentM
+    while (i in 0 until steps.lastIndex && i - g.progress.nextManeuverIndex < 3) {
+        val leg = steps[i]
+        if (leg.type != ManeuverType.DEPART && leg.type != ManeuverType.CONTINUE) break
+        if (leg.lanes.isNotEmpty() || leg.exitNumber != null || leg.exitToward != null || leg.exitBranch != null ||
+            leg.sideOfStreet != null || leg.roundaboutExit != null || leg.lengthMeters !in 0.0..120.0 ||
+            kotlin.math.abs(leg.turnAngleDeg ?: 0.0) > 12.0) break
+        if (leg.type == ManeuverType.CONTINUE && (leg.streetName != steps.getOrNull(i - 1)?.streetName ||
+                leg.instruction.trim().trimEnd('.').lowercase() !in setOf("", "continuez", "continuez tout droit"))) break
+        distance += leg.lengthMeters
+        if (distance > 250 || distance > original.remainingDistanceM) return original
+        i++
+    }
+    if (i == g.progress.nextManeuverIndex || steps[i].type in setOf(ManeuverType.CONTINUE, ManeuverType.DEPART,
+            ManeuverType.OTHER, ManeuverType.ROUNDABOUT_EXIT)) return original
+    return original.copy(current = CarGuidanceMapper.step(steps[i], steps.getOrNull(i + 1)),
+        distanceToCurrentM = distance, next = null, junction = null)
 }
 
 /** [lanes] : voies à l'approche (étape courante seulement) — la bibliothèque exige les voies et leur image ensemble. */

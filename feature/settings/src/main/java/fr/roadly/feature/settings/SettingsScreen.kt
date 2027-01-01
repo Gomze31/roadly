@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.ColorLens
+import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.DirectionsBoat
 import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.filled.Subway
@@ -431,6 +432,9 @@ private fun SettingsPageContent(page: SettingsPage, state: SettingsUiState, vm: 
             AppearanceGroup(state.themeMode, onSelect = vm::setTheme)
             TintGroup(tint, onSelect = vm::setTint)
             SettingsGroup("Repère de navigation") {
+                ToggleRow("Relief à l’horizon", checked = vm.terrain.collectAsStateWithLifecycle(false).value,
+                    onCheckedChange = vm::enableTerrain, icon = androidx.compose.material.icons.Icons.Default.Landscape,
+                    subtitle = "Vue 3D en métropole et en Corse. Télécharge les reliefs auprès d’AWS qui reçoit votre IP et la zone approximative. Données Mapzen, EU-DEM Copernicus financé par l’Union européenne et USGS.")
                 ToggleRow("SUV en perspective", checked = vm.suvMarker.collectAsStateWithLifecycle(false).value,
                     onCheckedChange = vm::suv, icon = Icons.Default.ColorLens, divider = false,
                     subtitle = "Le feu orange représente le côté de la prochaine manœuvre. Les feux stop sont simulés à partir du GPS.")

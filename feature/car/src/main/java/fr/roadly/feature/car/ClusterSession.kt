@@ -20,7 +20,14 @@ internal class ClusterSession(private val deps: CarDependencies) : Session() {
         night.value = carContext.isDarkMode
     }
 
+    override fun onNewIntent(intent: Intent) {
+        if (intent.action == CarContext.ACTION_NAVIGATE || intent.action == "android.intent.action.NAVIGATE") {
+            intent.dataString?.let(deps.carScreen::fromCluster)
+        }
+    }
+
     override fun onCreateScreen(intent: Intent): Screen {
+        onNewIntent(intent)
         val renderer = CarMapRenderer(carContext, cluster = true, onClusterSurface = deps.carScreen::clusterChanged)
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(renderer)
         night.value = carContext.isDarkMode

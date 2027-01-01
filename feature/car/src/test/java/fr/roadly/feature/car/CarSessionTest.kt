@@ -173,6 +173,64 @@ class CarSessionTest {
         assertTrue(link.events.value.isEmpty())
     }
 
+    @Test fun secondaryNavigationIsRelayedOnceOnlyToActivePrimary() {
+        val w = world()
+        w.location.lastKnown = w.fixAtPoint(0)
+        w.results = listOf(w.address())
+        val cluster = ClusterSession(w.deps)
+        val command = navigate("geo:0,0?q=10+rue+de+la+Paix+Toulouse&entry=assistant")
+        cluster.onNewIntent(command)
+        val (main, controller) = w.session()
+        assertTrue(w.routeRequests.isEmpty())
+        cluster.onNewIntent(command)
+        w.idle()
+        assertEquals(1, w.routeRequests.size)
+        main.onNewIntent(command)
+        w.idle()
+        assertEquals(1, w.routeRequests.size)
+        w.moveTo(controller, Lifecycle.State.CREATED)
+        cluster.onNewIntent(navigate("geo:43.61,1.45"))
+        w.idle()
+        assertEquals(1, w.routeRequests.size)
+    }
+
+    @Test fun questionsFromWheelKeepTheActiveRoute() {
+        val w = world()
+        val (session, _) = w.session()
+        w.startGuidance()
+        val g = w.navigation.state.value as NavigationState.Guiding
+        for (action in listOf("distance_to_destination", "distance_to_next_turn", "time_to_next_turn",
+                "time_to_destination", "query_destination", "query_current_road", "query_next_turn", "eta")) {
+            session.onNewIntent(Intent(Intent.ACTION_VIEW, Uri.parse("geo.action:?act=$action")))
+            w.idle()
+            assertEquals(CarRequest.CONTROL, w.deps.carScreen.request.value)
+            assertNotNull(TripQuestions.answer(action, g, null))
+        }
+        session.onNewIntent(navigate("geo:0,0?q=Roadly,+quelle+est+la+prochaine+manœuvre&entry=assistant"))
+        w.idle()
+        assertEquals(CarRequest.CONTROL, w.deps.carScreen.request.value)
+        assertEquals("Position GPS indisponible", TripQuestions.answer("eta", g.copy(gpsLost = true), null))
+        assertEquals(1, w.nav.navigationStartedCount)
+        assertTrue(w.routeRequests.isEmpty())
+    }
+
+    @Test fun fordAnticipatesOnlyShortNeutralLegs() {
+        val w = world()
+        w.session()
+        w.startGuidance()
+        val g = w.navigation.state.value as NavigationState.Guiding
+        val steps = g.route.maneuvers
+        val short = steps.first().copy(lengthMeters = 35.0)
+        val state = g.copy(route = g.route.copy(maneuvers = listOf(short) + steps.drop(1)),
+            progress = g.progress.copy(nextManeuverIndex = 0, distanceToNextManeuverM = 5.0))
+        val next = requireNotNull(fordDirection(state))
+        assertEquals(steps[1].type, next.current.type)
+        assertEquals(40.0, next.distanceToCurrentM, 0.01)
+        val sign = state.copy(route = state.route.copy(maneuvers = listOf(short.copy(exitNumber = "7")) + steps.drop(1)))
+        assertEquals(steps.first().type, fordDirection(sign)?.current?.type)
+        assertEquals(steps.first().type, fordDirection(state.copy(gpsLost = true))?.current?.type)
+    }
+
     @Test fun fordCompactResendsOneLightweightStep() {
         val w = world()
         w.session()

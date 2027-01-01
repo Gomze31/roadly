@@ -72,14 +72,35 @@ internal class CarRoadView(context: Context, private val map: MapController) : V
     private val facet = Path().apply { moveTo(0f, -18f); lineTo(14f, 13f); lineTo(0f, 7f); close() }
     private var frame: RoadRibbon? = null
     private var painting: Job? = null
+    private val position = kotlinx.coroutines.flow.MutableStateFlow<GeoPoint?>(null)
+    private var terrain: fr.roadly.core.map.Terrain? = null
+    private var terrainJob: Job? = null
+    var terrainEnabled = false
+        set(value) {
+            field = value
+            refreshTerrain()
+        }
+
+    private fun refreshTerrain() {
+        terrainJob?.cancel()
+        terrain = null
+        invalidate()
+        if (terrainEnabled && isAttachedToWindow) {
+            terrainJob = CoroutineScope(Dispatchers.Main.immediate).launch {
+                fr.roadly.core.map.Terrain.observe(position).collect { terrain = it; invalidate() }
+            }
+        }
+    }
 
     fun update(next: RoadRibbon?) {
         frame = next
+        position.value = next?.takeUnless { it.tunnel }?.line?.firstOrNull()
         invalidate()
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        refreshTerrain()
         painting = CoroutineScope(Dispatchers.Main.immediate).launch {
             map.cameraTick.collect { if (frame != null) invalidate() }
         }
@@ -87,6 +108,8 @@ internal class CarRoadView(context: Context, private val map: MapController) : V
 
     override fun onDetachedFromWindow() {
         painting?.cancel()
+        terrainJob?.cancel()
+        terrain = null
         super.onDetachedFromWindow()
     }
 
@@ -94,6 +117,7 @@ internal class CarRoadView(context: Context, private val map: MapController) : V
         val road = frame ?: return
         val car = map.indicator() ?: return
         overlay.sky(canvas, width.toFloat(), height.toFloat(), road.line.firstOrNull(), road.wet, road.weather, road.tunnel)
+        if (!road.tunnel) terrain?.draw(canvas, map.cameraPosition(), position.value)
         overlay.guide(canvas, road.line, dp, road.wet, map::toScreen)
         drawRoad(canvas, car, road, map::toScreen)
     }

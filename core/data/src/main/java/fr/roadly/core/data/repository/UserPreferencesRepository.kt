@@ -163,6 +163,8 @@ interface UserPreferencesRepository {
     suspend fun setJunctionFocus(value: Boolean)
     fun drivePalette(car: Boolean): Flow<DrivePalette>
     suspend fun setDrivePalette(car: Boolean, value: DrivePalette)
+    val terrainEnabled: Flow<Boolean>
+    suspend fun setTerrainEnabled(value: Boolean)
     val map3dEnabled: Flow<Boolean>
     suspend fun setMap3dEnabled(value: Boolean)
     /** Vue 3D des carrefours (sorties, bifurcations, ronds-points) pendant le guidage. */
@@ -271,6 +273,9 @@ class DataStoreUserPreferencesRepository @Inject constructor(private val store: 
     override suspend fun setDrivePalette(car: Boolean, value: DrivePalette) {
         store.edit { it[paletteKey(car)] = value.name }
     }
+    private val kTerrain = booleanPreferencesKey("map.terrain.optIn")
+    override val terrainEnabled = store.data.map { it[kTerrain] == true }
+    override suspend fun setTerrainEnabled(value: Boolean) { store.edit { it[kTerrain] = value } }
     private val kMap3d = booleanPreferencesKey("map.3d")
     private val kJunction3d = booleanPreferencesKey("map.junction3d")
     private val kSimulateDrive = booleanPreferencesKey("test.simulateDrive")

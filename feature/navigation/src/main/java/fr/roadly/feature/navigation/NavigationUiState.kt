@@ -92,6 +92,8 @@ data class NavigationUiState(
     val dangerZones: List<fr.roadly.core.map.DangerZoneSpan> = emptyList(),
     /** Signalements communautaires devant soi (projetés sur le tracé), fournis par le ViewModel. */
     val communityAhead: List<ReportAheadUi> = emptyList(),
+    val weatherCode: Int? = null,
+    val tunnel: Boolean = false,
     val raining: Boolean? = null,
     val limitLoweredByRain: Boolean = false,
     val limitLoweredByLicence: Boolean = false,
@@ -266,6 +268,10 @@ internal fun buildUiState(s: NavigationState, muted: Boolean, following: Boolean
                 hazards = hazardsAhead(s.hazards, p.distanceAlongM),
                 activeZone = s.activeZone,
                 dangerZones = fr.roadly.core.map.DangerZoneSpans.from(s.hazards, p.distanceAlongM, s.radarActive?.key),
+                weatherCode = s.atmosphere?.code,
+                tunnel = s.profile?.takeIf { it.routeId == s.route.id }?.structures?.any {
+                    it.tunnel && s.progress.distanceAlongM >= it.start && s.progress.distanceAlongM < it.end
+                } == true,
                 raining = s.raining,
                 limitLoweredByRain = s.limitLoweredByRain,
                 limitLoweredByLicence = s.limitLoweredByLicence,
