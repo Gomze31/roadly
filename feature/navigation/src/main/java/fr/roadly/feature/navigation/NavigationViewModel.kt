@@ -326,6 +326,7 @@ class NavigationViewModel @Inject constructor(
     /** E2 : réglages lus par l'écran (caméra, ligne « puis », économie d'énergie), en `StateFlow` séparées : le `combine` de `uiState` n'est pas touché. */
     val zoomOffset: StateFlow<Int> = prefs.zoomOffset.stateIn(viewModelScope, SharingStarted.Eagerly, GuidanceDefaults.ZOOM_OFFSET)
     val pitchPreset: StateFlow<PitchPreset> = prefs.pitchPreset.stateIn(viewModelScope, SharingStarted.Eagerly, GuidanceDefaults.PITCH_PRESET)
+    val junctionFocus = prefs.junctionFocus.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val showNextManeuverPreview: StateFlow<Boolean> = prefs.showNextManeuverPreview.stateIn(viewModelScope, SharingStarted.Eagerly, GuidanceDefaults.SHOW_NEXT_MANEUVER)
     val powerSaveMode: StateFlow<PowerSaveMode> = prefs.powerSaveMode.stateIn(viewModelScope, SharingStarted.Eagerly, GuidanceDefaults.POWER_SAVE)
 

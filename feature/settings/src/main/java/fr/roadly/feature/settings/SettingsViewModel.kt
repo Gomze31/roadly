@@ -156,6 +156,8 @@ class SettingsViewModel @Inject constructor(
     }
     fun setPitchPreset(value: PitchPreset) { viewModelScope.launch { prefs.setPitchPreset(value) } }
     fun setAutoRotate(value: Boolean) { viewModelScope.launch { prefs.setAutoRotate(value) } }
+    val junctionFocus = prefs.junctionFocus
+    fun setJunctionFocus(value: Boolean) { viewModelScope.launch { prefs.setJunctionFocus(value) } }
     fun setShowNextManeuverPreview(value: Boolean) { viewModelScope.launch { prefs.setShowNextManeuverPreview(value) } }
     fun setPowerSaveMode(value: PowerSaveMode) { viewModelScope.launch { prefs.setPowerSaveMode(value) } }
 

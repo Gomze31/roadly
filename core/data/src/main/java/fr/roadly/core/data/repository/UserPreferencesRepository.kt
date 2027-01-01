@@ -24,12 +24,16 @@ enum class DrivePalette(val label: String, val day: String, val night: String, v
     DEFAULT("Roadly", "#0058CA", "#55F2CE", "#073654", "#203552"),
     MIDNIGHT("Midnight", "#0744CD", "#41CFFF", "#031840", "#101E38"),
     ARCTIC("Arctic", "#006E96", "#CBF4FF", "#123554", "#334963"),
+    SOLAR("Solar", "#A63800", "#FFB352", "#532613", "#473023"),
+    TITANIUM("Titanium", "#334DA0", "#BDD8FF", "#142748", "#283647"),
     AURORA("Aurora", "#007354", "#66FFC2", "#073F40", "#173842"),
     CARBON("Carbon", "#B53F00", "#FFAA57", "#382317", "#31333B");
     val vehicleColor: Int get() = when (this) {
         DEFAULT -> 0xff2289ea
         MIDNIGHT -> 0xff435dbf
         ARCTIC -> 0xffc7e4f6
+        SOLAR -> 0xffe8740a
+        TITANIUM -> 0xff7188ae
         AURORA -> 0xff0ca88b
         CARBON -> 0xffe56922
     }.toInt()
@@ -154,6 +158,8 @@ interface UserPreferencesRepository {
     suspend fun setGarage(value: Garage)
     val suvMarker: Flow<Boolean>
     suspend fun setSuvMarker(value: Boolean)
+    val junctionFocus: Flow<Boolean>
+    suspend fun setJunctionFocus(value: Boolean)
     fun drivePalette(car: Boolean): Flow<DrivePalette>
     suspend fun setDrivePalette(car: Boolean, value: DrivePalette)
     val map3dEnabled: Flow<Boolean>
@@ -265,6 +271,9 @@ class DataStoreUserPreferencesRepository @Inject constructor(private val store: 
     private val kZoomOffset = intPreferencesKey("map.zoom.offset")
     private val kPitch = stringPreferencesKey("map.pitch")
     private val kAutoRotate = booleanPreferencesKey("map.auto.rotate")
+    private val kFocus = booleanPreferencesKey("guidance.junction.focus")
+    override val junctionFocus: Flow<Boolean> = store.data.map { it[kFocus] ?: false }
+    override suspend fun setJunctionFocus(value: Boolean) { store.edit { it[kFocus] = value } }
     private val kThenPreview = booleanPreferencesKey("guidance.then.preview")
     private val kPowerSave = stringPreferencesKey("power.save.mode")
     private val kLastLat = doublePreferencesKey("guidance.last.lat")

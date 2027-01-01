@@ -270,7 +270,13 @@ private fun NavigationContent(
         val reportMessage by vm.reportMessage.collectAsStateWithLifecycle()
         val showThen by vm.showNextManeuverPreview.collectAsStateWithLifecycle()
         // E2 : la ligne « puis … » suit le réglage, pour les deux overlays (un seul point, `BannerStack` inchangé).
-        val full = state.copy(communityAhead = reportsAhead).withNextManeuverPreview(showThen)
+        val focus by vm.junctionFocus.collectAsStateWithLifecycle()
+        val concentrate = focus && state.approach != null
+        val full = state.copy(
+            communityAhead = reportsAhead,
+            situation = if (concentrate) state.situation.copy(density = fr.roadly.core.navigation.GuidanceDensity.REINFORCED)
+                else state.situation,
+        ).withNextManeuverPreview(showThen && !concentrate)
         // Vue 3D de carrefour : scène préparée dès l'étape PREPARE, panneau montré à partir de REVEAL (sous le bandeau en portrait).
         val garage by vm.garage.collectAsStateWithLifecycle(fr.roadly.core.model.Garage())
         val suv by vm.suvMarker.collectAsStateWithLifecycle()

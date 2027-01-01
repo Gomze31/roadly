@@ -95,6 +95,8 @@ class FakeUserPreferencesRepository : UserPreferencesRepository {
     override suspend fun setGarage(value: Garage) { garage.value = value }
     override val suvMarker = MutableStateFlow(false)
     override suspend fun setSuvMarker(value: Boolean) { suvMarker.value = value }
+    override val junctionFocus = MutableStateFlow(false)
+    override suspend fun setJunctionFocus(value: Boolean) { junctionFocus.value = value }
     private val palettes = List(2) { MutableStateFlow(DrivePalette.DEFAULT) }
     override fun drivePalette(car: Boolean) = palettes[if (car) 1 else 0]
     override suspend fun setDrivePalette(car: Boolean, value: DrivePalette) { drivePalette(car).value = value }
