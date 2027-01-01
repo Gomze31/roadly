@@ -11,6 +11,7 @@ import javax.inject.Qualifier
 interface GeocodingProvider {
     /** Identifiant stable du fournisseur, repris dans `Place.source`. */
     val id: String
+    suspend fun offline(query: String, near: GeoPoint?, limit: Int = 10): List<Place> = emptyList()
 
     /** Recherche des lieux ; `near` sert de biais de proximité quand le fournisseur le supporte. */
     suspend fun search(query: String, near: GeoPoint?, limit: Int = 10): Outcome<List<Place>>

@@ -184,7 +184,11 @@ class SearchViewModel @Inject constructor(
     private fun searchFlow(q: String) = flow {
         if (q.length < 2) { emit(SearchResults.Idle); return@flow }
         // Hors ligne : aucun appel réseau, on remonte directement l'erreur réseau.
-        if (!online.value) { emit(SearchResults.Error(AppError.Network)); return@flow }
+        if (!online.value) {
+            val hits = geocoder.offline(q, location.lastKnown?.point)
+            emit(if (hits.isEmpty()) SearchResults.Error(AppError.Network) else SearchResults.Content(hits))
+            return@flow
+        }
         emit(SearchResults.Loading)
         when (val r = geocoder.search(q, location.lastKnown?.point)) {
             is Outcome.Success -> emit(SearchResults.Content(r.value))

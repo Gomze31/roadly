@@ -57,14 +57,28 @@ object RoadNetwork {
         lock.withLock { check(segment(context, area).delete()) }
     }
 
+    private val transfers = Mutex()
     suspend fun download(context: Context, area: String, progress: (Int) -> Unit) = withContext(Dispatchers.IO) {
+        check(transfers.tryLock())
+        try { transfer(context, area, progress) } finally { transfers.unlock() }
+    }
+
+    private suspend fun transfer(context: Context, area: String, progress: (Int) -> Unit) = withContext(Dispatchers.IO) {
         val file = segment(context, area)
         file.parentFile!!.mkdirs()
         val tmp = File.createTempFile("rd5-", ".part", file.parentFile)
         try {
-            val request = Request.Builder().url("https://brouter.de/brouter/segments4/$area.rd5").build()
+            val request = Request.Builder().url("https://brouter.de/brouter/segments4/$area.rd5").apply {
+                if (file.isFile && file.lastModified() > 0) {
+                    val stamp = java.time.Instant.ofEpochMilli(file.lastModified()).atZone(java.time.ZoneOffset.UTC)
+                    header("If-Modified-Since", java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME.format(stamp))
+                }
+            }.build()
+            var modified = 0L
             client.newCall(request).execute().use { reply ->
+                if (reply.code == 304 && file.isFile) return@withContext
                 check(reply.code == 200)
+                modified = reply.headers.getDate("Last-Modified")?.time ?: 0L
                 val body = requireNotNull(reply.body)
                 val total = body.contentLength()
                 check(total in 200L..1_500_000_000L && file.parentFile!!.usableSpace > total + 100_000_000)
@@ -88,6 +102,7 @@ object RoadNetwork {
                 }
             }
             PhysicalFile.checkFileIntegrity(tmp)
+            tmp.setLastModified(modified)
             ensureActive()
             lock.withLock { Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING) }
         } finally { tmp.delete() }

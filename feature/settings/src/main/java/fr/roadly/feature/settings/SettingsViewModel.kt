@@ -97,6 +97,7 @@ class SettingsViewModel @Inject constructor(
     private val vigilanceRepo: VigilanceRepository,
     private val communityConfig: CommunityConfigRepository,
     val carScreen: fr.roadly.core.navigation.CarScreenPresence,
+    internal val addresses: fr.roadly.core.data.OfflineAddresses? = null,
     internal val familyRepo: fr.roadly.core.data.community.CommunityRepository? = null,
 ) : ViewModel() {
     /** Réglages → Communauté : URL et clé du projet Supabase de l'exploitant. */

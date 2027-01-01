@@ -108,6 +108,7 @@ class NavigationSession @Inject constructor(
     private val traffic: fr.roadly.core.data.traffic.TrafficSource? = null,
     private val offline: OfflineGuidance? = null,
     private val trips: fr.roadly.core.data.repository.TripRepository? = null,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val roadContext: android.content.Context? = null,
 ) {
     /** NAV-6 : réglages lus pendant la course ; une lecture en échec rend la dernière valeur connue au lieu d'arrêter le guidage. */
     private val prefs = GuidancePreferences(userPrefs)
@@ -1159,7 +1160,11 @@ class NavigationSession @Inject constructor(
             runScope.launch {
                 val result = try {
                     withTimeout(GuidanceConstants.REROUTE_TIMEOUT_MS) {
-                        routing.route(
+                        if (route.providerId == "brouter" && roadContext != null && !routePreferences.any &&
+                            scooter == null && vehicle?.type?.isHeavy != true && rerouteWaypoints().isEmpty()) {
+                            val local = fr.roadly.core.map.RoadNetwork.route(roadContext, fix.point, destination)
+                            if (local == null) Outcome.Failure(AppError.NoResult) else Outcome.Success(listOf(local))
+                        } else routing.route(
                             RouteRequest(
                                 origin = fix.point, destination = destination, costing = costing,
                                 preferences = routePreferences, originHeadingDeg = heading, vehicle = vehicle,

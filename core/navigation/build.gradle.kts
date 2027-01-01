@@ -20,6 +20,7 @@ dependencies {
     api(project(":core:data"))
     api(project(":core:location"))
     api(project(":core:routing"))
+    implementation(project(":core:map"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.car.app)
     implementation(libs.coroutines.android)
