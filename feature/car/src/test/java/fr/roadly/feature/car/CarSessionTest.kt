@@ -88,6 +88,23 @@ class CarSessionTest {
         assertEquals(1, w.nav.navigationStartedCount)
     }
 
+    @Test fun minimalClusterOnlySendsOneStepAndHistoryIsBounded() {
+        val w = world()
+        w.session()
+        w.startGuidance()
+        kotlinx.coroutines.runBlocking { w.prefs.setClusterProfile(2) }
+        w.idle()
+        val trip = w.nav.tripsSent.last()
+        assertTrue(trip.destinations.isEmpty())
+        assertNull(trip.steps.single().road)
+        assertNotNull(trip.steps.single().maneuver)
+        val link = w.deps.carScreen
+        repeat(50) { link.commandFromPhone(false) }
+        assertEquals(32, link.events.value.size)
+        link.clearHistory()
+        assertTrue(link.events.value.isEmpty())
+    }
+
     @Test fun fordCompactResendsOneLightweightStep() {
         val w = world()
         w.session()

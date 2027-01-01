@@ -48,9 +48,22 @@ class CarScreenPresence @Inject constructor() {
         return true
     }
 
+    private val _events = MutableStateFlow<List<String>>(emptyList())
+    val events = _events.asStateFlow()
+    private fun record(text: String) {
+        val time = java.time.LocalTime.now().withNano(0)
+        _events.value = (_events.value + "$time  $text").takeLast(32)
+    }
+    fun clearHistory() { _events.value = emptyList(); received(CarRequest.NONE) }
+    fun diagnostic() = (listOf("Roadly · Android Auto", "Envois ${sent.value} · interruptions ${interruptions.value}") +
+        events.value + "Affichage Ford à confirmer visuellement.").joinToString("\n")
+
     private val _phoneCommand = MutableStateFlow(false)
     val phoneCommand = _phoneCommand.asStateFlow()
-    fun commandFromPhone(value: Boolean) { _phoneCommand.value = value }
+    fun commandFromPhone(value: Boolean) {
+        _phoneCommand.value = value
+        record(if (value) "Commande via le téléphone" else "Commande via Android Auto")
+    }
 
     private val _cluster = MutableStateFlow(0)
     val cluster = _cluster.asStateFlow()
@@ -63,6 +76,19 @@ class CarScreenPresence @Inject constructor() {
     val request = _request.asStateFlow()
     fun received(value: CarRequest) {
         if (value == CarRequest.NONE) _phoneCommand.value = false
+        if (value != CarRequest.NONE) record(when (value) {
+            CarRequest.RESOLVING -> "Résolution de la destination"
+            CarRequest.LOCATING -> "Attente du GPS"
+            CarRequest.ROUTING -> "Lieu identifié · calcul du trajet"
+            CarRequest.STARTED -> "Guidage lancé"
+            CarRequest.ADDED -> "Étape ajoutée"
+            CarRequest.PREVIEW -> "Aperçu du trajet"
+            CarRequest.CHOOSE -> "Sélection nécessaire"
+            CarRequest.SEARCH -> "Recherche simple"
+            CarRequest.CONTROL -> "Commande du guidage"
+            CarRequest.UNSUPPORTED -> "Demande non prise en charge"
+            else -> "Échec de la demande"
+        })
         _request.value = value
     }
 
@@ -80,7 +106,7 @@ class CarScreenPresence @Inject constructor() {
     private val _packet = MutableStateFlow<String?>(null)
     val packet = _packet.asStateFlow()
     fun packetSent(description: String) { _packet.value = description }
-    fun resendDirections() { if (active.value) resend?.invoke() }
+    fun resendDirections() { if (active.value) { record("Renvoi manuel"); resend?.invoke() } }
     fun ownsSession(id: Long) = id == generation && revoke != null
 
     fun closeSession(id: Long) {
@@ -91,6 +117,7 @@ class CarScreenPresence @Inject constructor() {
 
     fun startSession(onReplaced: () -> Unit = {}, onResend: () -> Unit = {}): Long {
         generation++
+        record("Nouvelle session")
         revoke?.invoke()
         revoke = onReplaced
         resend = onResend
@@ -105,6 +132,12 @@ class CarScreenPresence @Inject constructor() {
     fun report(value: CarDirections) {
         if (value == CarDirections.SENT) _sent.value++
         if (value == CarDirections.INTERRUPTED) _interruptions.value++
+        if (_directions.value != value) record(when (value) {
+            CarDirections.INTERRUPTED -> "Transmission interrompue"
+            CarDirections.SENT -> "Direction transmise à Android Auto"
+            CarDirections.WAITING -> "En attente de la manœuvre"
+            CarDirections.IDLE -> "Guidage terminé"
+        })
         _directions.value = value
     }
 

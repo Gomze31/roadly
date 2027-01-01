@@ -440,9 +440,19 @@ private fun SettingsPageContent(page: SettingsPage, state: SettingsUiState, vm: 
         SettingsPage.ANDROID_AUTO -> {
             AndroidAutoGroup(vm.carScreen)
             SettingsGroup("Ford EcoSport · SYNC") {
-                ToggleRow("Indications simplifiées", checked = vm.fordCompact.collectAsStateWithLifecycle(false).value,
-                    onCheckedChange = vm::ford, icon = Icons.Default.Speed, divider = false,
-                    subtitle = "Pour essayer le combiné à l’arrêt. Envoie une seule manœuvre sans image ni voies, avec la distance et la rue. L’écran central conserve sa carte.")
+                val ford by vm.fordCompact.collectAsStateWithLifecycle(false)
+                val legacy by vm.minimalCluster.collectAsStateWithLifecycle(false)
+                val selected = if (legacy) 2 else if (ford) 1 else 0
+                val profiles = listOf("Standard" to "Deux manœuvres, images et voies disponibles.",
+                    "Ford SYNC 3" to "Une manœuvre, la rue et la distance en mètres.",
+                    "Minimal" to "Une seule indication sans image, voie ou destination.")
+                ListRow("Calibrer à l’arrêt", subtitle = "Démarrez un guidage. Essayez les profils dans cet ordre. Gardez celui qui affiche la flèche et la distance au combiné. Le choix reste enregistré.", subtitleLines = 6, chevron = false)
+                profiles.forEachIndexed { index, item ->
+                    ListRow(item.first, subtitle = item.second, subtitleLines = 3, chevron = false,
+                        onClick = { vm.profile(index) }, trailing = {
+                            androidx.compose.material3.RadioButton(selected == index, onClick = null)
+                        })
+                }
             }
             PalettePicker(vm, true)
             ObdPanel()

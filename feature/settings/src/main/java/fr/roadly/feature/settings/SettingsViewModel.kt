@@ -219,7 +219,8 @@ class SettingsViewModel @Inject constructor(
 
     val fordCompact = prefs.fordCompact
     val suvMarker = prefs.suvMarker
-    fun ford(value: Boolean) { viewModelScope.launch { prefs.setFordCompact(value) } }
+    val minimalCluster = prefs.minimalCluster
+    fun profile(index: Int) { viewModelScope.launch { prefs.setClusterProfile(index) } }
     fun suv(value: Boolean) { viewModelScope.launch { prefs.setSuvMarker(value) } }
     val phonePalette = prefs.drivePalette(false)
     val carPalette = prefs.drivePalette(true)

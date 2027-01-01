@@ -83,6 +83,11 @@ class FakeUserPreferencesRepository : UserPreferencesRepository {
     val stationsOnMap = kotlinx.coroutines.flow.MutableStateFlow(false)
     override val mapStations: kotlinx.coroutines.flow.Flow<Boolean> = stationsOnMap
     override suspend fun setMapStations(value: Boolean) { stationsOnMap.value = value }
+    override val minimalCluster = MutableStateFlow(false)
+    override suspend fun setClusterProfile(profile: Int) {
+        minimalCluster.value = profile == 2
+        fordCompact.value = profile == 1
+    }
     override val fordCompact = MutableStateFlow(false)
     override suspend fun setFordCompact(value: Boolean) { fordCompact.value = value }
     override val suvMarker = MutableStateFlow(false)

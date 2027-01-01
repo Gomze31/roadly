@@ -155,7 +155,18 @@ internal fun AndroidAutoGroup(carScreen: CarScreenPresence) {
         )
     }
     val viaPhone by carScreen.phoneCommand.collectAsStateWithLifecycle()
-    SteeringWheelDiagnostic(request, viaPhone) { carScreen.received(CarRequest.NONE) }
+    SteeringWheelDiagnostic(request, viaPhone) { carScreen.clearHistory() }
+    val log by carScreen.events.collectAsStateWithLifecycle()
+    if (log.isNotEmpty()) SettingsGroup("Historique du guidage") {
+        ListRow("Dernières étapes", subtitle = log.takeLast(7).joinToString("\n"), subtitleLines = 15, chevron = false)
+        ListRow("Partager le diagnostic", subtitle = "32 événements au maximum, sans adresse ni coordonnées.",
+            subtitleLines = 3, onClick = {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, carScreen.diagnostic())
+                try { context.startActivity(Intent.createChooser(send, "Diagnostic Android Auto")) }
+                catch (_: ActivityNotFoundException) { android.widget.Toast.makeText(context, "Partage indisponible", android.widget.Toast.LENGTH_SHORT).show() }
+            })
+        ListRow("Effacer le journal", onClick = carScreen::clearHistory, chevron = false)
+    }
     SettingsGroup("Android Auto") {
         AndroidAutoReadiness.checks(facts).forEach { check ->
             ListRow(

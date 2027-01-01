@@ -145,6 +145,8 @@ interface UserPreferencesRepository {
     val probationaryLicence: Flow<Boolean> get() = kotlinx.coroutines.flow.flowOf(false)
     suspend fun setProbationaryLicence(value: Boolean) = Unit
     /** E2 « Bâtiments 3D » (ex-« Carte 3D en guidage ») : bâtiments extrudés en vue 3D. */
+    val minimalCluster: Flow<Boolean>
+    suspend fun setClusterProfile(profile: Int)
     val fordCompact: Flow<Boolean>
     suspend fun setFordCompact(value: Boolean)
     val suvMarker: Flow<Boolean>
@@ -230,8 +232,14 @@ class DataStoreUserPreferencesRepository @Inject constructor(private val store: 
     private val kPreferShortest = booleanPreferencesKey("route.prefer.shortest")
     private val kFord = booleanPreferencesKey("car.fordCompact")
     private val kSuv = booleanPreferencesKey("map.suvMarker")
+    private val kMinimal = booleanPreferencesKey("car.cluster.minimal")
+    override val minimalCluster = store.data.map { it[kMinimal] == true }
+    override suspend fun setClusterProfile(profile: Int) {
+        require(profile in 0..2)
+        store.edit { it[kFord] = profile == 1; it[kMinimal] = profile == 2 }
+    }
     override val fordCompact = store.data.map { it[kFord] == true }
-    override suspend fun setFordCompact(value: Boolean) { store.edit { it[kFord] = value } }
+    override suspend fun setFordCompact(value: Boolean) = setClusterProfile(if (value) 1 else 0)
     override val suvMarker = store.data.map { it[kSuv] == true }
     override suspend fun setSuvMarker(value: Boolean) { store.edit { it[kSuv] = value } }
     private fun paletteKey(car: Boolean) = stringPreferencesKey(if (car) "map.car.palette" else "map.phone.palette")
