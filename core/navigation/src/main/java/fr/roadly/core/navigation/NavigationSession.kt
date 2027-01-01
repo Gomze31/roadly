@@ -1115,7 +1115,7 @@ class NavigationSession @Inject constructor(
                     val avoid = baseline.avoidAtM ?: return@launch
                     if (tracker.pointAt(avoid).distanceTo(point) > 80) return@launch
                     val extra = projected.remainingDistanceM - current.remainingDistanceM
-                    val euros = vehicle?.let { extra / 100000 * it.consumptionPer100 * it.fuelPriceEur } ?: 0.0
+                    val euros = vehicle?.let { extra / 100000 * it.consumptionPer100 * (it.fuelPriceEur ?: 0.0) } ?: 0.0
                     fun difficult(r: Route, start: Int) = r.maneuvers.drop(start.coerceAtLeast(0)).count {
                         it.type.name.startsWith("SHARP_") || it.type.name.startsWith("UTURN_")
                     }

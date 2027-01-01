@@ -456,7 +456,7 @@ private fun SettingsPageContent(page: SettingsPage, state: SettingsUiState, vm: 
                 }
             }
             PalettePicker(vm, true)
-            ObdPanel()
+            ObdPanel(state.vehicle)
         }
         SettingsPage.UPDATES -> UpdatesGroup(updatesVm)
         SettingsPage.DATA -> {
