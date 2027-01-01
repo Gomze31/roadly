@@ -34,6 +34,7 @@ internal class CarRoutePreviewScreen(
     private val deps: CarDependencies,
     private val renderer: CarMapRenderer,
     private val place: Place,
+    private val avoid: String = "",
 ) : Screen(carContext) {
     private var options: List<RouteOption>? = null
     private var error: AppError? = null
@@ -54,6 +55,11 @@ internal class CarRoutePreviewScreen(
         load()
     }
 
+    private suspend fun preferences() = deps.prefs.routePreferences.first().let { p ->
+        p.copy(avoidTolls = p.avoidTolls || 't' in avoid,
+            avoidHighways = p.avoidHighways || 'h' in avoid, avoidFerries = p.avoidFerries || 'f' in avoid)
+    }
+
     private fun load() {
         options = null
         error = null
@@ -66,7 +72,7 @@ internal class CarRoutePreviewScreen(
                 invalidate()
                 return@launch
             }
-            val prefs = deps.prefs.routePreferences.first()
+            val prefs = preferences()
             val vehicle = deps.vehicles.profile.first()
             when (val r = deps.alternatives(origin, place.point, vehicle, deps.clock.nowMs(), prefs)) {
                 is Outcome.Success -> options = r.value.takeIf { it.isNotEmpty() } ?: run { error = AppError.NoResult; null }
@@ -192,7 +198,7 @@ internal class CarRoutePreviewScreen(
     /** La session pousse l'écran de guidage dès que l'état passe en guidage. */
     private fun start(option: RouteOption) {
         lifecycleScope.launch {
-            val prefs = deps.prefs.routePreferences.first()
+            val prefs = preferences()
             val vehicle = deps.vehicles.profile.first()
             deps.guidance.start(option, prefs, vehicle, emptyList(), place.name)
         }

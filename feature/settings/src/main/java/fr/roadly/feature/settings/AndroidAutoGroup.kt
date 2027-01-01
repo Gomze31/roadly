@@ -86,6 +86,7 @@ internal object AndroidAutoProbe {
 internal fun AndroidAutoGroup(carScreen: CarScreenPresence) {
     val visible by carScreen.active.collectAsStateWithLifecycle()
     val cluster by carScreen.cluster.collectAsStateWithLifecycle()
+    val packet by carScreen.packet.collectAsStateWithLifecycle()
     val sent by carScreen.sent.collectAsStateWithLifecycle()
     val interruptions by carScreen.interruptions.collectAsStateWithLifecycle()
     val directions by carScreen.directions.collectAsStateWithLifecycle()
@@ -128,6 +129,11 @@ internal fun AndroidAutoGroup(carScreen: CarScreenPresence) {
             },
             chevron = false,
             divider = sent > 0 || interruptions > 0,
+        )
+        if (visible && directions != CarDirections.IDLE) ListRow(
+            "Renvoyer la manœuvre",
+            subtitle = "À l’arrêt, vérifiez le combiné après l’envoi. " + (packet ?: "En attente de la première direction."),
+            subtitleLines = 5, chevron = false, onClick = carScreen::resendDirections,
         )
         if (sent > 0 || interruptions > 0) ListRow(
             "Dernière session Android Auto",
@@ -197,6 +203,7 @@ internal fun SteeringWheelDiagnostic(request: CarRequest, viaPhone: Boolean = fa
                 CarRequest.RESOLVING -> "Commande reçue. Recherche de l’adresse…"
                 CarRequest.LOCATING -> "Commande reçue. En attente de la position GPS…"
                 CarRequest.ROUTING -> "Commande reçue. Calcul du trajet…"
+                CarRequest.PREVIEW -> "Aperçu demandé. Choisissez un trajet dans la voiture pour partir."
                 CarRequest.CHOOSE -> "Confirmez le lieu sur l’écran de la voiture."
                 CarRequest.SEARCH -> "Recherche reçue. Pour démarrer le guidage, dites « Navigue vers »."
                 CarRequest.STARTED -> "Dernière commande reçue. Guidage lancé."
