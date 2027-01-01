@@ -1,5 +1,6 @@
 package fr.roadly.core.data.testing
 
+import fr.roadly.core.model.Garage
 import fr.roadly.core.data.repository.DrivePalette
 import fr.roadly.core.data.repository.GuidanceDefaults
 import fr.roadly.core.data.repository.LastGuidance
@@ -90,6 +91,8 @@ class FakeUserPreferencesRepository : UserPreferencesRepository {
     }
     override val fordCompact = MutableStateFlow(false)
     override suspend fun setFordCompact(value: Boolean) { fordCompact.value = value }
+    override val garage = MutableStateFlow(Garage())
+    override suspend fun setGarage(value: Garage) { garage.value = value }
     override val suvMarker = MutableStateFlow(false)
     override suspend fun setSuvMarker(value: Boolean) { suvMarker.value = value }
     private val palettes = List(2) { MutableStateFlow(DrivePalette.DEFAULT) }

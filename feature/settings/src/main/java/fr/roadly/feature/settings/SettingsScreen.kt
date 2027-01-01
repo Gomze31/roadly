@@ -433,7 +433,8 @@ private fun SettingsPageContent(page: SettingsPage, state: SettingsUiState, vm: 
             SettingsGroup("Repère de navigation") {
                 ToggleRow("SUV en perspective", checked = vm.suvMarker.collectAsStateWithLifecycle(false).value,
                     onCheckedChange = vm::suv, icon = Icons.Default.ColorLens, divider = false,
-                    subtitle = "La couleur suit la palette du tracé. Le feu orange indique le côté de la prochaine manœuvre.")
+                    subtitle = "Le feu orange représente le côté de la prochaine manœuvre. Les feux stop sont simulés à partir du GPS.")
+                if (vm.suvMarker.collectAsStateWithLifecycle(false).value) GarageEditor(vm)
             }
             PalettePicker(vm, false)
         }

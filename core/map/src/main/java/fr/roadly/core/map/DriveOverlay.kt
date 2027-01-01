@@ -1,5 +1,6 @@
 package fr.roadly.core.map
 
+import fr.roadly.core.model.Garage
 import android.graphics.Canvas
 import android.graphics.Path
 import android.graphics.Color
@@ -93,13 +94,28 @@ class DriveOverlay {
 
     private var shade = .5f
     private val polygon = Path()
+    private var previousSpeed: Double? = null
+    private var lastSpeedTime = 0L
+    private var brakeUntil = 0L
+    private val lettering = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.BLACK; textSize = 1.3f; textAlign = Paint.Align.CENTER
+    }
     private val px = FloatArray(24)
     private val py = FloatArray(24)
 
     /** Projection perspective des sections du SUV, dans le repère du véhicule. */
     fun suv(canvas: Canvas, x: Float, y: Float, degrees: Float, scale: Float,
         tilt: Double = 48.0, paint: Int = 0xff2289ea.toInt(), travel: Double = 0.0,
-        side: Int = 0, wet: Boolean = false) {
+        side: Int = 0, wet: Boolean = false, garage: Garage = Garage(), speed: Double? = null) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val delta = now - lastSpeedTime
+        if (speed != null && delta >= 600L) {
+            val old = previousSpeed
+            if (old != null && delta <= 2500 && old - speed >= 5 * delta / 1000.0) brakeUntil = now + 1100L
+            previousSpeed = speed
+            lastSpeedTime = now
+        }
+        val brake = speed != null && now < brakeUntil
         canvas.save()
         canvas.translate(x, y)
         canvas.scale(scale, scale)
@@ -125,7 +141,7 @@ class DriveOverlay {
         }
         fun lit(f: Float) = Color.rgb((Color.red(paint)*f).toInt().coerceAtMost(255),
             (Color.green(paint)*f).toInt().coerceAtMost(255), (Color.blue(paint)*f).toInt().coerceAtMost(255))
-        val glass = 0xff092544.toInt()
+        val glass = if (garage.tinted) 0xff092544.toInt() else 0xff74a1bd.toInt()
         for (i in 0..4) {
             val j = i*4
             face(j, j+4, j+5, j+1, if (i in 1..3) glass else lit(.72f))
@@ -153,7 +169,7 @@ class DriveOverlay {
             val j = if (i == -1) 9 else 10
             brush.color = 0xffdfedfa.toInt()
             brush.strokeWidth = 1.15f
-            canvas.drawLine(px[j], py[j], px[j+4], py[j+4], brush)
+            if (garage.rails) canvas.drawLine(px[j], py[j], px[j+4], py[j+4], brush)
             val lateral = 9.6f * i
             brush.color = glass
             canvas.drawRoundRect(lateral-1.6f,py[6],lateral+1.6f,py[6]+3f,1f,1f,brush)
@@ -161,15 +177,19 @@ class DriveOverlay {
                 val hubY = py[20] - 1f
                 val hubX = 9f*i
                 canvas.drawOval(hubX-1.6f,hubY-3f,hubX+1.6f,hubY+2f,brush)
-                brush.color = 0xff9cbbd4.toInt()
+                brush.color = if (garage.darkRims) 0xff45526b.toInt() else 0xff9cbbd4.toInt()
                 canvas.drawLine(hubX,hubY,hubX+cos(wheelPhase),hubY+sin(wheelPhase)*1.6f,brush)
             }
-            brush.color = if (side == i) 0xffffb320.toInt() else 0xffff425d.toInt()
+            brush.color = if (side == i) 0xffffb320.toInt() else if (brake) 0xffff4358.toInt() else 0xffb9253e.toInt()
             val tail = 6.7f * i
             canvas.drawRoundRect(tail-2.7f,py[21],tail+2.7f,py[21]+2.4f,1f,1f,brush)
         }
         brush.color = Color.WHITE
         canvas.drawRoundRect(-3f,py[21]+1f,3f,py[21]+2.6f,.5f,.5f,brush)
+        if (garage.plate.isNotBlank() && si > .25f) {
+            canvas.drawRoundRect(-4f,py[21]+.7f,4f,py[21]+2.9f,.4f,.4f,brush)
+            canvas.drawText(garage.plate,0f,py[21]+2.2f,lettering)
+        }
         canvas.restore()
     }
 

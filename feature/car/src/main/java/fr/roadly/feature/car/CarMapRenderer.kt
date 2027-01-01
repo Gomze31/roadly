@@ -1,5 +1,6 @@
 package fr.roadly.feature.car
 
+import fr.roadly.core.model.Garage
 import fr.roadly.core.data.repository.DrivePalette
 import android.graphics.Point
 import android.graphics.Rect
@@ -45,6 +46,12 @@ internal class CarMapRenderer(
     private var host: SurfaceMapHost? = null
     private var road: CarRoadView? = null
     private var ribbon: RoadRibbon? = null
+    private var garageStyle = Garage()
+    fun setGarage(value: Garage) {
+        garageStyle = value
+        road?.garage = value
+        road?.invalidate()
+    }
     private var suv = false
     fun setSuv(enabled: Boolean) {
         suv = enabled
@@ -258,6 +265,7 @@ internal class CarMapRenderer(
             visible?.let(h::setVisibleArea)
         } else {
             val indicator = CarRoadView(h.overlay.context, h.controller)
+            indicator.garage = garageStyle
             indicator.suv = suv
             indicator.bodyColor = palette.vehicleColor
             road = indicator

@@ -1,5 +1,6 @@
 package fr.roadly.core.data.repository
 
+import fr.roadly.core.model.Garage
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -149,6 +150,8 @@ interface UserPreferencesRepository {
     suspend fun setClusterProfile(profile: Int)
     val fordCompact: Flow<Boolean>
     suspend fun setFordCompact(value: Boolean)
+    val garage: Flow<Garage>
+    suspend fun setGarage(value: Garage)
     val suvMarker: Flow<Boolean>
     suspend fun setSuvMarker(value: Boolean)
     fun drivePalette(car: Boolean): Flow<DrivePalette>
@@ -231,6 +234,9 @@ class DataStoreUserPreferencesRepository @Inject constructor(private val store: 
     private val kImmediateDeparture = booleanPreferencesKey("route.immediate.departure")
     private val kPreferShortest = booleanPreferencesKey("route.prefer.shortest")
     private val kFord = booleanPreferencesKey("car.fordCompact")
+    private val kGarage = stringPreferencesKey("garage.style")
+    override val garage = store.data.map { Garage.decode(it[kGarage]) }
+    override suspend fun setGarage(value: Garage) { store.edit { it[kGarage] = value.encode() } }
     private val kSuv = booleanPreferencesKey("map.suvMarker")
     private val kMinimal = booleanPreferencesKey("car.cluster.minimal")
     override val minimalCluster = store.data.map { it[kMinimal] == true }

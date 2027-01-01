@@ -274,6 +274,7 @@ class NavigationViewModel @Inject constructor(
     val alternativesUi: StateFlow<AlternativesUi> = _alternatives
 
     /** E2 « Bâtiments 3D » (clé `map.3d`, ex-« Carte 3D en guidage ») : bâtiments extrudés en vue 3D ; lu sans attendre, d'où `Eagerly`. */
+    val garage = prefs.garage
     val suvMarker = prefs.suvMarker.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val palette = prefs.drivePalette(false).stateIn(viewModelScope, SharingStarted.Eagerly, DrivePalette.DEFAULT)
     val map3d: StateFlow<Boolean> = prefs.map3dEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, GuidanceDefaults.MAP_3D)

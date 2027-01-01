@@ -1,5 +1,6 @@
 package fr.roadly.feature.navigation
 
+import fr.roadly.core.model.Garage
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.nativeCanvas
 import fr.roadly.core.map.DriveOverlay
@@ -20,7 +21,7 @@ internal val LocalImmersion = staticCompositionLocalOf { false }
 @Composable
 internal fun RoadIndicator(map: MapController, night: Boolean, tip: List<fr.roadly.core.model.GeoPoint>, lights: List<fr.roadly.core.model.GeoPoint>, suv: Boolean = false,
     location: fr.roadly.core.model.GeoPoint? = null, paint: Int = 0xff2289ea.toInt(),
-    travel: Double = 0.0, side: Int = 0, wet: Boolean = false, line: List<fr.roadly.core.model.GeoPoint> = emptyList()) {
+    travel: Double = 0.0, side: Int = 0, wet: Boolean = false, line: List<fr.roadly.core.model.GeoPoint> = emptyList(), garage: Garage = Garage(), speed: Double? = null) {
     val overlay = androidx.compose.runtime.remember { DriveOverlay() }
     val tick = map.cameraTick.collectAsStateWithLifecycle()
     Canvas(Modifier.fillMaxSize()) {
@@ -78,7 +79,7 @@ internal fun RoadIndicator(map: MapController, night: Boolean, tip: List<fr.road
         drawCircle(ink.copy(alpha = 0.84f), r, p)
         drawCircle(ice, r, p, style = Stroke(1.5.dp.toPx()))
         if (suv) {
-            overlay.suv(drawContext.canvas.nativeCanvas, p.x, p.y, pose.degrees, density, map.cameraPosition()?.tilt ?: 48.0, paint, travel, side, wet)
+            overlay.suv(drawContext.canvas.nativeCanvas, p.x, p.y, pose.degrees, density, map.cameraPosition()?.tilt ?: 48.0, garage.paint.rgb ?: paint, travel, side, wet, garage, speed)
             return@Canvas
         }
         rotate(pose.degrees, p) {

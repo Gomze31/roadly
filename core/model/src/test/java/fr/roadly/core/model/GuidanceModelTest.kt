@@ -7,6 +7,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GuidanceModelTest {
+    @org.junit.Test fun garageRoundTrip() {
+        val g = Garage(BodyPaint.RED, false, false, true, "TEST-123")
+        check(Garage.decode(g.encode()) == g)
+        check(Garage.decode("invalid") == Garage())
+        check(Garage.clean("test !123") == "TEST123")
+    }
+
     @Test fun `maneuver keeps the v1 constructor and defaults the guidance fields`() {
         val m = Maneuver(ManeuverType.TURN_LEFT, "Tournez à gauche.", "Rue X", 120.0, 30.0, 4, null)
         assertNull(m.verbalPre)

@@ -1,5 +1,6 @@
 package fr.roadly.feature.settings
 
+import fr.roadly.core.model.Garage
 import fr.roadly.core.data.repository.DrivePalette
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -218,6 +219,8 @@ class SettingsViewModel @Inject constructor(
     fun setMapAerial(value: Boolean) { viewModelScope.launch { prefs.setMapAerial(value) } }
 
     val fordCompact = prefs.fordCompact
+    val garage = prefs.garage
+    fun saveGarage(value: Garage) { viewModelScope.launch { prefs.setGarage(value) } }
     val suvMarker = prefs.suvMarker
     val minimalCluster = prefs.minimalCluster
     fun profile(index: Int) { viewModelScope.launch { prefs.setClusterProfile(index) } }

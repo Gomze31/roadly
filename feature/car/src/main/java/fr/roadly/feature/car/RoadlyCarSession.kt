@@ -149,6 +149,7 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
                 }
             }
         }
+        lifecycleScope.launch(Dispatchers.Main) { deps.prefs.garage.collect(renderer::setGarage) }
         lifecycleScope.launch(Dispatchers.Main) { deps.prefs.suvMarker.collect(renderer::setSuv) }
         val home = CarHomeScreen(carContext, deps, renderer)
         handleIntent(intent)
