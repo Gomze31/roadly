@@ -61,6 +61,31 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NavigationViewModelTest {
+    @Test fun sharingStopsAtThirtyMinutesAndRevokesTheCode() = runTest {
+        val point = fr.roadly.core.data.community.FamilyPoint(GeoPoint(43.6, 1.44), 90000, 0)
+        var sends = 0
+        var deletes = 0
+        val backend = object : fr.roadly.core.data.community.CommunityRepository by NoopCommunity {
+            override val familyServer = flowOf("https://example.test")
+            override suspend fun family(code: String, writer: String?, fix: fr.roadly.core.data.community.FamilyPoint?, server: String):
+                Outcome<fr.roadly.core.data.community.FamilyPoint?> {
+                check(writer != null && writer != code)
+                if (fix == null) deletes++ else sends++
+                return Outcome.Success(fix)
+            }
+        }
+        val share = FamilyShare(backend, backgroundScope) { point }
+        runCurrent()
+        check(sends == 0)
+        share.start()
+        runCurrent()
+        check(share.status.value.code != null && sends == 1)
+        testScheduler.advanceTimeBy(1_801_000L)
+        runCurrent()
+        check(!share.status.value.active && share.status.value.code == null)
+        check(sends == 60 && deletes == 1)
+    }
+
     private val main = StandardTestDispatcher()
     private val location = FakeLocationRepository()
     private val prefs = FakeUserPreferencesRepository()

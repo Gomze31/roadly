@@ -35,6 +35,7 @@ internal class CarRoutePreviewScreen(
     private val renderer: CarMapRenderer,
     private val place: Place,
     private val avoid: String = "",
+    localFirst: Boolean = false,
 ) : Screen(carContext) {
     private var options: List<RouteOption>? = null
     private var error: AppError? = null
@@ -52,7 +53,7 @@ internal class CarRoutePreviewScreen(
             override fun onStart(owner: LifecycleOwner) = showOnMap()
             override fun onStop(owner: LifecycleOwner) = renderer.clearRoutes()
         })
-        load()
+        load(localFirst)
     }
 
     private suspend fun preferences() = deps.prefs.routePreferences.first().let { p ->
@@ -211,6 +212,11 @@ internal class CarRoutePreviewScreen(
         lifecycleScope.launch {
             val prefs = preferences()
             val vehicle = deps.vehicles.profile.first()
+            if (option.route.id.startsWith("local-") && (prefs.any || vehicle?.type?.isHeavy == true || deps.guidance.lightVehicleMode())) {
+                error = AppError.NoResult
+                invalidate()
+                return@launch
+            }
             deps.guidance.start(option, prefs, vehicle, emptyList(), place.name)
         }
     }

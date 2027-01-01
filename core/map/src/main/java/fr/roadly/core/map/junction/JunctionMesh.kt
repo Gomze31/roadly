@@ -446,12 +446,41 @@ object JunctionMeshBuilder {
     /** Chevron du véhicule (repère local : avant = −Z), 4,6 m de long. */
     fun vehicle(palette: JunctionPalette): FloatArray {
         palette.vehiclePaint?.let { paint ->
-            val mesh = VertexBuffer(512)
-            box(mesh, V2(0.0,0.0), 1.82,4.1,.28,1.02,paint)
+            val mesh = VertexBuffer(1600)
+            // SUV compact, hayon vertical, porte-à-faux courts et empattement de 2,52 m.
+            box(mesh, V2(0.0,0.0), 1.76,4.06,.28,1.02,paint)
+            box(mesh, V2(0.0,-1.80), 1.68,.46,.88,1.35,paint)
+            box(mesh, V2(0.0,-1.79), 1.48,.5,1.12,1.55,0xff14293c.toInt())
+            box(mesh, V2(0.0,-1.89), 1.62,.38,1.55,1.62,paint)
+            box(mesh, V2(0.0,-2.05), .75,.05,1.51,1.55,0xffff4053.toInt())
+            box(mesh, V2(0.0,-2.05), .48,.05,.62,.75,0xffeff2ec.toInt())
+            box(mesh, V2(0.0,-2.03), 1.73,.11,.24,.43,0xff252f3a.toInt())
+            box(mesh, V2(0.0,-2.10), 1.13,.05,.28,.37,0xffbac6ce.toInt())
+            box(mesh, V2(0.0,2.035), 1.0,.07,.45,.87,0xff121c27.toInt())
             box(mesh, V2(0.0,-.32), 1.62,2.78,1.02,1.57,0xff122643.toInt())
             box(mesh, V2(0.0,-.36), 1.6,2.48,1.57,1.70,paint)
             for (s in listOf(-1.0,1.0)) {
-                for (axle in listOf(-1.32,1.32)) box(mesh,V2(s*.88,axle),.2,.61,.03,.63,0xff101820.toInt())
+                box(mesh, V2(.93*s,.79), .22,.16,1.11,1.22,paint)
+                box(mesh, V2(.82*s,-.38), .055,.12,1.01,1.58,paint)
+                box(mesh, V2(.88*s,0.0), .08,1.77,.25,.42,0xff252f3a.toInt())
+                for (axle in listOf(-1.26,1.26)) {
+                    for (i in 0 until 16) {
+                        val a = i * Math.PI / 8
+                        val b = a + Math.PI / 8
+                        fun rim(angle: Double, width: Double, radius: Double, color: Int) {
+                            mesh.add(s*width,.33+cos(angle)*radius, -axle+sin(angle)*radius,
+                                s.toFloat(),0f,0f,color,1f,0.0,0.0,JunctionMaterial.LIT)
+                        }
+                        val tire = 0xff121923.toInt()
+                        rim(a,.94,.33,tire); rim(b,.94,.33,tire); rim(a,.73,.33,tire)
+                        rim(b,.94,.33,tire); rim(b,.73,.33,tire); rim(a,.73,.33,tire)
+                        for (r in listOf(.33,.20)) {
+                            val color = if (r > .3) tire else if (i%2 == 0) 0xff95aaba.toInt() else 0xff435869.toInt()
+                            val w = if (r > .3) .94 else .945
+                            rim(a,w,r,color); rim(b,w,r,color); rim(a,w,0.0,color)
+                        }
+                    }
+                }
                 box(mesh,V2(s*.65,-2.06),.45,.05,.70,.9,0xffff2941.toInt())
                 box(mesh,V2(s*.65,2.06),.45,.05,.73,.92,0xffeeffff.toInt())
                 box(mesh,V2(s*.68,-.36),.06,2.1,1.70,1.75,0xffaac5ce.toInt())

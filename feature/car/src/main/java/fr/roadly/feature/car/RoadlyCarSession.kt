@@ -389,7 +389,17 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
         currentCoroutineContext().ensureActive()
         val state = deps.navigation.state.value
         when {
-            result is Outcome.Failure -> fail(result.error.userMessage())
+            result is Outcome.Failure -> {
+                val e = result.error
+                val outage = e == fr.roadly.core.common.AppError.Network || e == fr.roadly.core.common.AppError.Timeout ||
+                    e is fr.roadly.core.common.AppError.ProviderUnavailable || (e is fr.roadly.core.common.AppError.Http && e.code >= 500)
+                if (outage && !add && avoid.isEmpty() && deps.location.lastKnown != null &&
+                    !deps.prefs.routePreferences.first().any && deps.vehicles.profile.first()?.type?.isHeavy != true &&
+                    (fr.roadly.core.map.RoadNetwork.inventory(carContext.applicationContext)[fr.roadly.core.map.RoadNetwork.tile(place.point)] ?: 0L) > 0L) {
+                    deps.carScreen.received(CarRequest.PREVIEW)
+                    screens.push(CarRoutePreviewScreen(carContext, deps, renderer, place, localFirst = true))
+                } else fail(e.userMessage())
+            }
             state is NavigationState.Failed -> fail(state.error.userMessage())
             state is NavigationState.Guiding -> {
                 deps.carScreen.received(if (add) CarRequest.ADDED else CarRequest.STARTED)

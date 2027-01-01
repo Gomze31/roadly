@@ -83,6 +83,17 @@ class DriveOverlay {
             })
         }
         face(20,21,22,23,lit(.76f))
+        // Lèvre du hayon, troisième feu, bandeau de protection et lunette arrière.
+        if (si > .25f) {
+            brush.color = lit(.54f)
+            canvas.drawRoundRect(-8.2f, py[17]-1.2f, 8.2f, py[17]+.3f, .5f,.5f,brush)
+            brush.color = 0xfff74654.toInt()
+            canvas.drawRoundRect(-3.2f, py[17]-.8f, 3.2f, py[17], .3f,.3f,brush)
+            brush.color = 0xff202f43.toInt()
+            canvas.drawRoundRect(-8.6f,py[20]-1.8f,8.6f,py[20]+.5f,.9f,.9f,brush)
+            brush.color = 0xffb7ccdb.toInt()
+            canvas.drawRoundRect(-5.4f,py[20]-.8f,5.4f,py[20]+.2f,.4f,.4f,brush)
+        }
         val wheelPhase = (travel / .33 % (2 * PI)).toFloat()
         for (i in -1..1 step 2) {
             val j = if (i == -1) 9 else 10
