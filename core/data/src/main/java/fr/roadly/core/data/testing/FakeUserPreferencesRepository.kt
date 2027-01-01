@@ -105,6 +105,8 @@ class FakeUserPreferencesRepository : UserPreferencesRepository {
     private val palettes = List(2) { MutableStateFlow(DrivePalette.DEFAULT) }
     override fun drivePalette(car: Boolean) = palettes[if (car) 1 else 0]
     override suspend fun setDrivePalette(car: Boolean, value: DrivePalette) { drivePalette(car).value = value }
+    override val carForecast = MutableStateFlow(false)
+    override suspend fun setCarForecast(value: Boolean) { carForecast.value = value }
     override val terrainEnabled = MutableStateFlow(false)
     override suspend fun setTerrainEnabled(value: Boolean) { terrainEnabled.value = value }
     val map3d = MutableStateFlow(GuidanceDefaults.MAP_3D)

@@ -26,7 +26,11 @@ with open(sys.argv[1], encoding="utf-8-sig") as src, out.open("w", encoding="utf
         x, y, u, v = map(float, row[14:18])
         length = math.hypot(u-x, v-y)
         along = {"NORD_SUD": y-v, "SUD_NORD": v-y, "EST_OUEST": x-u, "OUEST_EST": u-x}.get(row[9], 0)
-        if length < 80 or abs(along) < length * 0.5:
+        # Sections obliques par paires de sens opposés, longueur publiée cohérente
+        # avec les deux extrémités. Ne pas assouplir la règle sur le reste du réseau.
+        diagonal = (row[0] in {"MYL42.Z2", "MYL42.Z1", "M08SF.12", "M08SF.13"}
+                    and row[12].isdigit() and .83 * length < int(row[12]) < 1.17 * length)
+        if length < 80 or abs(along) < length * (0.30 if diagonal else 0.5):
             continue
         a, b = convert(x, y), convert(u, v)
         if along < 0:

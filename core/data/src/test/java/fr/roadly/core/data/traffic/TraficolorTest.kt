@@ -6,6 +6,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TraficolorTest {
+    @Test fun diagonalPairsRespectTheDirectionOfTravel() {
+        val n88 = listOf(GeoPoint(45.407517,4.384469), GeoPoint(45.410743,4.395916))
+        val a61 = listOf(GeoPoint(43.542565,1.503708), GeoPoint(43.558744,1.494218))
+        fun selected(route: List<GeoPoint>, prefix: String) = Traficolor.sections(route)
+            .map { it.station.id }.single { it.startsWith(prefix) }
+        assertEquals("MYL42.Z2", selected(n88, "MYL42.Z"))
+        assertEquals("MYL42.Z1", selected(n88.reversed(), "MYL42.Z"))
+        assertEquals("M08SF.12", selected(a61, "M08SF.1"))
+        assertEquals("M08SF.13", selected(a61.reversed(), "M08SF.1"))
+    }
+
     @Test fun `A620 selects only the direction travelled from packaged index`() {
         val route = listOf(GeoPoint(43.635252, 1.421006), GeoPoint(43.644032, 1.421673))
         assertEquals("MB631.B8", Traficolor.sections(route).single().station.id)

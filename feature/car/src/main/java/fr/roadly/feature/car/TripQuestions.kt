@@ -13,7 +13,7 @@ internal object TripQuestions {
         "quelle est ma destination" to "query_destination",
         "sur quelle route suis je" to "query_current_road",
         "quelle est la prochaine manoeuvre" to "query_next_turn",
-        "quel est le prochain virage" to "query_next_turn",
+        "ou dois je tourner" to "query_next_turn", "quel est le prochain virage" to "query_next_turn",
     )
     fun action(text: String) = phrases[CarDestination.normalize(text.replace("œ", "oe"))]
 

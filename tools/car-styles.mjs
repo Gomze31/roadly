@@ -51,13 +51,31 @@ function build(source, c) {
     if (l.id === 'roadly_poi_major') l.filter = ['match', ['get', 'class'], ['hospital', 'fuel'], true, false]
     const paint = (l.paint ??= {})
     const layout = (l.layout ??= {})
+    // Les ombres passent sous la chaussée et les libellés, sur les seules emprises cartographiées.
+    if (l.id === 'building' || l.id === 'roadly_road_bridge_casing') {
+      const bridge = l.id !== 'building'
+      const shadow = structuredClone(l)
+      shadow.id = bridge ? 'roadly_deck_shadow' : 'roadly_block_shadow'
+      shadow.minzoom = bridge ? 14 : 15
+      shadow.paint = bridge ? {
+        'line-color': '#07132C', 'line-opacity': 0.32, 'line-blur': 2,
+        'line-translate': [2, 4], 'line-width': scale(paint['line-width'], ROAD_WIDTH),
+      } : {
+        'fill-color': '#07132C', 'fill-opacity': c === DAY ? 0.15 : 0.32,
+        'fill-translate': [3, 5],
+      }
+      layers.push(shadow)
+    }
     switch (l.id) {
       case 'background': paint['background-color'] = c.background; break
       case 'park': paint['fill-color'] = c.park; break
       case 'water': paint['fill-color'] = c.water; break
       case 'waterway': paint['line-color'] = c.water; break
       case 'landuse_residential': paint['fill-color'] = c.residential; break
-      case 'landcover_wood': paint['fill-color'] = c.wood; break
+      case 'landcover_wood':
+        paint['fill-color'] = c.wood
+        paint['fill-outline-color'] = c === DAY ? '#A8C6A7' : '#233E2D'
+        break
       case 'building': paint['fill-color'] = c.building; paint['fill-outline-color'] = c.buildingOutline; break
       case 'roadly_road_tunnel': paint['line-color'] = c.tunnel; break
       case 'roadly_road_minor': {

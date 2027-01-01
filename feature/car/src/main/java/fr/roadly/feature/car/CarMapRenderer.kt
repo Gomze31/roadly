@@ -23,6 +23,7 @@ import fr.roadly.core.model.Place
 import fr.roadly.core.model.PlaceKind
 import fr.roadly.core.model.Route
 import kotlin.math.ln
+import kotlinx.coroutines.launch
 
 /** Cadrages de la caméra qui suit le véhicule sur l'écran de la voiture. */
 internal enum class FollowProfile(val zoom: Double, val tilt: Double, val anchorY: Float, val headingUp: Boolean) {
@@ -67,7 +68,7 @@ internal class CarMapRenderer(
     private var terrainEnabled = false
     fun setTerrain(enabled: Boolean) {
         terrainEnabled = enabled
-        road?.terrainEnabled = enabled
+        road?.terrainEnabled = enabled && !reduceDetail
     }
     private var buildings = true
     fun setBuildings(enabled: Boolean) {
@@ -78,7 +79,7 @@ internal class CarMapRenderer(
     fun setRibbon(value: RoadRibbon?) {
         host?.controller?.setApproachDepth(if (value?.tunnel == true || value?.bridge == true) 1f else maxOf(value?.approach ?: 0f, value?.curve?.toFloat() ?: 0f))
         ribbon = value
-        road?.update(value)
+        if (overviewJob == null) road?.update(value)
         host?.controller?.setAhead(value?.line.orEmpty(), value != null)
     }
 
@@ -97,6 +98,7 @@ internal class CarMapRenderer(
     private fun displayedTraffic() = if (trafficVisible) trafficJson else fr.roadly.core.map.TrafficFeatures.EMPTY
     fun showTraffic(enabled: Boolean) {
         trafficVisible = enabled
+        setHud(hudModel)
         host?.controller?.setTraffic(displayedTraffic())
     }
 
@@ -117,6 +119,7 @@ internal class CarMapRenderer(
     /** Cadrage calculé par l'écran (guidage, conduite libre) ; null = celui du profil. */
     private var camera: CarCamera? = null
     private var detail = MapDetail.REDUCED
+    private var reduceDetail = false
     private var thermalCheck = -1L
     private var powerSave = false
     private var thermal = 0
@@ -130,10 +133,35 @@ internal class CarMapRenderer(
             powerSave = power?.isPowerSaveMode == true
             thermal = power?.currentThermalStatus ?: 0
         }
-        surface.frameLimit(CarFramePolicy.limit(cluster, speed, powerSave, thermal))
+        val limit = CarFramePolicy.limit(cluster, speed, powerSave, thermal)
+        surface.frameLimit(limit)
+        val reduced = powerSave || thermal >= android.os.PowerManager.THERMAL_STATUS_MODERATE
+        if (reduced != reduceDetail) {
+            reduceDetail = reduced
+            applyPalette(surface.controller)
+            road?.terrainEnabled = terrainEnabled && !reduced
+        }
     }
     private var night = true
+    var command: ((String) -> Unit)? = null
     private var overview: List<GeoPoint>? = null
+    private var overviewJob: kotlinx.coroutines.Job? = null
+    fun showTrip(points: List<GeoPoint>, scope: kotlinx.coroutines.CoroutineScope) {
+        overviewJob?.cancel()
+        overview(points)
+        road?.update(null)
+        overviewJob = scope.launch {
+            kotlinx.coroutines.delay(8500)
+            restoreGuidance()
+        }
+    }
+
+    private fun restoreGuidance() {
+        overviewJob = null
+        overview = null
+        road?.update(ribbon)
+        applyCamera(durationMs = FOLLOW_ANIMATION_MS)
+    }
     /** Défilement manuel : la caméra ne suit plus jusqu'à [recenter]. */
     private var panned = false
     private var zoomOffset = 0.0
@@ -191,6 +219,8 @@ internal class CarMapRenderer(
     }
 
     fun clearRoutes() {
+        overviewJob?.cancel()
+        overviewJob = null
         setRibbon(null)
         setTraffic(fr.roadly.core.map.TrafficFeatures.EMPTY)
         setDangerZones(emptyList())
@@ -232,25 +262,41 @@ internal class CarMapRenderer(
             // Mêmes valeurs que RoadlyColors.Night : tracé volt cerné de noir.
             c.setRouteColors(active = palette.night, inactive = "#7994B3", casing = palette.shadow)
             c.setArrowColor(body = "#FFFFFF", casing = "#032331")
-            c.setBuildings3d(buildings && !cluster, palette.buildings)
+            c.setBuildings3d(buildings && !cluster && !reduceDetail, palette.buildings)
         } else {
             // Mêmes valeurs que RoadlyColors.Day : tracé à l'encre, liseré volt.
             c.setRouteColors(active = palette.day, inactive = "#AEB3BB", casing = "#FFFFFF")
             c.setArrowColor(body = "#FFFFFF", casing = "#032331")
-            c.setBuildings3d(buildings && !cluster, "#D9DCE1")
+            c.setBuildings3d(buildings && !cluster && !reduceDetail, "#D9DCE1")
         }
     }
 
     fun setHud(model: CarHudModel) {
         hudModel = model
-        hud?.update(model)
+        hud?.update(if (trafficVisible) model else model.copy(sections = emptyList()))
     }
 
     /** Suit [point] avec le cadrage [profile] ; [bearingDeg] = cap du véhicule (null = nord en haut ou cap précédent). */
     fun follow(point: GeoPoint, bearingDeg: Double?, profile: FollowProfile, camera: CarCamera? = null) {
         val previousBearing = follow?.second
-        follow = Triple(point, bearingDeg ?: previousBearing, profile)
+        val bearing = bearingDeg?.takeIf { it.isFinite() }
+        val stable = if (bearing == null || previousBearing == null || profile != FollowProfile.GUIDANCE ||
+            follow?.third != profile) bearing ?: previousBearing else {
+            val delta = fr.roadly.core.model.normalizeSignedDeg(bearing - previousBearing)
+            when {
+                (ribbon?.speed ?: 10.0) < 2.0 && kotlin.math.abs(delta) < 40 -> previousBearing
+                kotlin.math.abs(delta) < 1.8 -> previousBearing
+                kotlin.math.abs(delta) > 85 -> bearing
+                else -> (previousBearing + delta * .74 + 360) % 360
+            }
+        }
+        follow = Triple(point, stable, profile)
         this.camera = camera
+        if (overviewJob != null) {
+            if (ribbon != null && (ribbon?.approach ?: 0f) < .35f) return
+            overviewJob?.cancel()
+            restoreGuidance()
+        }
         overview = null
         applyCamera(durationMs = FOLLOW_ANIMATION_MS)
     }
@@ -263,6 +309,10 @@ internal class CarMapRenderer(
     }
 
     fun recenter() {
+        if (overviewJob != null) {
+            overviewJob?.cancel()
+            restoreGuidance()
+        }
         panned = false
         zoomOffset = 0.0
         applyCamera(durationMs = FOLLOW_ANIMATION_MS)
@@ -295,7 +345,7 @@ internal class CarMapRenderer(
             visible?.let(h::setVisibleArea)
         } else {
             val indicator = CarRoadView(h.overlay.context, h.controller)
-            indicator.terrainEnabled = terrainEnabled
+            indicator.terrainEnabled = terrainEnabled && !reduceDetail
             indicator.garage = garageStyle
             indicator.suv = suv
             indicator.bodyColor = palette.vehicleColor
@@ -307,7 +357,7 @@ internal class CarMapRenderer(
             hud = view
             h.bottomStartReservePx = CarHudView.bottomStartHeightPx(view.context)
             visible?.let { h.setVisibleArea(it); view.setArea(it) }
-            view.update(hudModel)
+            setHud(hudModel)
         }
         // Écran de voiture : tracés et repères plus épais ; détail selon la vitesse ([setSpeed]).
         h.controller.setOverlayScale(OVERLAY_SCALE)
@@ -358,6 +408,8 @@ internal class CarMapRenderer(
     }
 
     fun release() {
+        command = null
+        overviewJob?.cancel()
         releaseHost()
     }
 

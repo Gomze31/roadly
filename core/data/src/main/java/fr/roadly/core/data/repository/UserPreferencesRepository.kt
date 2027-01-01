@@ -22,6 +22,7 @@ import javax.inject.Singleton
 
 enum class DrivePalette(val label: String, val day: String, val night: String, val shadow: String, val buildings: String) {
     DEFAULT("Roadly", "#0058CA", "#55F2CE", "#073654", "#203552"),
+    CRYSTAL("Crystal Day", "#0046C2", "#99E9FF", "#062345", "#284662"),
     MIDNIGHT("Midnight", "#0744CD", "#41CFFF", "#031840", "#101E38"),
     ARCTIC("Arctic", "#006E96", "#CBF4FF", "#123554", "#334963"),
     SOLAR("Solar", "#A63800", "#FFB352", "#532613", "#473023"),
@@ -30,6 +31,7 @@ enum class DrivePalette(val label: String, val day: String, val night: String, v
     CARBON("Carbon", "#B53F00", "#FFAA57", "#382317", "#31333B");
     val vehicleColor: Int get() = when (this) {
         DEFAULT -> 0xff2289ea
+        CRYSTAL -> 0xffc7ecff
         MIDNIGHT -> 0xff435dbf
         ARCTIC -> 0xffc7e4f6
         SOLAR -> 0xffe8740a
@@ -163,6 +165,8 @@ interface UserPreferencesRepository {
     suspend fun setJunctionFocus(value: Boolean)
     fun drivePalette(car: Boolean): Flow<DrivePalette>
     suspend fun setDrivePalette(car: Boolean, value: DrivePalette)
+    val carForecast: Flow<Boolean>
+    suspend fun setCarForecast(value: Boolean)
     val terrainEnabled: Flow<Boolean>
     suspend fun setTerrainEnabled(value: Boolean)
     val map3dEnabled: Flow<Boolean>
@@ -273,6 +277,9 @@ class DataStoreUserPreferencesRepository @Inject constructor(private val store: 
     override suspend fun setDrivePalette(car: Boolean, value: DrivePalette) {
         store.edit { it[paletteKey(car)] = value.name }
     }
+    private val kForecast = booleanPreferencesKey("car.forecast.optIn")
+    override val carForecast = store.data.map { it[kForecast] == true }
+    override suspend fun setCarForecast(value: Boolean) { store.edit { it[kForecast] = value } }
     private val kTerrain = booleanPreferencesKey("map.terrain.optIn")
     override val terrainEnabled = store.data.map { it[kTerrain] == true }
     override suspend fun setTerrainEnabled(value: Boolean) { store.edit { it[kTerrain] = value } }

@@ -50,6 +50,7 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
     private fun current() = deps.carScreen.ownsSession(sessionId)
     private var clusterProfile = 0
     private var publisher: CarTripPublisher? = null
+    private var recoveryAt: Long? = null
     private var lastNav: NavigationState? = null
     private var lastFree: FreeDriveState? = null
 
@@ -71,7 +72,12 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
         }, onResend = {
             (deps.navigation.state.value as? NavigationState.Guiding)?.let { publish(it, force = true) }
         })
+        deps.carScreen.carHost(carContext.carAppApiLevel)
         renderer = CarMapRenderer(carContext)
+        renderer.command = { text ->
+            handleIntent(Intent(CarContext.ACTION_NAVIGATE, android.net.Uri.parse(
+                "geo:0,0?q=" + android.net.Uri.encode(text))))
+        }
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(renderer)
         navigationManager = carContext.getCarService(NavigationManager::class.java)
         navigationManager.setNavigationManagerCallback(object : NavigationManagerCallback {
@@ -132,7 +138,14 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
             while (true) {
                 kotlinx.coroutines.delay(10_000L)
                 val g = deps.navigation.state.value as? NavigationState.Guiding ?: continue
-                publish(g)
+                val now = deps.clock.nowMs()
+                if (current() && deps.carScreen.active.value &&
+                    deps.carScreen.directions.value == fr.roadly.core.navigation.CarDirections.INTERRUPTED &&
+                    recoveryAt?.let { now - it < 60_000L } != true) {
+                    recoveryAt = now
+                    deps.carScreen.recovery()
+                    deps.carScreen.reconnectDirections()
+                } else publish(g)
             }
         }
         lifecycleScope.launch(Dispatchers.Main) { deps.freeDrive.state.collect(::onFreeDriveState) }
@@ -273,6 +286,31 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
         }
     }
 
+    private fun tripControl(action: String?): Boolean {
+        if (action == "exit_navigation") {
+            deps.carScreen.received(CarRequest.CONTROL)
+            requestJob?.cancel()
+            if (deps.navigation.state.value is NavigationState.Guiding) deps.guidance.stop()
+            if (deps.freeDrive.state.value is FreeDriveState.Active) deps.freeDrive.stop()
+            return true
+        }
+        if (action !in setOf("avoid_tolls", "avoid_highways", "avoid_ferries", "allow_tolls", "allow_highways",
+                "allow_ferries", "route_overview")) return false
+        val g = deps.navigation.state.value as? NavigationState.Guiding
+        deps.carScreen.received(CarRequest.CONTROL)
+        if (g == null) message("Aucun guidage actif")
+        else if (action == "route_overview") renderer.showTrip(g.route.geometry, lifecycleScope)
+        else {
+            val value = requireNotNull(action)
+            execute {
+                val result = deps.guidance.changeAvoidance(value.substringAfter('_'), value.startsWith("avoid"))
+                if (result is Outcome.Failure) fail(result.error.userMessage())
+                else message("Itinéraire recalculé")
+            }
+        }
+        return true
+    }
+
     private fun answerQuestion(action: String?): Boolean {
         val answer = TripQuestions.answer(action, deps.navigation.state.value as? NavigationState.Guiding,
             deps.guidance.destinationName) ?: return false
@@ -313,15 +351,10 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
         }
         if (view && uri.startsWith("geo.action:?")) {
             val action = params["act"]
-            if (answerQuestion(action)) return
-            if (action == "exit_navigation") requestJob?.cancel()
+            if (answerQuestion(action) || tripControl(action)) return
             deps.carScreen.received(CarRequest.CONTROL)
             when (action) {
                 "mute", "unmute" -> deps.navigation.setMuted(action == "mute")
-                "exit_navigation" -> {
-                    if (deps.navigation.state.value is NavigationState.Guiding) deps.guidance.stop()
-                    if (deps.freeDrive.state.value is FreeDriveState.Active) deps.freeDrive.stop()
-                }
                 "show_traffic", "hide_traffic" -> {
                     renderer.showTraffic(action == "show_traffic")
                     message(if (action == "show_traffic") "Trafic affiché selon les données disponibles" else "Couleurs du trafic masquées")
@@ -346,7 +379,9 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
         }
         deps.carScreen.requestDetails(params["entry"] == "assistant", params["intent"].orEmpty())
         val preview = params["intent"] == "directions"
-        val add = params["intent"] == "add_a_stop"
+        val stopQuery = if (!fromPhone && !preview && target is CarNavigateTarget.Query)
+            CarDestination.stop(target.text) else null
+        val add = params["intent"] == "add_a_stop" || stopQuery != null
         val avoid = params["avoid"].orEmpty()
         execute {
             if (params["mode"].orEmpty() !in setOf("", "d") ||
@@ -362,6 +397,7 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
             if (!preview && !add && target is CarNavigateTarget.Query) {
                 val spoken = CarDestination.spoken(target.text)
                 if (answerQuestion(TripQuestions.action(spoken))) return@execute
+                if (!fromPhone && tripControl(CarDestination.control(spoken))) return@execute
                 if (!fromPhone && drivingCommand(spoken, false, avoid)) return@execute
             }
             deps.carScreen.received(CarRequest.RESOLVING)
@@ -371,7 +407,7 @@ internal class RoadlyCarSession(private val deps: CarDependencies) : Session() {
                     name = target.label ?: carContext.getString(R.string.car_destination),
                     address = null, point = target.point, kind = PlaceKind.COORDINATES, source = "android-auto",
                 )
-                is CarNavigateTarget.Query -> resolve(CarDestination.spoken(target.text), add, avoid, preview) ?: return@execute
+                is CarNavigateTarget.Query -> resolve(stopQuery ?: CarDestination.spoken(target.text), add, avoid, preview) ?: return@execute
             }
             // L'activité exportée ne peut pas certifier l'auteur de la demande.
             // Une application externe ne doit pas remplacer silencieusement un trajet en cours.

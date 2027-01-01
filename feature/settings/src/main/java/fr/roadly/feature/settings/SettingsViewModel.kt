@@ -225,6 +225,8 @@ class SettingsViewModel @Inject constructor(
     val garage = prefs.garage
     fun saveGarage(value: Garage) { viewModelScope.launch { prefs.setGarage(value) } }
     val suvMarker = prefs.suvMarker
+    val carForecast = prefs.carForecast
+    fun enableCarForecast(value: Boolean) { viewModelScope.launch { prefs.setCarForecast(value) } }
     val terrain = prefs.terrainEnabled
     fun enableTerrain(value: Boolean) { viewModelScope.launch { prefs.setTerrainEnabled(value) } }
     val clusterProfile = prefs.clusterProfile

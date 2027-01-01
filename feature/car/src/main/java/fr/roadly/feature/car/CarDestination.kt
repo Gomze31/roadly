@@ -24,6 +24,18 @@ internal object CarDestination {
         return destination.ifBlank { text.trim() }
     }
 
+    private val stopRequest = Regex("""^(?:ajoute|ajouter) (?:un arrêt|une étape) (?:à|au|vers|chez) (.+)$""", RegexOption.IGNORE_CASE)
+    fun stop(text: String) = stopRequest.matchEntire(spoken(text))?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }
+
+    fun control(text: String) = when (normalize(text)) {
+        "arrete la navigation", "arrete le guidage" -> "exit_navigation"
+        "evite les peages", "eviter les peages", "sans peage" -> "avoid_tolls"
+        "evite les autoroutes", "sans autoroute" -> "avoid_highways"
+        "evite les ferries" -> "avoid_ferries"
+        "affiche le trajet complet", "affiche moi le trajet complet", "vue d ensemble" -> "route_overview"
+        else -> null
+    }
+
     private fun words(text: String) = normalize(text).split(" ").filter { it.isNotBlank() && it !in ignored }
         .map { short[it] ?: it }.toSet()
 

@@ -51,6 +51,7 @@ class CarDependencies @Inject constructor(
     val traffic: fr.roadly.core.data.traffic.TrafficSource,
     val nearby: fr.roadly.core.geocoding.NearbyPoiProvider? = null,
     val fuel: fr.roadly.core.data.fuel.FuelStationProvider? = null,
+    val forecasts: fr.roadly.core.navigation.RouteWeatherProvider? = null,
 )
 
 /** Point d'entrée Android Auto (catégorie navigation). */

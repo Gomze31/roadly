@@ -58,6 +58,7 @@ data class RouteWeatherPoint(
     val crosswind: Int? = null,
     val location: GeoPoint? = null,
     val sunset: Long? = null,
+    val lowSun: Boolean = false,
 ) {
     val isStart: Boolean get() = fraction <= 0.0
     val isArrival: Boolean get() = fraction >= 1.0
@@ -187,7 +188,9 @@ object RouteWeather {
                     hi
                 }
             }
-            RouteWeatherPoint(s.alongM, s.fraction, s.passingEpochMs, w, hazards(w), cross, s.point, sunset)
+            RouteWeatherPoint(s.alongM, s.fraction, s.passingEpochMs, w, hazards(w), cross, s.point, sunset,
+                s.course != null && w.weatherCode in 0..2 && fr.roadly.core.common.SunTimes.facingLowSun(
+                    s.point.lat, s.point.lon, s.passingEpochMs, s.course))
         }
         return RouteWeatherReport(points)
     }

@@ -22,6 +22,7 @@ internal val LocalImmersion = staticCompositionLocalOf { false }
 internal fun RoadIndicator(map: MapController, night: Boolean, tip: List<fr.roadly.core.model.GeoPoint>, lights: List<fr.roadly.core.model.GeoPoint>, suv: Boolean = false,
     location: fr.roadly.core.model.GeoPoint? = null, paint: Int = 0xff2289ea.toInt(),
     travel: Double = 0.0, side: Int = 0, wet: Boolean = false, line: List<fr.roadly.core.model.GeoPoint> = emptyList(), garage: Garage = Garage(), speed: Double? = null,
+    lanes: List<fr.roadly.core.model.Lane> = emptyList(), distance: Double = 0.0,
     terrainEnabled: Boolean = false, grade: Double = 0.0, weather: Int? = null, tunnel: Boolean = false) {
     val terrain = if (terrainEnabled && !tunnel && line.isNotEmpty()) {
         val point = androidx.compose.runtime.rememberUpdatedState(location)
@@ -37,7 +38,8 @@ internal fun RoadIndicator(map: MapController, night: Boolean, tip: List<fr.road
         if (!pose.x.isFinite() || !pose.y.isFinite() || !pose.degrees.isFinite()) return@Canvas
         overlay.sky(drawContext.canvas.nativeCanvas, size.width, size.height, location, wet, weather, tunnel)
         terrain?.value?.draw(drawContext.canvas.nativeCanvas, map.cameraPosition(), location)
-        overlay.guide(drawContext.canvas.nativeCanvas, line, density, wet, map::toScreen)
+        overlay.guide(drawContext.canvas.nativeCanvas, line, density, wet, map::toScreen, grade = grade)
+        overlay.lanes(drawContext.canvas.nativeCanvas, line, lanes, distance, density, map::toScreen)
         val r = 24.dp.toPx()
         val p = Offset(pose.x, pose.y)
         val ice = Color(0xFF61F9EA)

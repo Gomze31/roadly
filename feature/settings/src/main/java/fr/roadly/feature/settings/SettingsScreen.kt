@@ -444,6 +444,11 @@ private fun SettingsPageContent(page: SettingsPage, state: SettingsUiState, vm: 
         }
         SettingsPage.ANDROID_AUTO -> {
             AndroidAutoGroup(vm.carScreen)
+            SettingsGroup("Conditions sur le parcours") {
+                ToggleRow("Prévisions sur Android Auto", checked = vm.carForecast.collectAsStateWithLifecycle(false).value,
+                    onCheckedChange = vm::enableCarForecast, icon = Icons.Default.Landscape,
+                    subtitle = "Envoie quelques positions du trajet arrondies à environ 1 km à Open-Meteo pour estimer pluie, vent, gel et soleil bas.")
+            }
             SettingsGroup("Ford EcoSport · SYNC") {
                 val selected by vm.clusterProfile.collectAsStateWithLifecycle(0)
                 val profiles = listOf("Standard" to "Deux manœuvres, images et voies disponibles.",
@@ -457,7 +462,7 @@ private fun SettingsPageContent(page: SettingsPage, state: SettingsUiState, vm: 
                             androidx.compose.material3.RadioButton(selected == index, onClick = null)
                         })
                 }
-                FordCalibration(selected, profiles.map { it.first }, vm::profile)
+                FordCalibration(selected, profiles.map { it.first }, vm.carScreen, vm::profile)
             }
             PalettePicker(vm, true)
             ObdPanel(state.vehicle)

@@ -80,3 +80,11 @@ Les deux téléphones doivent utiliser le même [serveur communautaire](BACKEND.
 ## Horizon 3.0.2
 
 Dans les réglages d’affichage, sous Repère de navigation, activer **Relief à l’horizon**. En guidage incliné sur téléphone et Android Auto, deux silhouettes translucides suivent le cap de la caméra. Le profil est échantillonné autour du véhicule environ tous les 480 m. Les hauteurs ne déforment pas les routes. En plaine, en tunnel, sans données ou à faible inclinaison, le relief peut être invisible. Le relief est indicatif, sans rôle dans les instructions de conduite.
+
+## Immersion 4.0
+
+- Sur le téléphone et dans Android Auto, sélectionner la palette souhaitée. Crystal Day rejoint Midnight et Aurora. Les volumes prennent une teinte selon la hauteur. Sur Android Auto, les ombres des bâtiments et ponts sont stylisées.
+- Relief à l’horizon calcule un maillage à partir de douze anneaux d’altitudes. Le fond routier reste projeté par MapLibre. Le ruban suit les coordonnées de la route, avec une ombre sur pont et en pente. Le SUV reste un modèle stylisé.
+- Les voies sont indicatives. De deux à six voies documentées, le turquoise matérialise les recommandations sur l’approche. La bande de trafic sur Android Auto s’étend de la position actuelle à l’arrivée. Gris signifie sans mesure. Les ralentissements habituels sont des observations locales, jamais une fermeture confirmée.
+- Dans les réglages Android Auto, les prévisions facultatives signalent les conditions prévues aux points échantillonnés. Un soleil bas est estimé à partir du cap et de l’heure de passage. La caméra s’élargit près des bouchons mesurés. Les effets les plus coûteux sont réduits en économie d’énergie ou en cas de chauffe.
+- À l’arrêt, l’option OBD2 permet dix relevés au maximum par connexion. Le suivi s’arrête si la vitesse est inconnue ou non nulle, si le panneau passe en arrière-plan ou à votre demande. Débit, vitesse et codes dépendent du véhicule et de l’adaptateur.

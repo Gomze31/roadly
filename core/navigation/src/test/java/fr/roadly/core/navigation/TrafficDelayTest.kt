@@ -9,6 +9,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TrafficDelayTest {
+    @Test fun slowZonesRequireRepeatedDirectionalEvidence() {
+        val r = TestRoutes.straight()
+        val path = RouteGeometry(r.geometry)
+        val points = (0..10).map { fr.roadly.core.model.TripPoint(it * 24000L, path.pointAt(it * 50.0), 7.5) }
+        assertTrue(habitualSlows(r, List(2) { points }).isEmpty())
+        assertTrue(habitualSlows(r, List(3) { points.reversed() }).isEmpty())
+        assertEquals(3, habitualSlows(r, List(3) { points }).first().slow)
+        val time = java.time.Instant.parse("2026-03-20T06:45:00Z").toEpochMilli()
+        assertTrue(fr.roadly.core.common.SunTimes.facingLowSun(43.6, 1.4, time, 90.0))
+        assertFalse(fr.roadly.core.common.SunTimes.facingLowSun(43.6, 1.4, time, 270.0))
+    }
     @Test fun fuelRangeIsScopedToCurrentVehicleAndExpires() {
         val vehicle = fr.roadly.core.model.VehicleProfile(fr.roadly.core.model.VehicleType.SUV,
             fr.roadly.core.model.FuelType.E10, 7.0, null)

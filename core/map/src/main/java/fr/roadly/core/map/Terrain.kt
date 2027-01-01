@@ -11,7 +11,9 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.*
 
 /** Profil angulaire par azimut, deux plans indépendants. Aucun accès réseau au dessin. */
-class Terrain private constructor(val origin: GeoPoint, private val bands: Array<FloatArray>) {
+class Terrain private constructor(val origin: GeoPoint, private val bands: Array<FloatArray>, private val mesh: Array<FloatArray>) {
+    private val elevations = FloatArray(2 * 49)
+    private val anglesAt = DoubleArray(49)
     private val path = Path()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
@@ -39,9 +41,56 @@ class Terrain private constructor(val origin: GeoPoint, private val bands: Array
             paint.alpha = (paint.alpha * strength).toInt()
             canvas.drawPath(path, paint)
         }
+        // Projection perspective des anneaux du MNT, du fond vers l’avant. Relief limité au ciel.
+        val save = canvas.save()
+        canvas.clipRect(0f, 0f, w, horizon + h * .025f)
+        for (i in 0..48) anglesAt[i] = ((camera.bearing +
+            Math.toDegrees(atan((w * i / 48 - w / 2) / focal))) % 360 + 360) % 360
+        for (row in mesh.indices) {
+            val current = (row and 1) * 49
+            val prev = 49 - current
+            for (i in 0..48) {
+                val angle = anglesAt[i]
+                val k = angle.toInt()
+                val a = mesh[row][k]
+                val b = mesh[row][(k + 1) % 360]
+                elevations[current + i] = horizon - (focal * (a + (b - a) * (angle - k))).toFloat()
+                if (row == 0 || i == 0) continue
+                val y0 = elevations[prev + i - 1]
+                val y1 = elevations[prev + i]
+                val y2 = elevations[current + i]
+                val y3 = elevations[current + i - 1]
+                if (!(y0 + y1 + y2 + y3).isFinite() || minOf(y0,y1,y2,y3) >= horizon) continue
+                val left = (i - 1) * w / 48
+                val right = i * w / 48
+                val light = (((y1 - y0 + y2 - y3) / h) * 520).toInt().coerceIn(-23, 23)
+                val mist = (mesh.size - row) * 4 + light
+                paint.color = Color.argb((92 * strength).toInt(), 44 + mist, 83 + mist, 108 + mist)
+                path.rewind()
+                path.moveTo(left, y0)
+                path.lineTo(right, y1)
+                path.lineTo(right, y2)
+                path.lineTo(left, y3)
+                path.close()
+                canvas.drawPath(path, paint)
+            }
+        }
+        canvas.restoreToCount(save)
     }
 
     companion object {
+        internal fun elevationMesh(pixelSize: Double, sample: (Int, Int) -> Double?): Array<FloatArray> {
+            val base = sample(0, 0) ?: return emptyArray()
+            return Array(12) { row ->
+                val r = 48 - row * 4
+                FloatArray(360) { az ->
+                    val angle = Math.toRadians(az.toDouble())
+                    val z = sample((sin(angle) * r).roundToInt(), (-cos(angle) * r).roundToInt())
+                    if (z == null) Float.NaN else ((z - base - 2) / (r * pixelSize)).coerceIn(-.03, .088).toFloat()
+                }
+            }
+        }
+
         internal fun metres(rgb: Int) = ((rgb shr 16) and 255) * 256.0 + ((rgb shr 8) and 255) +
             (rgb and 255) / 256.0 - 32768
         internal fun skyline(pixelSize: Double, sample: (Int, Int) -> Double?): Array<FloatArray>? {
@@ -75,7 +124,9 @@ class Terrain private constructor(val origin: GeoPoint, private val bands: Array
                     val y = ((1 - asinh(tan(lat)) / PI) * 65536).toInt()
                     tiles.load(x, y)
                     val profile = skyline(40075017 * cos(lat) / 131072) { dx, dy -> tiles.height(x + dx, y + dy) }
-                    emit(profile?.let { Terrain(p, it) })
+                    emit(profile?.let { Terrain(p, it, elevationMesh(40075017 * cos(lat) / 131072) { dx, dy ->
+                        tiles.height(x + dx, y + dy)
+                    }) })
                 }
             }
         }.flowOn(Dispatchers.IO)

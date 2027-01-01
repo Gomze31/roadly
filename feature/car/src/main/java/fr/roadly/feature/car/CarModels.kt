@@ -29,6 +29,8 @@ data class CarHudModel(
     /** Nom de la voie suivie (conduite libre) ; null en guidage, où la carte de l'hôte porte déjà les noms. */
     val roadName: String? = null,
     val traffic: String? = null,
+    val sections: List<fr.roadly.core.model.TrafficSpan> = emptyList(),
+    val along: Double = 0.0, val remaining: Double = 0.0,
 ) {
     companion object {
         val EMPTY = CarHudModel(null, null, false, null)
