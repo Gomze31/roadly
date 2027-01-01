@@ -36,6 +36,7 @@ private sealed interface OfflineMapsUi {
  */
 @Composable
 internal fun OfflineMapsGroup() {
+    RoadNetworkGroup()
     val c = LocalRoadlyColors.current
     val context = LocalContext.current.applicationContext
     val store = remember { OfflineMapStore(context) }

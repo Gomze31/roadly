@@ -12,6 +12,7 @@ android {
 }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 dependencies {
+    implementation(project(":core:brouter"))
     api(project(":core:designsystem"))
     api(project(":core:model"))
     api(project(":core:common"))

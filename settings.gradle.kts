@@ -7,7 +7,7 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Roadly"
 include(
-    ":app",
+    ":app", ":core:brouter",
     ":core:distribution", ":core:model", ":core:common", ":core:designsystem", ":core:data",
     ":core:location", ":core:map", ":core:geocoding", ":core:routing", ":core:navigation", ":core:scooter", ":core:radar",
     ":feature:home", ":feature:search", ":feature:route", ":feature:settings", ":feature:navigation", ":feature:trips", ":feature:car", ":feature:onboarding", ":feature:voice",

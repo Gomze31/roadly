@@ -16,6 +16,7 @@ import fr.roadly.core.navigation.TrafficDelay
 import fr.roadly.core.navigation.UsualJourney
 import java.time.ZoneId
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 data class TripComparison(val delay: TrafficDelay, val windows: List<Pair<Long, UsualJourney?>>)
 
@@ -60,6 +61,23 @@ internal fun TripComparisonSheet(s: RouteUiState.Content, vm: RouteViewModel, cl
                 Button(onClick = { vm.selectRoute(r.id); close() }, modifier = Modifier.fillMaxWidth()) {
                     Text(if (s.activeId == r.id) "Conserver ce trajet" else "Choisir ce trajet")
                 }
+            }
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val scope = rememberCoroutineScope()
+            var busy by remember { mutableStateOf(false) }
+            var issue by remember { mutableStateOf<String?>(null) }
+            if (s.stops.isEmpty() && s.options.none { it.route.id.startsWith("local-") }) {
+                Text("Le calcul hors connexion remplace ces options. À défaut de données internes, BRouter peut recevoir les deux points sur ce téléphone.")
+                OutlinedButton(onClick = {
+                    busy = true
+                    scope.launch {
+                        try {
+                            issue = vm.calculateLocal(context)
+                            if (issue == null) close()
+                        } finally { busy = false }
+                    }
+                }, enabled = !busy) { Text(if (busy) "Calcul local…" else "Calculer hors connexion") }
+                issue?.let { Text(it) }
             }
             TextButton(onClick = close) { Text("Retour à la carte") }
         }

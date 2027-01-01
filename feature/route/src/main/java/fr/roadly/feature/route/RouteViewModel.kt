@@ -646,16 +646,17 @@ class RouteViewModel @Inject constructor(
     fun retry() { reload.value++ }
 
     suspend fun calculateLocal(context: android.content.Context): String? {
-        val before = computed.value as? RouteUiState.Error ?: return "Trajet en cours de modification"
+        val before = computed.value
+        if (before !is RouteUiState.Error && before !is RouteUiState.Content) return "Trajet en cours de modification"
         val start = origin.value ?: return "Position indisponible"
         val end = destination
         val v = vehicleRepo.profile.first()
         val p = (tripPreferences?.effective(prefs.routePreferences) ?: prefs.routePreferences).first()
         if (travelMode.value != TravelMode.CAR || v?.type?.isHeavy == true || p.any ||
-            stops.value.isNotEmpty() || arriveAt.value != null || plannedAtOpen != null)
+            stops.value.isNotEmpty() || arriveAt.value != null || plannedAtOpen != null || departAt.value > System.currentTimeMillis() + 60_000L)
             return "Choisissez une voiture, sans étape, évitement ni horaire imposé."
         cancelImmediateStart()
-        val r = localRoute(context, start, end) ?: return "Vérifiez BRouter, les régions téléchargées et le profil voiture rapide."
+        val r = localRoute(context, start, end) ?: return "Vérifiez les régions traversées dans Réglages → Données ou le profil voiture de BRouter."
         if (computed.value !== before || origin.value != start || destination != end || travelMode.value != TravelMode.CAR || stops.value.isNotEmpty())
             return "Le trajet a changé. Réessayez."
         val now = System.currentTimeMillis()

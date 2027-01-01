@@ -344,11 +344,11 @@ fun RouteScreen(
                     var issue by remember(s) { mutableStateOf<String?>(null) }
                     Column(Modifier.verticalScroll(rememberScrollState())) {
                         ErrorState(s.error.userMessage(), onRetry = vm::retry)
-                        Text("Hors ligne · transmet le départ et l’arrivée à BRouter sur ce téléphone. Profil voiture et régions à préparer dans BRouter.")
+                        Text("Roadly utilise les régions téléchargées dans Réglages → Données. À défaut, le départ et l’arrivée sont transmis à BRouter si installé.")
                         androidx.compose.material3.TextButton(enabled = !busy, onClick = {
                             busy = true
                             saveScope.launch { try { issue = vm.calculateLocal(context) } finally { busy = false } }
-                        }) { Text(if (busy) "Calcul local…" else "Calculer avec BRouter") }
+                        }) { Text(if (busy) "Calcul local…" else "Calculer hors connexion") }
                         issue?.let { Text(it) }
                     }
                 }
