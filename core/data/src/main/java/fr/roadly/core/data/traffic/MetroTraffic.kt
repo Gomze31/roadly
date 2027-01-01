@@ -13,6 +13,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.time.OffsetDateTime
 
 internal enum class Metro(val base: String, val lat: ClosedFloatingPointRange<Double>, val lon: ClosedFloatingPointRange<Double>) {
+    STRASBOURG("https://data.strasbourg.eu/api/explore/v2.1/catalog/datasets/sirac_flux_trafic", 48.35..48.80, 7.45..7.98),
     NANTES("https://data.nantesmetropole.fr/api/explore/v2.1/catalog/datasets/244400404_fluidite-axes-routiers-nantes-metropole", 47.05..47.42, -1.90..-1.30),
     RENNES("https://data.rennesmetropole.fr/api/explore/v2.1/catalog/datasets/etat-du-trafic-en-temps-reel", 47.89..48.37, -2.05..-1.36),
     BORDEAUX("https://datahub.bordeaux-metropole.fr/api/explore/v2.1/catalog/datasets/ci_trafi_l", 44.65..45.10, -0.91..-0.31),
@@ -28,13 +29,19 @@ internal object MetroParser {
 
     private fun reading(city: Metro, row: JsonObject): MetroReading? {
         fun value(key: String) = row[key]?.jsonPrimitive?.contentOrNull
-        val level = when (value("trafficstatus") ?: value("etat") ?: value("etat_trafic")) {
+        if (city == Metro.STRASBOURG && value("name")?.trim()?.startsWith("cycl", true) != false) return null
+        val level = if (city == Metro.STRASBOURG) when (value("etat")) {
+            "1" -> TrafficLevel.FREE
+            "2" -> TrafficLevel.HEAVY
+            "3" -> TrafficLevel.CONGESTED
+            else -> return null
+        } else when (value("trafficstatus") ?: value("etat") ?: value("etat_trafic")) {
             "freeFlow", "FLUIDE", "Fluide" -> TrafficLevel.FREE
             "heavy", "DENSE", "Dense", "Ralenti" -> TrafficLevel.HEAVY
             "congested", "EMBOUTEILLE", "Saturé", "Bloqué", "Embouteillé" -> TrafficLevel.CONGESTED
             else -> return null
         }
-        val stamp = OffsetDateTime.parse(value("datetime") ?: value("mdate") ?: value("mf1_hd") ?: return null).toInstant().toEpochMilli()
+        val stamp = OffsetDateTime.parse(value("datetime") ?: value("mdate") ?: value("mf1_hd") ?: value("ts") ?: return null).toInstant().toEpochMilli()
         val shape = row.getValue("geo_shape").jsonObject.getValue("geometry").jsonObject
         if (shape.getValue("type").jsonPrimitive.content != "LineString") return null
         val coords = shape.getValue("coordinates").jsonArray
@@ -43,7 +50,7 @@ internal object MetroParser {
         val b = point(coords.last())
         if (a.distanceTo(b) < 70) return null
         val id = value("predefinedlocationreference") ?: value("ident") ?: value("cha_id") ?: return null
-        val station = Station(city.name, id, value("denomination") ?: value("commune") ?: value("cha_lib") ?: city.name, a, b)
+        val station = Station(city.name, id, value("denomination") ?: value("commune") ?: value("cha_lib") ?: value("name") ?: city.name, a, b)
         val speed = if (city == Metro.NANTES) {
             // Le flux peut indiquer une vitesse même sans passage de véhicule.
             value("mf1_vit")?.toDoubleOrNull()?.takeIf {

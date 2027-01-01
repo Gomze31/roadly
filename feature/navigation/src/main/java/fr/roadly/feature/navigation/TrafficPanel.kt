@@ -93,7 +93,7 @@ internal fun TrafficCard(
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("Trafic sur le trajet", modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
-            Text("Bison Futé · Rennes Métropole / Autoroutes Trafic · Bordeaux Métropole · Nantes Métropole", style = MaterialTheme.typography.bodyMedium)
+            Text("Bison Futé · Rennes Métropole / Autoroutes Trafic · Bordeaux Métropole · Nantes Métropole · Eurométropole de Strasbourg (SIRAC)", style = MaterialTheme.typography.bodyMedium)
             val horizon = minOf(30_000.0, data.remainingM)
             if (horizon > 0 && data.routeId != null) {
                 val covered = measuredAhead(data.spans, data.positionM, horizon)
@@ -105,6 +105,10 @@ internal fun TrafficCard(
             }
             val delay = data.delay
             Text(delay.label, style = MaterialTheme.typography.titleLarge)
+            Text(delay.coverageLabel(data.remainingM, data.now))
+            delay.projectedSeconds?.let { forecast ->
+                Text("Au passage · retard possible " + delayText(forecast) + " selon la tendance des tronçons mesurés")
+            }
             delay.oldestMs?.let {
                 Text("Vitesses moyennes sur ${Formatters.distance(delay.measuredM)} · mesure la plus ancienne il y a ${age(data, it)}. Retard déjà inclus dans l’arrivée.")
             }
