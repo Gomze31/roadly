@@ -8,6 +8,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GuidanceCameraPolicyTest {
+    @Test fun arrivalIsProgressiveAndOnlyForTheDestination() {
+        assertEquals(0.0, GuidanceCameraPolicy.arrivalBlend(ManeuverType.ARRIVE, 151.0), 0.0)
+        assertEquals(0.5, GuidanceCameraPolicy.arrivalBlend(ManeuverType.ARRIVE, 75.0), 0.0)
+        assertEquals(1.0, GuidanceCameraPolicy.arrivalBlend(ManeuverType.ARRIVE, 0.0), 0.0)
+        assertEquals(0.0, GuidanceCameraPolicy.arrivalBlend(ManeuverType.CONTINUE, 10.0), 0.0)
+    }
+
     @Test fun gradualTurn() {
         fun at(distance: Double) = GuidanceCameraPolicy.compute(input(speed = 60.0, distance = distance), null)
         val start = at(250.0)

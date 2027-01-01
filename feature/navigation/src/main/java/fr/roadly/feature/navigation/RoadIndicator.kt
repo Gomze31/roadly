@@ -20,7 +20,7 @@ internal val LocalImmersion = staticCompositionLocalOf { false }
 @Composable
 internal fun RoadIndicator(map: MapController, night: Boolean, tip: List<fr.roadly.core.model.GeoPoint>, lights: List<fr.roadly.core.model.GeoPoint>, suv: Boolean = false,
     location: fr.roadly.core.model.GeoPoint? = null, paint: Int = 0xff2289ea.toInt(),
-    travel: Double = 0.0, side: Int = 0, wet: Boolean = false) {
+    travel: Double = 0.0, side: Int = 0, wet: Boolean = false, line: List<fr.roadly.core.model.GeoPoint> = emptyList()) {
     val overlay = androidx.compose.runtime.remember { DriveOverlay() }
     val tick = map.cameraTick.collectAsStateWithLifecycle()
     Canvas(Modifier.fillMaxSize()) {
@@ -28,6 +28,7 @@ internal fun RoadIndicator(map: MapController, night: Boolean, tip: List<fr.road
         val pose = map.indicator() ?: return@Canvas
         if (!pose.x.isFinite() || !pose.y.isFinite() || !pose.degrees.isFinite()) return@Canvas
         overlay.sky(drawContext.canvas.nativeCanvas, size.width, size.height, location)
+        overlay.guide(drawContext.canvas.nativeCanvas, line, density, wet, map::toScreen)
         val r = 24.dp.toPx()
         val p = Offset(pose.x, pose.y)
         val ice = Color(0xFF61F9EA)

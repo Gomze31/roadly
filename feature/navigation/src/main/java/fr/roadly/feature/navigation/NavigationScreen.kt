@@ -304,9 +304,13 @@ private fun NavigationContent(
                         path.lastOrNull()?.takeIf { path.zipWithNext().sumOf { (a,b) -> a.distanceTo(b) } >= hazard.distanceM - 1 }
                     }.toList()
             }
+            val line = remember(route?.id, progress, state.gpsLost, state.rerouting) {
+                if (route == null || progress == null || state.gpsLost || state.rerouting) emptyList()
+                else fr.roadly.core.map.RoadAhead.slice(route.geometry, progress.segmentIndex, progress.snapped, 180.0)
+            }
             RoadIndicator(map, isDark, tip, lights, suv, progress?.snapped, palette.vehicleColor,
                 progress?.distanceAlongM ?: 0.0, fr.roadly.core.map.approachSide(approach?.type,
-                    progress?.distanceToNextManeuverM ?: Double.MAX_VALUE), state.raining == true)
+                    progress?.distanceToNextManeuverM ?: Double.MAX_VALUE), state.raining == true, line)
         }
         androidx.compose.runtime.CompositionLocalProvider(LocalImmersion provides immersive) {
             if (landscape) {

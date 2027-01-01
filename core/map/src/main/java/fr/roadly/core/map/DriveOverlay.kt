@@ -37,6 +37,60 @@ class DriveOverlay {
     }
 
 
+    private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    private val ribbon = Path()
+    private val chevron = Path()
+
+    /** Halo translucide et chevrons espacés en pixels écran, sans masquer le trafic sous-jacent. */
+    fun guide(canvas: Canvas, points: List<GeoPoint>, dp: Float, wet: Boolean,
+              project: (GeoPoint) -> android.graphics.PointF?) {
+        if (points.size < 2) return
+        ribbon.rewind()
+        chevron.rewind()
+        var last: android.graphics.PointF? = null
+        var next = 54f * dp
+        for (i in 0 until minOf(80, points.size)) {
+            val p = project(points[i]) ?: break
+            if (!p.x.isFinite() || !p.y.isFinite()) break
+            val a = last
+            if (a == null) ribbon.moveTo(p.x, p.y)
+            else {
+                val dx = p.x - a.x
+                val dy = p.y - a.y
+                val len = hypot(dx, dy)
+                if (len > 2f * max(canvas.width, canvas.height)) break
+                if (len < .2f) continue
+                ribbon.lineTo(p.x, p.y)
+                val u = dx / len
+                val v = dy / len
+                while (next < len) {
+                    val x = a.x + next * u
+                    val y = a.y + next * v
+                    val w = 3.3f * dp
+                    chevron.moveTo(x - (u + v) * w, y + (u - v) * w)
+                    chevron.lineTo(x, y)
+                    chevron.lineTo(x - (u - v) * w, y - (u + v) * w)
+                    next += 84f * dp
+                }
+                next -= len
+            }
+            last = p
+        }
+        edgePaint.strokeWidth = (if (wet) 18 else 14) * dp
+        edgePaint.color = if (wet) 0x332999ee else 0x1f00dac9
+        canvas.drawPath(ribbon, edgePaint)
+        edgePaint.strokeWidth = 3.4f * dp
+        edgePaint.color = 0x9c032545.toInt()
+        canvas.drawPath(chevron, edgePaint)
+        edgePaint.strokeWidth = 1.8f * dp
+        edgePaint.color = Color.WHITE
+        canvas.drawPath(chevron, edgePaint)
+    }
+
     private var shade = .5f
     private val polygon = Path()
     private val px = FloatArray(24)

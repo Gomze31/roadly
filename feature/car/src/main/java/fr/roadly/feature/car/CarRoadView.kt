@@ -85,6 +85,7 @@ internal class CarRoadView(context: Context, private val map: MapController) : V
         val road = frame ?: return
         val car = map.indicator() ?: return
         overlay.sky(canvas, width.toFloat(), height.toFloat(), road.line.firstOrNull())
+        overlay.guide(canvas, road.line, dp, road.wet, map::toScreen)
         drawRoad(canvas, car, road, map::toScreen)
     }
 
