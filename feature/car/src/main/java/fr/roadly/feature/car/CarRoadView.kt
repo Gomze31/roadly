@@ -145,7 +145,7 @@ internal class CarRoadView(context: Context, private val map: MapController) : V
         canvas.drawArc(-23f,-23f,23f,23f,-90f,360f*road.approach,false,paint)
         if (suv) {
             canvas.restore()
-            overlay.suv(canvas, car.x, car.y, car.degrees, dp, map.cameraPosition()?.tilt ?: 48.0, garage.paint.rgb ?: bodyColor, road.travel, road.side, road.wet, garage, road.speed)
+            overlay.suv(canvas, car.x, car.y, car.degrees, dp, map.cameraPosition()?.tilt ?: 48.0, garage.paint.rgb ?: bodyColor, road.travel, road.side, road.wet, garage, road.speed, road.grade)
             return
         }
         canvas.rotate(car.degrees)

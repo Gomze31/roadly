@@ -110,7 +110,7 @@ class DriveOverlay {
     /** Projection perspective des sections du SUV, dans le repère du véhicule. */
     fun suv(canvas: Canvas, x: Float, y: Float, degrees: Float, scale: Float,
         tilt: Double = 48.0, paint: Int = 0xff2289ea.toInt(), travel: Double = 0.0,
-        side: Int = 0, wet: Boolean = false, garage: Garage = Garage(), speed: Double? = null) {
+        side: Int = 0, wet: Boolean = false, garage: Garage = Garage(), speed: Double? = null, grade: Double = 0.0) {
         val now = android.os.SystemClock.elapsedRealtime()
         val delta = now - lastSpeedTime
         if (speed != null && delta >= 600L) {
@@ -124,7 +124,7 @@ class DriveOverlay {
         canvas.translate(x, y)
         canvas.scale(scale, scale)
         canvas.rotate(degrees)
-        val pitch = Math.toRadians(tilt.coerceIn(0.0, 60.0))
+        val pitch = Math.toRadians((tilt - grade).coerceIn(0.0, 65.0))
         val si = sin(pitch).toFloat()
         val co = cos(pitch).toFloat()
         for (i in body.indices step 3) {
@@ -153,11 +153,25 @@ class DriveOverlay {
             face(j+2, j+6, j+7, j+3, if (i in 1..3) glass else lit(.63f))
             face(j+1, j+5, j+6, j+2, when (i) {
                 1, 3 -> glass
-                2 -> lit(1.24f)
+                2 -> if (garage.contrastRoof) 0xff182336.toInt() else lit(1.24f)
                 else -> paint
             })
         }
         face(20,21,22,23,lit(.76f))
+        val sport = garage.trim == fr.roadly.core.model.SuvTrim.SPORT
+        val chrome = garage.trim == fr.roadly.core.model.SuvTrim.TITANIUM
+        brush.strokeWidth = .52f
+        for (i in 9..10) {
+            val offset = if (i == 9) 1.4f else -1.4f
+            brush.color = if (garage.contrastRoof) 0xff364356.toInt() else lit(1.05f)
+            canvas.drawLine(px[i] + offset, py[i] + 1f, px[i+4] + offset, py[i+4] - 1f, brush)
+        }
+        brush.color = if (sport) 0xff101724.toInt() else lit(.88f)
+        canvas.drawRoundRect(px[13]-.6f, py[13]-1f, px[14]+.6f, py[14]+(if (sport) 2f else .7f), .55f,.55f,brush)
+        if (chrome) {
+            brush.color = 0xffe6f4ff.toInt()
+            canvas.drawLine(px[17], py[17], px[18], py[18], brush)
+        }
         // Lèvre du hayon, troisième feu, bandeau de protection et lunette arrière.
         if (si > .25f) {
             brush.color = lit(.54f)
@@ -199,6 +213,15 @@ class DriveOverlay {
         if (garage.plate.isNotBlank() && si > .25f) {
             canvas.drawRoundRect(-4f,py[21]+.7f,4f,py[21]+2.9f,.4f,.4f,brush)
             canvas.drawText(garage.plate,0f,py[21]+2.2f,lettering)
+        }
+        if (garage.spare && si > .25f) {
+            val cy = (py[20]+py[21]) * .5f
+            brush.color = 0xff131e2d.toInt()
+            canvas.drawOval(-4.3f, cy-4f*si, 4.3f, cy+4f*si, brush)
+            brush.color = if (sport) 0xff384459.toInt() else lit(.93f)
+            canvas.drawOval(-3.7f, cy-3.5f*si, 3.7f, cy+3.5f*si, brush)
+            brush.color = 0xffadc3d3.toInt()
+            canvas.drawOval(-1.6f,cy-.65f,1.6f,cy+.65f,brush)
         }
         canvas.restore()
     }
