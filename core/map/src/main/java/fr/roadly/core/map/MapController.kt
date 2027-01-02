@@ -2,6 +2,7 @@ package fr.roadly.core.map
 
 import android.animation.ValueAnimator
 import android.content.Context
+import kotlinx.coroutines.*
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -167,6 +168,7 @@ class MapController(internal val context: Context, private val routePreview: Boo
 
     /** Détache la carte (la vue est détruite) ; l'état mémorisé reste pour un futur `attach`. */
     internal fun detach() {
+        stopStreets()
         sweep?.cancel()
         markerAnimator?.cancel()
         markerAnimator = null
@@ -248,6 +250,7 @@ class MapController(internal val context: Context, private val routePreview: Boo
     }
 
     private fun loadStyle(url: String) {
+        stopStreets()
         sweep?.cancel()
         styleReady = false
         baseVisibility.clear()
@@ -276,6 +279,7 @@ class MapController(internal val context: Context, private val routePreview: Boo
         style.addSource(GeoJsonSource(MapIds.SRC_USER))
         // Bâtiments d'abord : leur ancrage ne voit que les calques du style, et le repli `addLayer` reste sous ceux de Roadly.
         installBuildings(style)
+        installStreets(style)
 
         // Zones à faibles émissions : remplissage translucide et contour pointillé, sous les tracés.
         val zfeColor = toColor(match(get("state"), literal(ZfeFeatures.OK_COLOR), stop("forbidden", ZfeFeatures.FORBIDDEN_COLOR), stop("caution", ZfeFeatures.CAUTION_COLOR)))
@@ -375,6 +379,67 @@ class MapController(internal val context: Context, private val routePreview: Boo
             (android.graphics.Color.blue(base) * scale).toInt().coerceAtMost(255), 1)
         return Expression.interpolate(Expression.linear(), coalesce(get("render_height"), literal(0f)),
             stop(0, shade(.92)), stop(15, shade(1.0)), stop(65, shade(1.13)))
+    }
+
+    private var streetsEnabled = false
+    private var darkStreets = false
+    private var streetJob: Job? = null
+
+    fun setStreetVolumes(enabled: Boolean, dark: Boolean) {
+        if (streetsEnabled == enabled && darkStreets == dark) return
+        streetsEnabled = enabled
+        darkStreets = dark
+        if (styleReady) map?.style?.let(::installStreets)
+    }
+
+    private fun stopStreets() {
+        streetJob?.cancel()
+        streetJob = null
+    }
+
+    private fun installStreets(style: Style) {
+        stopStreets()
+        val id = "roadly-street-volumes"
+        style.getLayer(id)?.let { style.removeLayer(it) }
+        style.getSource(id)?.let { style.removeSource(it) }
+        if (!streetsEnabled) return
+        val tiles = style.getSourceAs<org.maplibre.android.style.sources.VectorSource>(MapIds.STYLE_SRC_OPENMAPTILES) ?: return
+        val source = GeoJsonSource(id)
+        style.addSource(source)
+        val layer = FillExtrusionLayer(id, id).withProperties(
+            fillExtrusionBase(get("base")), fillExtrusionHeight(get("top")),
+            fillExtrusionColor(if (darkStreets) "#52718D" else "#A3B4C7"),
+            fillExtrusionOpacity(if (darkStreets) .46f else .38f),
+            visibility(Property.NONE))
+        layer.minZoom = 15f
+        val below = style.layers.firstOrNull { it is SymbolLayer || it.id == MapIds.LYR_BUILDINGS_3D || it.id == MapIds.LYR_ZFE_FILL }
+        if (below != null) style.addLayerBelow(layer, below.id) else style.addLayer(layer)
+        // Thread principal pour MapLibre uniquement. Pas de reconstruction à chaque image.
+        streetJob = CoroutineScope(Dispatchers.Main).launch {
+            var last: GeoPoint? = null
+            var refresh = 0L
+            var shown = false
+            while (isActive) {
+                delay(750L)
+                val camera = liveCamera() ?: continue
+                val visible = camera.zoom >= 15 && camera.tilt >= 23
+                if (shown != visible) {
+                    layer.setProperties(visibility(if (visible) Property.VISIBLE else Property.NONE))
+                    shown = visible
+                }
+                if (!visible) continue
+                val center = GeoPoint(camera.lat, camera.lon)
+                val now = SystemClock.elapsedRealtime()
+                if (last?.let { it.distanceTo(center) < 70 } == true && now < refresh) continue
+                val features = runCatching {
+                    tiles.querySourceFeatures(arrayOf("transportation"), null)
+                }.getOrNull() ?: continue
+                val volumes = withContext(Dispatchers.Default) { StreetVolumes.build(features, center) }
+                source.setGeoJson(volumes)
+                refresh = now + if (volumes.features().isNullOrEmpty()) 2000L else 12000L
+                last = center
+            }
+        }
     }
 
     private fun installBuildings(style: Style) {

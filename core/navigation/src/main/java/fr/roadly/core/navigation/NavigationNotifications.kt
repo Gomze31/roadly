@@ -95,6 +95,15 @@ internal object NavigationNotifications {
                         .setContentTitle(content.first)
                         .setContentText(content.second)
                         .setSmallIcon(icon)
+                        .apply {
+                            // Le téléphone conserve son Activity. Le bandeau projeté vise la session voiture.
+                            val car = Intent(NavigationService.ACTION_OPEN_NAVIGATION)
+                                .setClassName(ctx, "fr.roadly.feature.car.RoadlyCarAppService")
+                            if (ctx.packageManager.resolveService(car, 0) != null) {
+                                setContentIntent(androidx.car.app.notification.CarPendingIntent.getCarApp(
+                                    ctx, 3, car, PendingIntent.FLAG_UPDATE_CURRENT))
+                            }
+                        }
                         .setImportance(NotificationManagerCompat.IMPORTANCE_LOW)
                         .build()
                 )

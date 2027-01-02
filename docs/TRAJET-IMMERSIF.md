@@ -94,3 +94,11 @@ Dans les réglages d’affichage, sous Repère de navigation, activer **Relief �
 Pendant le guidage en perspective, la chaussée devant le véhicule est maillée en trois dimensions sur téléphone et Android Auto. Les hauteurs fournies par Valhalla sont demandées tous les 30 m en voiture, puis interpolées le long du trajet. Les sections relient les bords, le centre et les flancs du tablier. Les chevrons suivent cette surface.
 
 Le relief relatif est limité à 7 m et se raccorde progressivement au fond de carte. Les largeurs et épaisseurs sont illustratives. Les routes voisines restent sur le fond MapLibre. Une vue verticale, un tunnel ou des altitudes insuffisantes conservent le tracé au sol. Recalculez un ancien itinéraire pour obtenir le nouvel échantillonnage.
+
+## Routes proches sur Android Auto en 4.0.4
+
+Activer **Bâtiments et routes 3D** puis utiliser la perspective en conduite libre ou en guidage. Sur la carte vectorielle, les routes proches sont extrudées par MapLibre à partir des tuiles déjà chargées. Ce calque indépendant de l’itinéraire conserve au maximum 640 segments parmi les plus proches à moins de 420 m du centre de la caméra. Le zoom doit atteindre 15 et la caméra au moins 23° d’inclinaison. Le mode aérien, l’économie d’énergie et une température élevée désactivent ce calque.
+
+Le niveau relatif des ponts est illustratif. Les largeurs sont estimées en l’absence de données. Les tunnels, passages souterrains, pistes piétonnes et tuiles manquantes restent sur le fond standard. Ces volumes ne remplacent ni un modèle numérique de terrain ni les informations de guidage. Le rendu de la chaussée guidée continue à utiliser les altitudes disponibles.
+
+Le test Android CarStreetSurfaceTest utilise une surface virtuelle de 960 × 540 et un point public fixe à Toulouse, sans destination. Il nécessite le paramètre d’instrumentation roadlyTiles=true et un accès aux tuiles. Il produit les captures street-before.png et street-test.png dans les fichiers privés de l’application d’essai.
