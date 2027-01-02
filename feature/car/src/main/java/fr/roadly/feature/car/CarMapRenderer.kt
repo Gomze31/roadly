@@ -177,6 +177,7 @@ internal class CarMapRenderer(
         if (enabled == aerial && night == aerialNight) return
         aerial = enabled; aerialNight = night
         host?.controller?.setAerial(enabled, night)
+        host?.controller?.let(::applyPalette)
     }
 
     fun setRoutes(routes: List<Route>, activeId: String?) {
@@ -258,6 +259,7 @@ internal class CarMapRenderer(
     private fun applyPalette(c: MapController) {
         // Écran de voiture : le curseur est la voiture, de jour comme de nuit.
         c.setUserVehicleIcon(car = true)
+        c.setStreetVolumes(buildings && !cluster && !reduceDetail && !aerial, night)
         if (night) {
             // Mêmes valeurs que RoadlyColors.Night : tracé volt cerné de noir.
             c.setRouteColors(active = palette.night, inactive = "#7994B3", casing = palette.shadow)

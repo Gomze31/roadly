@@ -44,6 +44,63 @@ class CarSessionTest {
 
     private fun world(permission: LocationPermissionState = LocationPermissionState.GRANTED) = CarTestWorld(permission).also { world = it }
 
+    @Test fun assistantDuringOverlayResumesOnlyOnceAndExpires() {
+        val w = world()
+        w.location.lastKnown = w.fixAtPoint(0)
+        val (main, controller) = w.session()
+        val link = w.deps.carScreen
+        val command = navigate("geo:43.6111,1.4536?entry=assistant")
+        w.moveTo(controller, Lifecycle.State.CREATED)
+        assertFalse(link.relayHiddenAssistant(Intent.ACTION_VIEW, command.dataString))
+        assertFalse(link.relayHiddenAssistant(command.action, "geo.action:?act=exit_navigation&entry=assistant"))
+        assertTrue(link.relayHiddenAssistant(command.action, command.dataString))
+        assertTrue(w.routeRequests.isEmpty())
+        w.moveTo(controller, Lifecycle.State.STARTED)
+        main.onNewIntent(navigate("geo:43.6111,1.4536"))
+        w.idle()
+        assertEquals(1, w.routeRequests.size)
+        assertFalse(link.diagnostic().contains("43.6111"))
+        w.moveTo(controller, Lifecycle.State.CREATED)
+        assertTrue(link.relayHiddenAssistant(command.action, "geo:43.62,1.46?entry=assistant"))
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(6))
+        w.moveTo(controller, Lifecycle.State.STARTED)
+        assertEquals(1, w.routeRequests.size)
+        assertFalse(w.screens.top is CarSearchScreen)
+    }
+
+    @Test fun projectedNotificationReturnsToCurrentInstructionsWithoutRestart() {
+        val w = world()
+        val (session, _) = w.session()
+        val open = Intent(fr.roadly.core.navigation.NavigationService.ACTION_OPEN_NAVIGATION)
+        session.onNewIntent(open)
+        assertTrue(w.screens.top is CarHomeScreen)
+        w.startGuidance()
+        w.screens.pop()
+        w.idle()
+        val before = w.nav.tripsSent.size
+        session.onNewIntent(open)
+        w.idle()
+        assertTrue(w.screens.top is CarGuidanceScreen)
+        assertEquals(1, w.nav.navigationStartedCount)
+        assertEquals(before+1, w.nav.tripsSent.size)
+    }
+
+    @Test fun lateClusterAttachmentGetsCurrentTurnEvenWhenStationary() {
+        val w = world()
+        val (_, controller) = w.session()
+        w.startGuidance()
+        val link = w.deps.carScreen
+        val before = w.nav.tripsSent.size
+        link.clusterChanged(true)
+        w.idle()
+        assertEquals(before + 1, w.nav.tripsSent.size)
+        assertEquals(1, w.nav.navigationStartedCount)
+        link.clusterChanged(false)
+        w.moveTo(controller, Lifecycle.State.DESTROYED)
+        link.clusterChanged(true)
+        assertEquals(before + 1, w.nav.tripsSent.size)
+    }
+
     @Test fun sequenceProfileIsUsedOnTheFirstPacketAndSurvivesSerialization() {
         val w = world()
         kotlinx.coroutines.runBlocking { w.prefs.setClusterProfile(4) }

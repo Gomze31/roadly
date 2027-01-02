@@ -146,3 +146,15 @@ Les essais logiciels ne reproduisent pas le firmware SYNC ni la sélection de l�
 1. Essayez le micro de l’écran, puis le bouton du volant avec la même demande, par exemple « Lance le guidage vers dix rue de la Paix à Paris sans péages avec Roadly ». Vérifiez le lieu proposé. Une recherche seule doit laisser le guidage en cours accessible avec Retour.
 2. Comparez les compteurs avant et après chaque essai. Si rien ne change, vérifiez quel GPS s’est ouvert. Roadly ne peut pas intercepter une demande remise à une autre application.
 3. En cas de guidage actif sans flèche, comparez sur le même trajet les profils **SYNC · enchaînement** et **Ford SYNC 3**, puis les autres profils. Confirmez uniquement les flèches vues derrière le volant. Le journal décrit les envois à Android Auto et ne reçoit aucune preuve d’affichage du combiné.
+
+## Reprise des commandes et du combiné en 4.0.4
+
+Pendant les cinq premières secondes où la carte est masquée, une demande NAVIGATE marquée « entry=assistant » reçue sur le téléphone peut attendre le retour de la même session, pendant cinq secondes au maximum. Seule la dernière est conservée en mémoire. Un arrêt de navigation par l’hôte, la destruction ou le remplacement de session annulent l’attente. Le marqueur assistant ne prouve pas l’identité de l’émetteur. Une destination de remplacement venant du téléphone reste à confirmer.
+
+Lors du raccordement de la surface secondaire, Roadly renvoie la manœuvre en cours, même à l’arrêt. Cette surface est facultative. Les flèches simples peuvent fonctionner indépendamment. Un appui sur le bandeau de guidage Android Auto permet de revenir à la carte et de renvoyer les consignes. Un refus des images suivi d’une reprise automatique conserve le format allégé.
+
+### Diagnostic comparatif EcoSport 2018, véhicule stationné
+
+- Ouvrir Roadly en dernier dans Android Auto. Sur un même trajet test, comparer le micro à l’écran et le bouton vocal du volant. Après chaque essai, relever dans Réglages → Android Auto le canal, la demande reçue, les éventuels arrêts demandés par l’hôte et le nombre d’envois. Une commande expirée indique que la carte est restée masquée trop longtemps.
+- Si le compteur des envois augmente sans flèche, essayer le profil Ford SYNC 3, puis SYNC · enchaînement. Comparer avec Sillaxe sur le même trajet et la même connexion. Noter la version SYNC et le résultat réellement visible au combiné pour chaque profil.
+- Si aucune demande ne parvient à Roadly, noter le GPS ouvert et le mode de déclenchement. Le journal de Roadly ne peut pas identifier une demande remise à une autre application.

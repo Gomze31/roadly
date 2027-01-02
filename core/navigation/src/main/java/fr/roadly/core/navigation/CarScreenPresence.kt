@@ -21,7 +21,7 @@ enum class CarDirections { IDLE, WAITING, SENT, INTERRUPTED }
  */
 @Singleton
 class CarScreenPresence @Inject constructor() {
-    // Un seul destinataire au premier plan. Pas de file d'attente ni de rejeu après déconnexion.
+    // Un seul destinataire au premier plan. Pas de rejeu après déconnexion.
     private var phoneReceiver: ((String) -> Unit)? = null
     private var phoneSearch: ((String) -> Unit)? = null
     fun bindNavigation(receiver: (String) -> Unit, search: ((String) -> Unit)? = null) {
@@ -45,6 +45,17 @@ class CarScreenPresence @Inject constructor() {
         phoneReceiver = null
         phoneSearch = null
         return true
+    }
+
+    // L’assistant peut temporairement masquer la carte. Une session vivante décide du délai.
+    private var hiddenReceiver: ((String) -> Boolean)? = null
+    fun whileHidden(receiver: ((String) -> Boolean)?) { hiddenReceiver = receiver }
+
+    fun relayHiddenAssistant(action: String?, data: String?): Boolean {
+        if (active.value || data == null || data.length > 2000 || data.any(Char::isISOControl) ||
+            action !in setOf("androidx.car.app.action.NAVIGATE", "android.intent.action.NAVIGATE") ||
+            !data.startsWith("geo:") || "entry=assistant" !in data.substringAfter('?', "").split('&')) return false
+        return hiddenReceiver?.invoke(data) == true
     }
 
     fun handOff(action: String?, data: String?): Boolean {
@@ -87,6 +98,8 @@ class CarScreenPresence @Inject constructor() {
     val cluster = _cluster.asStateFlow()
     fun clusterChanged(attached: Boolean) {
         _cluster.value = (_cluster.value + if (attached) 1 else -1).coerceAtLeast(0)
+        record(if (attached) "Surface du combiné connectée" else "Surface du combiné libérée")
+        if (attached && directions.value != CarDirections.IDLE) resend?.invoke()
     }
 
     // Diagnostic en mémoire, sans texte dicté, coordonnées ni identifiant personnel.
@@ -151,6 +164,9 @@ class CarScreenPresence @Inject constructor() {
         }
     }
     fun carHost(level: Int) = record("Android Auto · API voiture $level")
+    fun hostStopped() = record("Arrêt demandé par Android Auto")
+    fun deferredVoice() = record("Commande téléphone en attente du retour de la carte")
+    fun discardedVoice() = record("Commande expirée ou remplacée")
     fun recovery() = record("Nouvelle synchronisation automatique après interruption")
     fun resendDirections() { if (active.value) { record("Renvoi manuel"); resend?.invoke() } }
     fun ownsSession(id: Long) = id == generation && revoke != null
@@ -167,6 +183,7 @@ class CarScreenPresence @Inject constructor() {
 
     fun closeSession(id: Long) {
         if (!ownsSession(id)) return
+        hiddenReceiver = null
         clusterNavigation = null
         revoke = null
         resend = null
@@ -174,6 +191,7 @@ class CarScreenPresence @Inject constructor() {
     }
 
     fun startSession(onReplaced: () -> Unit = {}, onResend: () -> Unit = {}, onReconnect: () -> Unit = {}, onClusterNavigation: ((String) -> Unit)? = null): Long {
+        hiddenReceiver = null
         generation++
         record("Nouvelle session")
         revoke?.invoke()
